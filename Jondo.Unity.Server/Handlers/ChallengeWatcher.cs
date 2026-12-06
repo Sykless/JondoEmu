@@ -283,10 +283,12 @@ namespace Jondo.Unity.Server.Handlers
                 await EarlySpecialTurnEndedAsync(stream, fight, quien);
                 LateSpecialEnemyTurnEnded(fight, quien);
                 MidSpecialEnemyTurnEnded(fight, quien);
-                if (quien.MonsterId == Kardorim && quien.IsAlive && Adyacente(fight, quien, 0))
+                // «Kardorim must never finish his turn adjacent to a fighter» (1121929) counts, in
+                // the official game, his own side only: ending beside a player breaks nothing.
+                if (quien.MonsterId == Kardorim && quien.IsAlive && Adyacente(fight, quien, 1))
                 {
                     await BreakRuleAsync(stream, fight, Challenges.BossRule.KardorimSpecial,
-                                         $"{quien.Name} ends next to another fighter");
+                                         $"{quien.Name} ends next to one of his side");
                 }
                 return;
             }
@@ -787,6 +789,9 @@ namespace Jondo.Unity.Server.Handlers
                                            int hechizo, Fighter? victima, int vecesEsteTurno)
         {
             if (!Alguno(fight) || quien.TeamId != 0) return;
+
+            // What a summon casts fails no challenge, as what it does at its turn's end (TurnEndedAsync).
+            if (quien.EsInvocado) return;
 
             // Versatile: the same action only once per turn.
             if (Vivo(fight, Versatil) && vecesEsteTurno > 1)
