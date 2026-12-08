@@ -99,19 +99,22 @@ namespace Jondo.Unity.Server.Handlers
                                    ? Managers.PlateGates.StateOf(sourceMapId, elementId) : 0);
 
             // The same door to somewhere else while a quest says so: the smoke-filled bank.
-            long toMap = route.DestinationMapId;
-            int toCell = route.DestinationCellId;
-            if (route.InsteadMapId != 0 && route.InsteadWhen.Length > 0 && Managers.ItemCriteria.Holds(route.InsteadWhen))
-            {
-                toMap = route.InsteadMapId;
-                toCell = route.InsteadCellId;
-            }
+            var (toMap, toCell) = ResolveDestination(route, Managers.ItemCriteria.Holds);
 
-            int landed = await ToMapAsync(session, toMap, toCell);
+            bool allowBorderLanding = route.AllowBorderLanding && toMap == route.DestinationMapId
+                && toCell == route.DestinationCellId;
+            int landed = await ToMapAsync(session, toMap, toCell, admitted: null, allowBorderLanding: allowBorderLanding);
             if (landed >= 0)
                 Console.WriteLine($"[Teleport] Element {elementId}: {sourceMapId} -> " +
                                   $"{toMap}, cell {landed}.");
         }
+
+        /// <summary>Both clicked passages and floor triggers honour the same quest-dependent destination.</summary>
+        internal static (long MapId, int CellId) ResolveDestination(
+            InteractiveTeleport route, Func<string, bool> holds)
+            => route.InsteadMapId != 0 && route.InsteadWhen.Length > 0 && holds(route.InsteadWhen)
+                ? (route.InsteadMapId, route.InsteadCellId)
+                : (route.DestinationMapId, route.DestinationCellId);
 
         /// <summary>
         /// A passage refused: the use is answered as taken and released at once (iwn, then
@@ -134,10 +137,10 @@ namespace Jondo.Unity.Server.Handlers
             => ToMapAsync(session, mapId, targetCell, admitted: null);
 
         internal static async Task<int> ToMapAsync(GameSession session, long mapId, int targetCell,
-            IReadOnlyList<Jondo.Unity.ServerMods.ICompanion>? admitted)
+            IReadOnlyList<Jondo.Unity.ServerMods.ICompanion>? admitted, bool allowBorderLanding = false)
         {
             if (!await CanTeleportAsync(session, mapId)) return -1;
-            return await MoveToMapAsync(session, mapId, targetCell, admitted);
+            return await MoveToMapAsync(session, mapId, targetCell, admitted, allowBorderLanding);
         }
 
         internal static async Task<bool> CanTeleportAsync(GameSession session, long mapId)
@@ -166,12 +169,15 @@ namespace Jondo.Unity.Server.Handlers
         }
 
         internal static async Task<int> MoveToMapAsync(GameSession session, long mapId, int targetCell,
-            IReadOnlyList<Jondo.Unity.ServerMods.ICompanion>? admitted = null)
+            IReadOnlyList<Jondo.Unity.ServerMods.ICompanion>? admitted = null, bool allowBorderLanding = false)
         {
             using var scope = SessionContext.Push(session);
             var previousMap = session.Map;
             session.State.MapId = mapId;
-            session.State.CellId = MapManager.GetNearestWalkableCell(mapId, targetCell);
+            session.State.CellId = allowBorderLanding && targetCell is >= 0 and < 560
+                && MapManager.GetFightWalkable(mapId) != null
+                ? WorldMoveHandler.SafeBorderLanding(mapId, targetCell)
+                : MapManager.GetNearestWalkableCell(mapId, targetCell);
             DatabaseManager.SaveCharacter(session.State);
 
             // The other two maps involved: the one he leaves and the one he enters. Without this,

@@ -512,11 +512,11 @@
   {
    "objective": 13939,
    "quest": 1960,
-   "elements": [{"map": 193200131, "element": 516098}],
+   "elements": [{"map": 193200131, "element": 515957}],
    "afterObjectives": [13938],
    "gives": [{"item": 19676, "count": 1}],
    "onlyGives": true,
-   "why": "The blue pickaxe in front of the quarry mine (Dofus pour les noobs: «Sortez devant la mine et cliquez sur la pioche bleue pour la récupérer»), element 516098 (graphic 7400) on cell 205: it only hands the móguiz pickaxe (19676) over; «Libera a Rathrosk» is Rathrosk's reply, which takes it."
+   "why": "The blue pickaxe in front of the quarry mine (Dofus pour les noobs: «Sortez devant la mine et cliquez sur la pioche bleue pour la récupérer»), element 515957 (graphic 63507, the blue pickaxe leaning on the mine cart, cell 481, read off the live client; the former 516098 is the bone of quest 718): it only hands the móguiz pickaxe (19676) over; «Libera a Rathrosk» is Rathrosk's reply, which takes it."
   },
   {
    "objective": 13940,
@@ -7759,11 +7759,10 @@
   {
    "objective": 18478,
    "quest": 2444,
-   "kind": "beat",
-   "monster": 3996,
+   "kind": "gather",
+   "item": 26368,
    "map": 149165056,
    "afterObjectives": [18477],
-   "gives": [{"item": 26368, "count": 1}],
    "why": "«Recupera el tesoro que robó Lasoberaña»: beating Lasobería in her lair drops the black egg automatically (Dofus pour les noobs)."
   },
   {
@@ -7942,6 +7941,7 @@
    "quest": 2445,
    "kind": "beat",
    "monsters": [6913, 6914, 6915],
+   "allMonsters": true,
    "map": 155976192,
    "afterObjectives": [18494],
    "why": "«Impide que los trools profanen la sepultura»: the three trolls beaten."
@@ -8293,7 +8293,8 @@
    "kind": "reply",
    "replies": [68008],
    "afterObjectives": [18505],
-   "spends": [{"item": 26367, "count": 1}, {"item": 26370, "count": 1}, {"item": 26372, "count": 1}],
+   "requires": [{"item": 26367, "count": 1}, {"item": 26370, "count": 1}, {"item": 26372, "count": 1}],
+   "spends": true,
    "why": "«Coloca tres ámbares purificados en el sello»: the red, brown and yellow purified ambers of the Ocre chain are spent."
   },
   {
@@ -10323,10 +10324,10 @@
   {"objective": 13712, "quest": 1956, "kind": "enter", "map": 186908930, "afterObjectives": [13713], "why": "«Escolta al crujidor hasta los pies de la torre quebrada» (743847): arriving at [-10,-30] with the shaman (Dofus pour les noobs («Craquements de cœur»): «guidez le jusqu'en [-10,-30]»)."},
   {"objective": 13717, "quest": 1956, "kind": "enter", "map": 187695104, "afterObjectives": [13714], "why": "«Lleva al crujidor a lo más alto de la torre» (744104): the cave's top floor, map 187695104 (Dofus pour les noobs («Craquements de cœur»): «montez les escaliers pour reparler au Shaman»)."},
   {"objective": 13719, "quest": 1956, "kind": "enter", "map": 187695108, "afterObjectives": [13718], "why": "«Escolta al crujidor a las profundidades de la torre» (744106): the cave's depths, map 187695108 (Dofus pour les noobs («Craquements de cœur»): «descendez les seconds escaliers»)."},
-  {"objective": 13714, "quest": 1956, "kind": "beat", "monster": 5202, "map": 186908930, "afterObjectives": [13712], "why": "«Protege al crujidor durante el ritual» (744092): the first fight, three sacrificed sentinels at the tower's foot (Dofus pour les noobs («Craquements de cœur»))."},
-  {"objective": 13718, "quest": 1956, "kind": "beat", "monster": 5202, "map": 187695104, "afterObjectives": [13717], "why": "«Protege al crujidor durante el ritual» (744105): the second fight, two sacrificed sentinels on the top floor (Dofus pour les noobs («Craquements de cœur»))."},
-  {"objective": 13720, "quest": 1956, "kind": "beat", "monster": 5202, "map": 187695108, "afterObjectives": [13719], "why": "«Protege al crujidor durante el ritual» (744107): the third fight, four sacrificed sentinels in the depths (Dofus pour les noobs («Craquements de cœur»))."},
-  {"objective": 13721, "quest": 1956, "kind": "reply", "replies": [36404], "afterObjectives": [13720], "why": "«Asiste al final del ritual» (744117): the shaman's last stone; done on «Observar lo que ocurre.» (36404), after which the ancestral crujidor appears (Dofus pour les noobs («Craquements de cœur»)). Reply INFERRED."},
+  {"objective": 13714, "quest": 1956, "kind": "beat", "npc": 4287, "monster": 5202, "map": 186908930, "afterObjectives": [13712], "why": "«Protege al crujidor durante el ritual» (744092): the first fight, three sacrificed sentinels at the tower's foot (Dofus pour les noobs («Craquements de cœur»))."},
+  {"objective": 13718, "quest": 1956, "kind": "beat", "npc": 4287, "monster": 5202, "map": 187695104, "afterObjectives": [13717], "why": "«Protege al crujidor durante el ritual» (744105): the second fight, two sacrificed sentinels on the top floor (Dofus pour les noobs («Craquements de cœur»))."},
+  {"objective": 13720, "quest": 1956, "kind": "beat", "npc": 4287, "monster": 5202, "map": 187695108, "afterObjectives": [13719], "why": "«Protege al crujidor durante el ritual» (744107): the third fight, four sacrificed sentinels in the depths (Dofus pour les noobs («Craquements de cœur»))."},
+  {"objective": 13721, "quest": 1956, "kind": "reply", "npc": 4287, "map": 187695108, "replies": [36404], "afterObjectives": [13720], "why": "«Asiste al final del ritual» (744117): the shaman's last stone; done on «Observar lo que ocurre.» (36404), after which the ancestral crujidor appears (Dofus pour les noobs («Craquements de cœur»)). Reply INFERRED."},
   {"objective": 13727, "quest": 1954, "kind": "enter", "map": 187957506, "afterObjectives": [13726], "why": "«Entra en la torre de Solar» (744195): the tower's first room, through the keeper with the key (Dofus pour les noobs («Les coeurs livides»))."},
   {"objective": 13730, "quest": 1954, "kind": "click", "elements": [{"map": 187957516, "element": 511975}], "afterObjectives": [13729], "why": "«Concéntrate en los latidos del corazón de los calcinados» (744194): the livid heart of the Solar tower (element 511975, graphic 62554) (Dofus pour les noobs («Les coeurs livides»): «cliquer sur le cœur livide»). Which of the two elements of the room is the heart is INFERRED."},
   {"objective": 13732, "quest": 1954, "kind": "enter", "map": 187432960, "afterObjectives": [13731], "why": "«Entra en la torre de Bethel» (744197): the tower's first room through its keeper (Dofus pour les noobs («Les coeurs livides»))."},
@@ -14595,13 +14596,22 @@
   {"objective": 11705, "quest": 1794, "onlyGives": true, "afterObjectives": [11704], "gives": [{"item": 18323, "count": 1}], "elements": [{"map": 173277701, "element": 509397}], "why": "The Fishticky (18323) from the crate behind the fisherman at [14,-55]; Ave Centura takes it (30061). INFERRED element. Dofus pour les noobs («L'allégorie de la taverne»)."},
   {"objective": 11706, "quest": 1794, "afterObjectives": [11705], "showsNpc": 3525, "elements": [{"map": 173939200, "element": 509371}, {"map": 173939200, "element": 509372}], "why": "«Place the potion» (699719): the potion on the big bone (25232) lures the White Shadow. INFERRED elements. Dofus pour les noobs («L'allégorie de la taverne»)."},
   {
-   "objective": 12358,
-   "quest": 1858,
-   "kind": "beat",
-   "monsters": [4888, 4889, 4890, 4891],
-   "afterObjectives": [12357],
-   "why": "«Defeat the Chafer killjoys» (725614): the four trouble-making chafers (lancero, arquero, de élite, draugr: monsters 4888-4891) beaten after the priest's briefing (DPLN)."
-  },
+      "objective": 12358,
+      "quest": 1858,
+      "kind": "beat",
+      "monsters": [
+        4888,
+        4889,
+        4890,
+        4891
+      ],
+      "afterObjectives": [
+        12357
+      ],
+      "why": "«Defeat the Chafer killjoys» (725614): the four trouble-making chafers (lancero, arquero, de élite, draugr: monsters 4888-4891) beaten after the priest's briefing (DPLN).",
+      "map": 171445763,
+      "allMonsters": true
+    },
   {
    "objective": 12365,
    "quest": 1858,
@@ -14622,13 +14632,22 @@
    "why": "«Interroga a la tribu de los pániels» (725839): Pikardee's answer about the matas' camp (33087) after the remembered conversation (DPLN: Pikar at the camp [-20,24])."
   },
   {
-   "objective": 12383,
-   "quest": 1860,
-   "kind": "beat",
-   "monsters": [4894, 4895, 4896, 4897],
-   "afterObjectives": [12382],
-   "why": "«Vence a los agresores» (725903): the four ruffians that jump the player on entering the matas' camp (DPLN: «un combat se lance contre 4 classes», alone)."
-  },
+      "objective": 12383,
+      "quest": 1860,
+      "kind": "beat",
+      "monsters": [
+        4894,
+        4895,
+        4896,
+        4897
+      ],
+      "afterObjectives": [
+        12382
+      ],
+      "why": "«Vence a los agresores» (725903): the four ruffians that jump the player on entering the matas' camp (DPLN: «un combat se lance contre 4 classes», alone).",
+      "map": 173016068,
+      "allMonsters": true
+    },
   {
    "objective": 12493,
    "quest": 1870,
@@ -14638,58 +14657,45 @@
    "why": "«Encuentra al fabricante de caramelos» (725340): reaching Walter Whyte's caravan [-27,14] (DPLN)."
   },
   {
-   "objective": 12496,
-   "quest": 1870,
-   "kind": "beat",
-   "monsters": [4911, 4912],
-   "afterObjectives": [12495],
-   "why": "«Vence a los esbirros de Gradibus» (725347): the two guards beaten after the first talk to Tangfatic (DPLN)."
-  },
-  {
-   "objective": 12500,
-   "quest": 1870,
-   "kind": "reply",
-   "replies": [33677],
-   "afterObjectives": [12499],
-   "why": "«Coloca el globo divertido» (725356): the reply that places the first balloon beside the sentinel of [-25,14] (DPLN)."
-  },
-  {
-   "objective": 12501,
-   "quest": 1870,
-   "kind": "reply",
-   "replies": [33679],
-   "afterObjectives": [12500],
-   "why": "«Coloca el globo gracioso» (725357): the reply that places the second balloon beside the sentinel of [-25,8] (DPLN)."
-  },
-  {
-   "objective": 12502,
-   "quest": 1870,
-   "kind": "reply",
-   "replies": [33681],
-   "afterObjectives": [12501],
-   "why": "«Coloca el globo hilarante» (725358): the reply that places the third balloon beside the sentinel of [-27,4] (DPLN)."
-  },
-  {
-   "objective": 12504,
-   "quest": 1870,
-   "kind": "reply",
-   "replies": [33668],
-   "afterObjectives": [12503],
-   "why": "«Dale el globo gracioso a Gradibus» (726919): the high five that hands the balloon over (33668, DPLN)."
-  },
+      "objective": 12496,
+      "quest": 1870,
+      "kind": "beat",
+      "monsters": [
+        4911,
+        4912
+      ],
+      "afterObjectives": [
+        12495
+      ],
+      "why": "«Vence a los esbirros de Gradibus» (725347): the two guards beaten after the first talk to Tangfatic (DPLN).",
+      "map": 171969554,
+      "allMonsters": true
+    },
   {"objective": 11807, "quest": 1796, "afterObjectives": [11721], "elements": [{"map": 173278211, "element": 509348}], "why": "The sand heap of map 173278211 (sniffer trail, in order). INFERRED element from the heap graphic. Dofus pour les noobs («Filouterie épicée»)"},
   {"objective": 11808, "quest": 1796, "afterObjectives": [11807], "elements": [{"map": 173278208, "element": 509349}], "why": "The sand heap of map 173278208 (sniffer trail, in order). INFERRED element from the heap graphic. Dofus pour les noobs («Filouterie épicée»)"},
   {"objective": 11809, "quest": 1796, "afterObjectives": [11808], "elements": [{"map": 173277184, "element": 509347}], "why": "The sand heap of map 173277184 (sniffer trail, in order). INFERRED element from the heap graphic. Dofus pour les noobs («Filouterie épicée»)"},
   {"objective": 11810, "quest": 1796, "afterObjectives": [11809], "elements": [{"map": 173539331, "element": 509356}], "why": "The sand heap of map 173539331 (sniffer trail, in order). INFERRED element from the heap graphic. Dofus pour les noobs («Filouterie épicée»)"},
   {"objective": 11811, "quest": 1796, "afterObjectives": [11810], "elements": [{"map": 173542403, "element": 509357}], "why": "The sand heap of map 173542403 (sniffer trail, in order). INFERRED element from the heap graphic. Dofus pour les noobs («Filouterie épicée»)"},
   {
-   "objective": 12369,
-   "quest": 1859,
-   "kind": "click",
-   "elements": [{"map": 171442694, "element": 510458}, {"map": 171443718, "element": 510459}],
-   "afterObjectives": [12368],
-   "why": "«Busca pistas que indiquen la presencia de fantasmas en el cementerio» (747467): the glowing skull of [-16,41] (510458) or the black tofu on a grave of [-14,41] (510459) (Dofus pour les noobs, «Faire le mort»: only one of them works for the real quest and nobody knows how it is chosen). INFERRED: either element counts here."
-  },
+      "objective": 12369,
+      "quest": 1859,
+      "kind": "click",
+      "elements": [
+        {
+          "map": 171442694,
+          "element": 510458
+        },
+        {
+          "map": 171443718,
+          "element": 510459
+        }
+      ],
+      "afterObjectives": [
+        12368
+      ],
+      "why": "«Busca pistas que indiquen la presencia de fantasmas en el cementerio» (747467): the glowing skull of [-16,41] (510458) or the black tofu on a grave of [-14,41] (510459) (Dofus pour les noobs, «Faire le mort»: only one of them works for the real quest and nobody knows how it is chosen). INFERRED: either element counts here.",
+      "showsNpc": 3863
+    },
   {
    "objective": 12390,
    "quest": 1861,
@@ -15768,6 +15774,615 @@
    "elements": [{"map": 204213248, "element": 518285}],
    "afterObjectives": [16145],
    "why": "«Examina la fuente de poder de los jinetes»: the quest-range element 518285 (gfx 65278) of the map right of the Guardian's. Dofus pour les noobs («La source de tous les maux»): «cliquez sur la sphère de pouvoir au centre de la map»."
+  },
+  {"quest": 2453, "objective": 18560, "kind": "enter", "map": 221251588, "overridesMap": true, "afterObjectives": [18559], "requires": [{"item": 26766, "count": 1}], "why": "The catalogue map 220988932 is the exterior. The guard reply 68173 sends the disguised player into 221251588; the objective is discovery of the interior, not return to the exterior. The existing native discovery handler defers to an item-gated authored enter binding. Dofus pour les noobs, La campagne hallucinee; regression reproduces premature exterior completion."},
+  {"quest": 1883, "objective": 12673, "kind": "enter", "afterObjectives": [], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 172492290, "requires": [{"item": 19099, "count": 1}]},
+  {"quest": 1883, "objective": 12680, "kind": "order", "afterObjectives": [12673], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12681, "kind": "enter", "afterObjectives": [12680], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 176820229, "requires": [{"item": 19099, "count": 1}]},
+  {"quest": 1883, "objective": 12682, "kind": "order", "afterObjectives": [12681], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12683, "kind": "enter", "afterObjectives": [12682], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 176819201, "requires": [{"item": 19099, "count": 1}]},
+  {"quest": 1883, "objective": 12684, "kind": "order", "afterObjectives": [12683], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12685, "kind": "click", "afterObjectives": [12684], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "elements": [{"map": 176818181, "element": 510962}, {"map": 176818181, "element": 510963}, {"map": 176818181, "element": 510964}]},
+  {"quest": 1883, "objective": 12686, "kind": "click", "afterObjectives": [12685], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "elements": [{"map": 176818181, "element": 510965}], "gives": [{"item": 19098, "count": 1}]},
+  {"quest": 1883, "objective": 12687, "kind": "click", "afterObjectives": [12686], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "elements": [{"map": 176818181, "element": 510966}]},
+  {"quest": 1883, "objective": 12688, "kind": "order", "afterObjectives": [12687], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "requires": [{"item": 19099, "count": 1}], "spends": true},
+  {"quest": 1883, "objective": 12689, "kind": "order", "afterObjectives": [12688], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12690, "kind": "order", "afterObjectives": [12689], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12691, "kind": "order", "afterObjectives": [12690], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12692, "kind": "click", "afterObjectives": [12691], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "elements": [{"map": 178783242, "element": 510967}], "gives": [{"item": 19103, "count": 1}]},
+  {"quest": 1883, "objective": 12693, "kind": "use", "afterObjectives": [12692], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 178783242, "item": 19103, "requires": [{"item": 19103, "count": 1}]},
+  {"quest": 1883, "objective": 12694, "kind": "order", "afterObjectives": [12693], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "requires": [{"item": 19104, "count": 1}]},
+  {"quest": 1883, "objective": 12695, "kind": "order", "afterObjectives": [12694], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 216531208, "overridesMap": true},
+  {"quest": 1883, "objective": 12696, "kind": "order", "afterObjectives": [12695], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 214695938},
+  {"quest": 1883, "objective": 12697, "kind": "order", "afterObjectives": [12696], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12698, "kind": "order", "afterObjectives": [12697], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12699, "kind": "order", "afterObjectives": [12698], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12700, "kind": "order", "afterObjectives": [12699], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1883, "objective": 12701, "kind": "order", "afterObjectives": [12700], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 219414536},
+  {"quest": 1883, "objective": 12702, "kind": "order", "afterObjectives": [12701], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1884, "objective": 12674, "kind": "order", "afterObjectives": [], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 176819201},
+  {"quest": 1884, "objective": 12703, "kind": "click", "afterObjectives": [12674], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "elements": [{"map": 176818179, "element": 510970}]},
+  {"quest": 1884, "objective": 12704, "kind": "enter", "afterObjectives": [12703], "why": "Native client reproduced the exhausted book interaction after objective 12703. Dofus pour les noobs Rituel oblige describes examining the book then leaving into the sewer. Close the search on arriving in the sewer after reading the book, not by using the exhausted book twice. Inferred destination trigger, verified through native passage.", "map": 176685059, "overridesMap": true},
+  {"quest": 1884, "objective": 12705, "kind": "order", "afterObjectives": [12704], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1884, "objective": 12706, "kind": "order", "afterObjectives": [12705], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1884, "objective": 12707, "kind": "order", "afterObjectives": [12706], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "gives": [{"item": 19099, "count": 1}]},
+  {"quest": 1884, "objective": 12708, "kind": "enter", "afterObjectives": [12707], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 214695938, "requires": [{"item": 19099, "count": 1}]},
+  {"quest": 1884, "objective": 12709, "kind": "order", "afterObjectives": [12708], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "requires": [{"item": 19099, "count": 1}], "spends": true},
+  {"quest": 1884, "objective": 12710, "kind": "order", "afterObjectives": [12709], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 212861955},
+  {"quest": 1884, "objective": 12711, "kind": "order", "afterObjectives": [12710], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1884, "objective": 12712, "kind": "order", "afterObjectives": [12711], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 212861955, "monster": 4937},
+  {"quest": 1884, "objective": 12713, "kind": "order", "afterObjectives": [12712], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1884, "objective": 12714, "kind": "order", "afterObjectives": [12713], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed.", "map": 212861955, "monster": 4938},
+  {"quest": 1884, "objective": 12715, "kind": "order", "afterObjectives": [12714], "why": "Native 3.6.10.11 catalogue, map elements and NPC templates; route cross-checked with https://www.dofuspourlesnoobs.com/au-pied-du-mur.html and https://www.dofuspourlesnoobs.com/rituel-oblige.html. Unmeasured cells and dialogue graph reconstructed."},
+  {"quest": 1876, "objective": 12588, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180356608, "element": 510411}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12602, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180356610, "element": 510410}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12603, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180356612, "element": 510417}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12604, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180355589, "element": 510416}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12605, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180355075, "element": 510415}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12606, "kind": "click", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 180486657, "element": 510413}], "anyOrder": true, "gives": [{"item": 18826, "count": 1}]},
+  {"quest": 1876, "objective": 12589, "kind": "objectives", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "anyOrder": true, "criterion": "PO>18827,5", "afterObjectives": [12588, 12602, 12603, 12604, 12605, 12606]},
+  {"quest": 1876, "objective": 12590, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "map": 180357125, "afterObjectives": [12588, 12602, 12603, 12604, 12605, 12606, 12589]},
+  {"quest": 1876, "objective": 12591, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "requires": [{"item": 18826, "count": 6}, {"item": 18827, "count": 6}], "spends": true, "gives": [{"item": 18863, "count": 1}], "afterObjectives": [12590]},
+  {"quest": 1876, "objective": 12592, "kind": "enter", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "map": 181142536, "anyOrder": true, "requires": [{"item": 18863, "count": 1}], "afterObjectives": [12591]},
+  {"quest": 1876, "objective": 12593, "kind": "enter", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "map": 181146632, "anyOrder": true, "requires": [{"item": 18863, "count": 1}], "afterObjectives": [12591]},
+  {"quest": 1876, "objective": 12594, "kind": "enter", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "map": 181145600, "anyOrder": true, "requires": [{"item": 18863, "count": 1}], "afterObjectives": [12591]},
+  {"quest": 1876, "objective": 12595, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "requires": [{"item": 18863, "count": 1}], "spends": true, "afterObjectives": [12592, 12593, 12594]},
+  {"quest": 1876, "objective": 12596, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "requires": [{"item": 1468, "count": 1}, {"item": 14275, "count": 1}, {"item": 13502, "count": 1}, {"item": 11226, "count": 1}], "spends": true, "afterObjectives": [12595]},
+  {"quest": 1876, "objective": 12597, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "map": 181144580, "afterObjectives": [12596]},
+  {"quest": 1876, "objective": 12598, "kind": "beat", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "elements": [{"map": 181403648, "element": 510409}], "map": 181403648, "monsters": [4884, 4885], "allMonsters": true, "alone": true, "spawns": {"monster": 4884, "count": 1, "attacks": true, "alone": true, "with": 4885}, "afterObjectives": [12597]},
+  {"quest": 1876, "objective": 12599, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "afterObjectives": [12598]},
+  {"quest": 1876, "objective": 12600, "kind": "order", "why": "Native 3.6.10.11 catalogue, NPC templates, interactive element IDs and base loot table; https://www.dofuspourlesnoobs.com/la-proliferation-a-cru.html. Dialogue links, sample consumption and actor cells are reconstructed, pending native validation.", "afterObjectives": [12599]},
+  {"quest": 1873, "objective": 12534, "kind": "order", "afterObjectives": [], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections."},
+  {"quest": 1873, "objective": 12544, "kind": "order", "afterObjectives": [12534], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections."},
+  {"quest": 1873, "objective": 12545, "kind": "order", "afterObjectives": [12544], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "anyOrder": true},
+  {"quest": 1873, "objective": 12546, "kind": "order", "afterObjectives": [12544], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "anyOrder": true},
+  {"quest": 1873, "objective": 12548, "kind": "enter", "afterObjectives": [12545, 12546], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "map": 176818433, "criterion": "PO>18873,0", "requires": [{"item": 18873, "count": 1}]},
+  {"quest": 1873, "objective": 12549, "kind": "order", "afterObjectives": [12548], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "requires": [{"item": 18873, "count": 1}], "spends": true},
+  {"quest": 1873, "objective": 12550, "kind": "order", "afterObjectives": [12549], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "requires": [{"item": 18876, "count": 1}], "spends": true},
+  {"quest": 1873, "objective": 12555, "kind": "enter", "afterObjectives": [12550], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "map": 176817157, "criterion": "PO>18875,0", "requires": [{"item": 18875, "count": 1}]},
+  {"quest": 1873, "objective": 12556, "kind": "beat", "afterObjectives": [12555], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "map": 176817157, "monster": 4920},
+  {"quest": 1873, "objective": 12557, "kind": "order", "afterObjectives": [12556], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections.", "requires": [{"item": 18875, "count": 1}], "spends": true},
+  {"quest": 1873, "objective": 12558, "kind": "order", "afterObjectives": [12557], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections."},
+  {"quest": 1873, "objective": 12559, "kind": "order", "afterObjectives": [12558], "why": "Native 3.6.10.11 catalogue and https://www.dofuspourlesnoobs.com/un-salaire-germinable.html; inferred NPC positions and dialogue connections."},
+  {"quest": 1877, "objective": 12614, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true},
+  {"quest": 1877, "objective": 12615, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true},
+  {"quest": 1877, "objective": 12616, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true},
+  {"quest": 1877, "objective": 12617, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true},
+  {"quest": 1877, "objective": 12618, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true},
+  {"quest": 1877, "objective": 12619, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12614, 12615, 12616, 12617, 12618]},
+  {"quest": 1877, "objective": 12620, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12619]},
+  {"quest": 1877, "objective": 12621, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12622, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12623, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12624, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12625, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12626, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12627, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12628, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12629, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "anyOrder": true, "afterObjectives": [12620]},
+  {"quest": 1877, "objective": 12630, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12621, 12622, 12623, 12624, 12625, 12626, 12627, 12628, 12629]},
+  {"quest": 1877, "objective": 12631, "kind": "objectives", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "criterion": "Qf=1878", "afterObjectives": [12630]},
+  {"quest": 1877, "objective": 12632, "kind": "objectives", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "criterion": "Qf=1879", "afterObjectives": [12631]},
+  {"quest": 1877, "objective": 12633, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12631, 12632]},
+  {"quest": 1878, "objective": 12635, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures."},
+  {"quest": 1878, "objective": 12636, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12635]},
+  {"quest": 1878, "objective": 12637, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12636]},
+  {"quest": 1878, "objective": 12638, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12637]},
+  {"quest": 1878, "objective": 12639, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12638]},
+  {"quest": 1878, "objective": 12640, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12639], "gives": [{"item": 19055, "count": 1}]},
+  {"quest": 1878, "objective": 12641, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12640]},
+  {"quest": 1878, "objective": 12642, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12641]},
+  {"quest": 1878, "objective": 12643, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12642]},
+  {"quest": 1878, "objective": 12644, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12643]},
+  {"quest": 1878, "objective": 12645, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12644]},
+  {"quest": 1878, "objective": 12646, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12645]},
+  {"quest": 1878, "objective": 12647, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12646]},
+  {"quest": 1878, "objective": 12648, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12647]},
+  {"quest": 1878, "objective": 12649, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12648]},
+  {"quest": 1878, "objective": 12650, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12649]},
+  {"quest": 1879, "objective": 12657, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures."},
+  {"quest": 1879, "objective": 12658, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12657]},
+  {"quest": 1879, "objective": 12659, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12658]},
+  {"quest": 1879, "objective": 12660, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12659]},
+  {"quest": 1879, "objective": 12661, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12660]},
+  {"quest": 1880, "objective": 12662, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures."},
+  {"quest": 1880, "objective": 12663, "kind": "click", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12662], "elements": [{"map": 172098569, "element": 510923}], "gives": [{"item": 19065, "count": 1}]},
+  {"quest": 1880, "objective": 12664, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12663]},
+  {"quest": 1880, "objective": 12665, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12664]},
+  {"quest": 1880, "objective": 12666, "kind": "enter", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12665], "map": 173018124},
+  {"quest": 1880, "objective": 12667, "kind": "beat", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12666], "monsters": [4935, 4936], "allMonsters": true, "map": 173018124, "alone": true},
+  {"quest": 1880, "objective": 12668, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12667]},
+  {"quest": 1880, "objective": 12669, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12668]},
+  {"quest": 1881, "objective": 12670, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures."},
+  {"quest": 1881, "objective": 12671, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12670]},
+  {"quest": 1881, "objective": 12672, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12671]},
+  {"quest": 1881, "objective": 12675, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12672]},
+  {"quest": 1881, "objective": 12676, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12675]},
+  {"quest": 1881, "objective": 12677, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12676]},
+  {"quest": 1881, "objective": 12678, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12677]},
+  {"quest": 1881, "objective": 12679, "kind": "order", "why": "Native 3.6.10.11 quest/NPC catalogue and guides https://www.dofuspourlesnoobs.com/retour-aux-sources.html and https://www.dofuspourlesnoobs.com/hurlements-de-rire.html. Dialogue links and NPC cells inferred; not official packet captures.", "afterObjectives": [12678]},
+  {"quest": 1865, "objective": 12438, "kind": "click", "elements": [{"map": 181404672, "element": 510498}], "afterObjectives": [12437], "clickOutcomes": [{"monster": 1155, "grade": 1}, {"item": 7041}, {"toMap": 104071684, "toCell": 314}], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12439, "kind": "click", "elements": [{"map": 181404672, "element": 510498}], "afterObjectives": [12438], "clickOutcomes": [{"monster": 1155, "grade": 1}, {"item": 7041}, {"toMap": 104071684, "toCell": 314}], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12440, "kind": "click", "elements": [{"map": 181404672, "element": 510498}], "afterObjectives": [12439], "clickOutcomes": [{"monster": 1155, "grade": 1}, {"item": 7041}, {"toMap": 104071684, "toCell": 314}], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12441, "kind": "order", "afterObjectives": [12440], "gives": [{"item": 18905, "count": 1}], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12442, "kind": "order", "afterObjectives": [12441], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12443, "kind": "order", "afterObjectives": [12442], "requires": [{"item": 18853, "count": 1}], "spends": true, "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1865, "objective": 12444, "kind": "order", "afterObjectives": [12443], "why": "1865 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/passe-le-fungus-autour-de-toi.html. Ritual odds, ambush composition and Trool landing map/cell inferred from current catalogue; not measured on official server."},
+  {"quest": 1866, "objective": 12607, "kind": "click", "elements": [{"map": 182327297, "element": 510921}], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred."},
+  {"quest": 1866, "objective": 12608, "kind": "click", "elements": [{"map": 182326273, "element": 510872}], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred.", "afterObjectives": [12607]},
+  {"quest": 1866, "objective": 12609, "kind": "click", "elements": [{"map": 182325249, "element": 510873}], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred.", "afterObjectives": [12608]},
+  {"quest": 1866, "objective": 12610, "kind": "click", "elements": [{"map": 182191105, "element": 510874}], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred.", "afterObjectives": [12609]},
+  {"quest": 1866, "objective": 12611, "kind": "order", "afterObjectives": [12610], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred."},
+  {"quest": 1866, "objective": 12612, "kind": "order", "afterObjectives": [12611], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred."},
+  {"quest": 1866, "objective": 12613, "kind": "order", "afterObjectives": [12612], "why": "1866 native catalogue and Dofus pour les noobs: https://www.dofuspourlesnoobs.com/appui-sur-le-champignon.html. Native room props, NPC messages and reward; dialogue routing and spawn cells inferred."},
+  {"quest": 1865, "objective": 12434, "kind": "enter", "map": 181143552, "why": "1865 Passe le fungus autour de toi: native quest and NPC IDs, map catalogue, DPLN walkthrough. Chapel random outcomes not yet restored; do not mark quest validated."},
+  {"quest": 1865, "objective": 12435, "kind": "order", "afterObjectives": [12434], "gives": [{"item": 18987, "count": 1}], "why": "1865 Passe le fungus autour de toi: native quest and NPC IDs, map catalogue, DPLN walkthrough. Chapel random outcomes not yet restored; do not mark quest validated."},
+  {"quest": 1865, "objective": 12436, "kind": "order", "map": 181404672, "afterObjectives": [12435], "why": "1865 Passe le fungus autour de toi: native quest and NPC IDs, map catalogue, DPLN walkthrough. Chapel random outcomes not yet restored; do not mark quest validated."},
+  {"quest": 1865, "objective": 12437, "kind": "order", "afterObjectives": [12436], "why": "1865 Passe le fungus autour de toi: native quest and NPC IDs, map catalogue, DPLN walkthrough. Chapel random outcomes not yet restored; do not mark quest validated."},
+  {"quest": 1864, "objective": 12422, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1864, "objective": 12423, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12422]},
+  {"quest": 1864, "objective": 12424, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12423], "gives": [{"item": 18849, "count": 1}]},
+  {"quest": 1864, "objective": 12425, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12424]},
+  {"quest": 1864, "objective": 12427, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12426]},
+  {"quest": 1864, "objective": 12430, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12429], "requires": [{"item": 18852, "count": 1}], "spends": true, "gives": [{"item": 19105, "count": 1}]},
+  {"quest": 1864, "objective": 12433, "kind": "order", "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates.", "afterObjectives": [12432]},
+  {"quest": 1864, "objective": 12426, "kind": "click", "elements": [{"map": 181144586, "element": 510360}, {"map": 181144586, "element": 510361}], "skill": 352, "afterObjectives": [12425], "requires": [{"item": 18849, "count": 1}], "gives": [{"item": 18852, "count": 1}], "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1864, "objective": 12428, "kind": "reply", "replies": [33130], "afterObjectives": [12427], "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1864, "objective": 12429, "kind": "enter", "map": 173018117, "afterObjectives": [12428], "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1864, "objective": 12431, "kind": "enter", "map": 180486656, "afterObjectives": [12430], "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1864, "objective": 12432, "kind": "click", "elements": [{"map": 180486656, "element": 510920}], "afterObjectives": [12431], "requires": [{"item": 19105, "count": 1}], "spends": true, "gives": [{"item": 18853, "count": 1}], "why": "1864 Le bapteme du feu: native quest catalogue, NPC messages and Dofus pour les noobs walkthrough. Dialogue wiring and new actor cells inferred; fishing outcome deterministic pending measured drop rates."},
+  {"quest": 1875, "objective": 12577, "kind": "reply", "replies": [33494], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12586, "kind": "reply", "replies": [33511], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending.", "afterObjectives": [12585]},
+  {"quest": 1875, "objective": 12587, "kind": "reply", "replies": [33468], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending.", "afterObjectives": [12586]},
+  {"quest": 1875, "objective": 12579, "kind": "enter", "map": 182714368, "afterObjectives": [12578], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12582, "kind": "enter", "map": 179179788, "afterObjectives": [12581], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending.", "requires": [{"item": 18886, "count": 1}]},
+  {"quest": 1875, "objective": 12584, "kind": "enter", "map": 179180812, "afterObjectives": [12583], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12578, "kind": "order", "afterObjectives": [12577], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12580, "kind": "order", "afterObjectives": [12579], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12581, "kind": "order", "afterObjectives": [12580], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12583, "kind": "order", "afterObjectives": [12582], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1875, "objective": 12585, "kind": "order", "afterObjectives": [12584], "why": "Entretien avec une Vampyre (1875), native client message/reply IDs and Dofus pour les noobs walkthrough. Inferred dialogue pairing and new actor cells; native end-to-end testing pending."},
+  {"quest": 1863, "objective": 12407, "kind": "reply", "replies": [32987], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12408, "kind": "reply", "replies": [32989], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12409, "kind": "reply", "replies": [32993], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12410, "kind": "reply", "replies": [32997], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12411, "kind": "reply", "replies": [33001], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12412, "kind": "reply", "replies": [33004], "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12413, "kind": "order", "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12414, "kind": "order", "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12415, "kind": "order", "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12416, "kind": "order", "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12417, "kind": "order", "afterObjectives": [12406], "anyOrder": true, "why": "Champallucination: native NPC research or item handover in any order, after Ougah receives the 20 remains. DPLN and client replies, INFERRED mapping."},
+  {"quest": 1863, "objective": 12418, "kind": "reply", "replies": [33008], "afterObjectives": [12407, 12408, 12409, 12410, 12411, 12412, 12413, 12414, 12415, 12416, 12417], "why": "1863 native ordered final story dialogue: salsepareille, avatar escape and excited Ougah disciple."},
+  {"quest": 1863, "objective": 12420, "kind": "order", "afterObjectives": [12419], "why": "1863 native ordered final story dialogue: salsepareille, avatar escape and excited Ougah disciple."},
+  {"quest": 1863, "objective": 12421, "kind": "order", "afterObjectives": [12420], "why": "1863 native ordered final story dialogue: salsepareille, avatar escape and excited Ougah disciple."},
+  {"quest": 1863, "objective": 12419, "kind": "click", "elements": [{"map": 181404680, "element": 510886}], "requires": [{"item": 18848, "count": 1}], "spends": true, "afterObjectives": [12418], "showsNpc": 3892, "why": "1863 Jeter la salsepareille dans le puits: mini village map181404680, unique well prop 510886 gfx59108. Consumes actual 18848 and summons Avatar3892. Cell/graphic inferred from client assets."},
+  {"quest": 1863, "objective": 12405, "kind": "gather", "item": 18812, "count": 20, "afterObjectives": [12404], "why": "Champallucination: collect 20 real fungal remains from contaminated fungus fights on client maps 181141512/181141514/181142538. Native MonsterTemplates 1155-1158 already drop item18812 at 100 percent under Qo=12405 and PO<18812,20. Count=20 prevents first loot completing a 20-item objective."},
+  {"quest": 1871, "objective": 12509, "kind": "reply", "replies": [33599], "afterObjectives": [12508]},
+  {"quest": 1871, "objective": 12510, "kind": "reply", "replies": [33586], "afterObjectives": [12509]},
+  {"quest": 1871, "objective": 12511, "kind": "beat", "monster": 4915, "map": 171704841, "afterObjectives": [12510]},
+  {"quest": 1871, "objective": 12512, "kind": "reply", "replies": [33589], "afterObjectives": [12511]},
+  {"quest": 1871, "objective": 12515, "kind": "reply", "replies": [33602, 33604, 33606], "afterObjectives": [12514]},
+  {"quest": 1871, "objective": 12516, "kind": "reply", "replies": [33567], "afterObjectives": [12515]},
+  {"quest": 1872, "objective": 12519, "kind": "gather", "item": 18865, "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12520, "kind": "gather", "item": 18866, "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12523, "kind": "gather", "item": 18869, "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12521, "kind": "click", "elements": [{"map": 171706370, "element": 510906}], "gives": [{"item": 18867, "count": 1}], "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12522, "kind": "click", "elements": [{"map": 180618242, "element": 510907}], "gives": [{"item": 18870, "count": 1}], "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12524, "kind": "gather", "item": 18868, "anyOrder": true, "afterObjectives": [12518]},
+  {"quest": 1872, "objective": 12525, "kind": "reply", "replies": [33576], "afterObjectives": [12519, 12520, 12521, 12522, 12523, 12524]},
+  {"quest": 1872, "objective": 12526, "kind": "click", "elements": [{"map": 171704840, "element": 510908}], "requires": [{"item": 18865, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1872, "objective": 12527, "kind": "click", "elements": [{"map": 171704840, "element": 510909}], "requires": [{"item": 18866, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1872, "objective": 12528, "kind": "click", "elements": [{"map": 171704840, "element": 510910}], "requires": [{"item": 18867, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1872, "objective": 12529, "kind": "click", "elements": [{"map": 171704840, "element": 510911}], "requires": [{"item": 18870, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1872, "objective": 12530, "kind": "click", "elements": [{"map": 171704840, "element": 510912}], "requires": [{"item": 18869, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1872, "objective": 12531, "kind": "click", "elements": [{"map": 171704840, "element": 510913}], "requires": [{"item": 18868, "count": 1}], "spends": true, "anyOrder": true, "afterObjectives": [12525], "why": "Six distinct tombs in the client map; bone assignment inferred, verify against official capture."},
+  {"quest": 1874, "objective": 12560, "kind": "click", "elements": [{"map": 172753932, "element": 510914}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred."},
+  {"quest": 1874, "objective": 12562, "kind": "click", "elements": [{"map": 172752899, "element": 510916}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred.", "gives": [{"item": 18877, "count": 1}]},
+  {"quest": 1874, "objective": 12563, "kind": "click", "elements": [{"map": 172754945, "element": 510915}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred."},
+  {"quest": 1874, "objective": 12564, "kind": "click", "elements": [{"map": 172756482, "element": 510917}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred.", "gives": [{"item": 18878, "count": 1}]},
+  {"quest": 1874, "objective": 12565, "kind": "click", "elements": [{"map": 172758017, "element": 510918}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred.", "gives": [{"item": 18879, "count": 1}]},
+  {"quest": 1874, "objective": 12566, "kind": "click", "elements": [{"map": 172755973, "element": 510919}], "anyOrder": true, "why": "Le trou du culte (Dofus pour les noobs, https://www.dofuspourlesnoobs.com/le-trou-du-culte.html); native text IDs; dialogue pairing inferred.", "gives": [{"item": 18880, "count": 1}]},
+  {"quest": 1874, "objective": 12567, "kind": "reply", "replies": [33451], "afterObjectives": [12560, 12562, 12563, 12564, 12565, 12566]},
+  {"quest": 1874, "objective": 12568, "kind": "enter", "map": 179178764, "afterObjectives": [12567], "why": "Native rope passage into the cult cave, WorldGraph element 510193."},
+  {"quest": 1874, "objective": 12569, "kind": "beat", "monster": 4921, "map": 179178764, "afterObjectives": [12568], "why": "The cultists' native quest fight; Page illisible is on monster 4921's own drop table."},
+  {"quest": 1874, "objective": 12575, "kind": "enter", "map": 172754442, "requires": [{"item": 18882, "count": 1}], "afterObjectives": [12574], "why": "Escort the real follower back to Vanelle's camp."},
+  {"quest": 1882, "objective": 12652, "kind": "order", "anyOrder": true, "why": "Independent ten-kill counters, as in the native catalogue."},
+  {"quest": 1882, "objective": 12653, "kind": "order", "anyOrder": true, "why": "Independent ten-kill counters, as in the native catalogue."},
+  {"quest": 1882, "objective": 12654, "kind": "order", "anyOrder": true, "why": "Independent ten-kill counters, as in the native catalogue."},
+  {"quest": 1882, "objective": 12655, "kind": "order", "anyOrder": true, "why": "Independent ten-kill counters, as in the native catalogue."},
+  {
+   "objective": 10414,
+   "quest": 1692,
+   "kind": "reply",
+   "replies": [27448],
+   "requires": [{"item": 17634, "count": 5}],
+   "why": "Objective 608374 (hand 5 zurcapulga eggs to Sergeant Bastos), a free-text objective: reply 27448 hands the eggs over. Dofus pour les noobs (Ca saute aux oeufs)."
+  },
+  {
+   "objective": 4592,
+   "quest": 713,
+   "kind": "reply",
+   "replies": [8762],
+   "why": "'Find a Heart Box and take it to Cuspular' (79123, free text): done on the reply that hands the box over (8762). Dofus pour les noobs (Coeur brise)."
+  },
+  {
+   "objective": 7159,
+   "quest": 1299,
+   "kind": "reply",
+   "replies": [16934],
+   "requires": [{"item": 14150, "count": 1}],
+   "spends": true,
+   "why": "1299 'Find who to give the CocaCarol bottle to' (885974): Karla Shnikoff doubts it (14491, 'Hold out the Bottle of Cocalane' 16936, 'Insist that it is real' 16935, 14492), tastes it after 'Seal the deal' (16934) and 14493 rewards. Closed by 16934 spending the bottle 14150. Reply order INFERRED from the NPC's own ids. Dofus pour les noobs (Passer du Cocalane / Le jour de la serviette / Un string de caractere / Voila ou ca nous mene / Y'a pas ecrit la poste)."
+  },
+  {
+   "objective": 7160,
+   "quest": 1300,
+   "kind": "reply",
+   "replies": [16941],
+   "requires": [{"item": 14151, "count": 1}],
+   "spends": true,
+   "why": "1300 'Find who to give the lost towel to' (885856): Taylor-Ford Perfecto (14496), 'Hold out the Lost Towel' (16941) -> 14500 'That is Arthur's towel!'. Closed by 16941 spending the towel 14151. Reply choice (16941 vs 16940) INFERRED. Dofus pour les noobs (Passer du Cocalane / Le jour de la serviette / Un string de caractere / Voila ou ca nous mene / Y'a pas ecrit la poste)."
+  },
+  {
+   "objective": 7161,
+   "quest": 1301,
+   "kind": "reply",
+   "replies": [17411],
+   "requires": [{"item": 14152, "count": 1}],
+   "spends": true,
+   "why": "1301 'Find the owner of the nose-hair string' (886114): Hazieff Taroun, 'Hold out the Nose-Hair G-String' (17412) -> 14855 'You found it!' -> 'Accept' (17411) -> 14856 with the reward. Closed by 17411 spending the string 14152. INFERRED order. Dofus pour les noobs (Passer du Cocalane / Le jour de la serviette / Un string de caractere / Voila ou ca nous mene / Y'a pas ecrit la poste)."
+  },
+  {
+   "objective": 7162,
+   "quest": 1302,
+   "kind": "reply",
+   "replies": [16946],
+   "requires": [{"item": 14153, "count": 1}],
+   "spends": true,
+   "why": "1302 'Find someone to give an old magazine to' (886142): Yuan Hermetical (Aime Ryckeno) in the Buried Village, 'Hold out the copy of Nowt magazine' (16947) -> 14508 offers to buy it -> 'Accept' (16946) -> 14509. Closed by 16946 spending the magazine 14153. Dofus pour les noobs (Passer du Cocalane / Le jour de la serviette / Un string de caractere / Voila ou ca nous mene / Y'a pas ecrit la poste)."
+  },
+  {
+   "objective": 7163,
+   "quest": 1303,
+   "elements": [{"map": 111149062, "element": 480599}],
+   "requires": [{"item": 14154, "count": 1}],
+   "spends": true,
+   "why": "1303 'Find where to post the nobility letter' (886146): the mailbox of [-67,-75] (gfx 24130, element 480599); clicking it posts the letter 14154 (351759 'echar al correo la carta de la nobleza'). Dofus pour les noobs (Passer du Cocalane / Le jour de la serviette / Un string de caractere / Voila ou ca nous mene / Y'a pas ecrit la poste)."
+  },
+  {
+   "objective": 1162,
+   "quest": 311,
+   "kind": "reply",
+   "replies": [3996],
+   "gives": [{"item": 9978, "count": 1}],
+   "why": "'Talk to the spy' (888082): the wounded spy's 'Take the documents.' (3996) after his 4647 ('Here, take the damn documents and get out of here.'). INFERRED: the item handed over is 9978, the one the client's own bring objective 2738 asks Oto for (the documents' real item may be 9113)."
+  },
+  {
+   "objective": 1161,
+   "quest": 310,
+   "kind": "enter",
+   "map": 164103171,
+   "why": "'Position of the wounded spy' (404630): 'Go and find the wounded spy at [-27,-31]' (Dofus pour les noobs). Arriving on Routes Rocailleuses closes it and the quest ends."
+  },
+  {
+   "objective": -311,
+   "quest": 311,
+   "kind": "enter",
+   "starts": 311,
+   "map": 164103171,
+   "why": "'The quest starts right after the previous one at [-27,-31]' (Dofus pour les noobs): 311 begins on the same map, with the spy still there. The 5-10 minute timer that picks 312 instead is not run."
+  },
+  {
+   "objective": 14888,
+   "quest": 2066,
+   "kind": "reply",
+   "replies": [43223],
+   "why": "'Take the small flying bell to find Lilivonne Kah' (789210): the small bell's 'Fly to the Chocoshop on Fleaster Island.' (43223); Lilivonne's own 14889 closes by talking to her."
+  },
+  {
+   "objective": 1165,
+   "quest": 313,
+   "kind": "reply",
+   "replies": [4001],
+   "gives": [{"item": 9108, "count": 1}],
+   "why": "'Intercept the spy' (887700): the spy on [-25,13] hands over the documents ('Take the documents and interrogate him.', 4001; Dofus pour les noobs). INFERRED reply."
+  },
+  {
+   "objective": 4157,
+   "quest": 604,
+   "kind": "reply",
+   "replies": [8400],
+   "requires": [{"item": 11273, "count": 1}],
+   "spends": true,
+   "why": "604 'Get information on the crystals' resonance' (885845): Asselo, 'Hand over the resonance crystal' (8401) -> 8351 'Where did you find that?' -> 'Explain what happened in the Fangs of Glass' (8400) -> 8352. Closed by 8400 spending the crystal 11273. Reply order INFERRED from Asselo's own ids. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4151,
+   "quest": 604,
+   "kind": "enter",
+   "map": 54166852,
+   "afterObjectives": [],
+   "why": "604 hint objective (type 4 with no map of its own, so the engine cannot close it): closes on stepping onto the map the guide names for crystal 1; the three maps are visited in order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4152,
+   "quest": 604,
+   "kind": "click",
+   "elements": [{"map": 54166852, "element": 458313}],
+   "afterObjectives": [4151],
+   "why": "604 'Make the crystals resonate': click the circled crystal of the map (element 458313); it waits for the map's own visit objective 4151, so the maps go in the guide's order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4153,
+   "quest": 604,
+   "kind": "enter",
+   "map": 54164291,
+   "afterObjectives": [4152],
+   "why": "604 hint objective (type 4 with no map of its own, so the engine cannot close it): closes on stepping onto the map the guide names for crystal 2; the three maps are visited in order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4154,
+   "quest": 604,
+   "kind": "click",
+   "elements": [{"map": 54164291, "element": 458314}],
+   "afterObjectives": [4153],
+   "why": "604 'Make the crystals resonate': click the circled crystal of the map (element 458314); it waits for the map's own visit objective 4153, so the maps go in the guide's order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4155,
+   "quest": 604,
+   "kind": "enter",
+   "map": 54164292,
+   "afterObjectives": [4154],
+   "why": "604 hint objective (type 4 with no map of its own, so the engine cannot close it): closes on stepping onto the map the guide names for crystal 3; the three maps are visited in order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 4156,
+   "quest": 604,
+   "kind": "click",
+   "elements": [{"map": 54164292, "element": 458315}],
+   "afterObjectives": [4155],
+   "why": "604 'Make the crystals resonate': click the circled crystal of the map (element 458315); it waits for the map's own visit objective 4155, so the maps go in the guide's order. Dofus pour les noobs (The Crystal Trance)."
+  },
+  {
+   "objective": 10102,
+   "quest": 436,
+   "kind": "enter",
+   "map": 219152384,
+   "why": "'Check the security of the throne room' (client text 887631): the Bontarian throne room [Dofus pour les noobs has no page]; arriving closes it."
+  },
+  {
+   "objective": 10108,
+   "quest": 437,
+   "kind": "enter",
+   "map": 219152384,
+   "why": "'Check the security of the throne room' (client text 887627): the Bontarian throne room [Dofus pour les noobs has no page]; arriving closes it."
+  },
+  {
+   "objective": 10114,
+   "quest": 438,
+   "kind": "enter",
+   "map": 219152384,
+   "why": "'Check the security of the throne room' (client text 887629): the Bontarian throne room [Dofus pour les noobs has no page]; arriving closes it."
+  },
+  {
+   "objective": 3928,
+   "quest": 643,
+   "kind": "beat",
+   "monster": 2929,
+   "map": 54176554,
+   "afterObjectives": [3927],
+   "why": "643 'Go to the western district of Frigost Village from 19:00' (885886): the meeting is an ambush; the Frigostien Saoul (2929) attacks on arrival, fight started by the enter row of npc_fights.json for map 54176554 and closed by beating it. Dofus pour les noobs (By the Skin of Your Teeth)."
+  },
+  {
+   "objective": 9615,
+   "quest": 378,
+   "kind": "reply",
+   "replies": [63976],
+   "requires": [{"item": 1870, "count": 32}],
+   "spends": true,
+   "why": "'Consigue los dientes de chafer y llevaselos a Oto Mustam' (888008): exactly 32 Dientes de chafer (1870) handed to Oto at 'Darle todos los dientes' (63976); the reply takes them. Dofus pour les noobs (Le dentiste dement)."
+  },
+  {
+   "objective": 15134,
+   "quest": 2089,
+   "kind": "reply",
+   "replies": [47384],
+   "why": "«Encuentra un artesano carnicero en Cocuzko» (804653): talking to the butcher and asking for the 10 specialities (47384). Dofus pour les noobs. Dofus pour les noobs (Elle n'a pas fini d'aimer la viande)."
+  },
+  {
+   "objective": 1195,
+   "quest": 318,
+   "kind": "click",
+   "elements": [{"map": 217055238, "element": 521575}],
+   "afterObjectives": [1192],
+   "why": "«Busca pistas en el taller de los zapateros» (client text 891213): the straps hung above Alphonse Mel in the shoemakers' workshop [-30,-57] (the prop 521575, cell 273, the only one without a skill) gives the strap piece. Dofus pour les noobs («Un coupable idéal»); the element is INFERRED from the map's interactives."
+  },
+  {
+   "objective": 4705,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76286982, "element": 461894}],
+   "why": "«Encuentra la cabeza del tótem Herario» (client text): the purple crystal in the Monseleya crater [-49,40] (cell 378, graphic 983). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 4706,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76810756, "element": 461985}],
+   "why": "«Encuentra el cuerpo del tótem Herario» (client text): the wooden figure in the cabin at [-53,40] (cell 327, graphic 3299). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 4707,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76286989, "element": 462010}],
+   "why": "«Encuentra el brazo izquierdo del tótem Herario» (client text): the yellow flag at [-49,47] (graphic 31071, the one flag-clicking quest 934 uses). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 4708,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76284416, "element": 462011}],
+   "why": "«Encuentra el brazo derecho del tótem Herario» (client text): the red flag at [-54,34] (graphic 31071, the one quest 935 uses). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 4709,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76283912, "element": 461821}],
+   "why": "«Encuentra la pierna izquierda del tótem Herario» (client text): the tree with hanging trinkets near the caravan at [-55,42] (cell 302, graphic 30995). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 4710,
+   "quest": 741,
+   "kind": "click",
+   "elements": [{"map": 76810754, "element": 461822}],
+   "why": "«Encuentra la pierna derecha del tótem Herario» (client text): the bag of oranges in the cabin at [-48,40] (cell 345, graphic 700617). Dofus pour les noobs («Cratère d'admission»); the element is INFERRED from the map's interactives and a picture of it."
+  },
+  {
+   "objective": 18621,
+   "quest": 2463,
+   "kind": "click",
+   "elements": [{"map": 225972993, "element": 529099}],
+   "gives": [{"item": 27645, "count": 1}],
+   "afterObjectives": [18619],
+   "why": "'Agarra la escoba' (970713): the rudimentary broom (27645) against the three logs in the middle of the sawmill (element 529099, cell 372, gfx 344); the guide says to equip it in place of the weapon. INFERRED: element by position (middle of the workshop). Dofus pour les noobs (Dis, scierie ?)."
+  },
+  {
+   "objective": 18620,
+   "quest": 2463,
+   "kind": "click",
+   "times": 3,
+   "worn": [{"item": 27645, "count": 1}],
+   "afterObjectives": [18621],
+   "elements": [{"map": 225972993, "element": 529096}, {"map": 225972993, "element": 529097}, {"map": 225972993, "element": 529098}],
+   "why": "'Barre el suelo del aserradero' (970712): the three sawdust piles (529096 bottom-left, 529097 top-right, 529098 the one that attacks), clicked with the broom worn as weapon. Dofus pour les noobs (Dis, scierie ?)."
+  },
+  {
+   "objective": 18623,
+   "quest": 2463,
+   "kind": "click",
+   "elements": [{"map": 225972993, "element": 529100}],
+   "gives": [{"item": 27501, "count": 1}],
+   "afterObjectives": [18622],
+   "why": "'Ve al aserradero a por las tablas' (970711): the pile of planks at the left of the sawmill (element 529100, cell 379) hands the pine planks (27501). INFERRED: element by position. Dofus pour les noobs (Dis, scierie ?)."
+  },
+  {
+   "objective": 18624,
+   "quest": 2463,
+   "kind": "reply",
+   "replies": [68800],
+   "requires": [{"item": 27501, "count": 1}],
+   "spends": true,
+   "afterObjectives": [18623],
+   "why": "'Entrega las tablas a Ragnar Tesano' (970710): 'Poner las tablas en el suelo' (68800) hands the planks over. Dofus pour les noobs (Dis, scierie ?)."
+  },
+  {
+   "objective": 14905,
+   "quest": 2069,
+   "kind": "reply",
+   "replies": [43263],
+   "requires": [{"item": 20927, "count": 1}],
+   "spends": true,
+   "gives": [{"item": 20928, "count": 1}],
+   "why": "'Encuentra y trata de capturar la campanilla alada del norte' (788918): closing the cage on the north bell (43263) turns the empty cage 20927 into the caged north bell 20928. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14906,
+   "quest": 2069,
+   "kind": "reply",
+   "replies": [43267],
+   "requires": [{"item": 20927, "count": 1}],
+   "why": "'Encuentra y trata de capturar la campanilla alada del este' (788919): holding the cage out to the shy east bell (43267) only makes it flee (34354). Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14909,
+   "quest": 2069,
+   "kind": "reply",
+   "replies": [46770],
+   "afterObjectives": [14907],
+   "why": "'Trata de capturar la campanilla alada del este dirigiendola hacia Ketin Tineo' (792378): the last leap (46770) ends the chase. Ketin then hands the three other caged bells (south 20936, east 20937, west 20938) with 43258. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14912,
+   "quest": 2069,
+   "kind": "use", "anyOrder": true,
+   "requires": [{"item": 20938, "count": 1}],
+   "spends": true,
+   "afterObjectives": [14911],
+   "why": "'Libera la campanilla alada del oeste' (788928): the caged west bell used at [-4,-6]. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14913,
+   "quest": 2069,
+   "kind": "use", "anyOrder": true,
+   "requires": [{"item": 20937, "count": 1}],
+   "spends": true,
+   "afterObjectives": [14911],
+   "why": "'Libera la campanilla alada del este' (788929): the caged east bell used at [0,-6]. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14916,
+   "quest": 2069,
+   "kind": "use", "anyOrder": true,
+   "requires": [{"item": 20936, "count": 1}],
+   "spends": true,
+   "afterObjectives": [14911],
+   "why": "'Libera la campanilla alada del sur' (789018): the caged south bell used at [-2,-1]. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14914,
+   "quest": 2069,
+   "kind": "use", "anyOrder": true,
+   "requires": [{"item": 20928, "count": 1}],
+   "spends": true,
+   "afterObjectives": [14911],
+   "why": "'Libera la campanilla alada del norte' (788930): the caged north bell used at [-2,-11]. Dofus pour les noobs (La melodie du bonheur)."
+  },
+  {
+   "objective": 14800,
+   "quest": 2056,
+   "kind": "reply",
+   "replies": [41080],
+   "afterObjectives": [14799],
+   "why": "«Prueba la actividad aconsejada por Lilivonne Kah» (784613): the advised activity is the squirrel's «La manía de reciclar» (2061, map 196870152); Dofus pour les noobs («La crise de foi») says one of the activity quests must have been done before. Closed by reporting back to Lilivonne («He terminado la tarea que se me encomendó», 41080), offered only with 2061 finished."
+  },
+  {
+   "objective": 14790,
+   "quest": 2056,
+   "kind": "order",
+   "anyOrder": true,
+   "why": "«La crisis de fe» (2056): the Priestess lets the five interviewees be visited in any order (Dofus pour les noobs: «Il faut donc aller en ... »)."
+  },
+  {
+   "objective": 14791,
+   "quest": 2056,
+   "kind": "order",
+   "anyOrder": true,
+   "why": "«La crisis de fe» (2056): the Priestess lets the five interviewees be visited in any order (Dofus pour les noobs: «Il faut donc aller en ... »)."
+  },
+  {
+   "objective": 14792,
+   "quest": 2056,
+   "kind": "order",
+   "anyOrder": true,
+   "why": "«La crisis de fe» (2056): the Priestess lets the five interviewees be visited in any order (Dofus pour les noobs: «Il faut donc aller en ... »)."
+  },
+  {
+   "objective": 14795,
+   "quest": 2056,
+   "kind": "order",
+   "anyOrder": true,
+   "why": "«La crisis de fe» (2056): the Priestess lets the five interviewees be visited in any order (Dofus pour les noobs: «Il faut donc aller en ... »)."
+  },
+  {
+   "objective": 14793,
+   "quest": 2056,
+   "kind": "order",
+   "anyOrder": true,
+   "why": "«La crisis de fe» (2056): Djonz's fight (14793) must not hold back the other interviewees, who can be visited in any order (Dofus pour les noobs)."
   }
   ]
 }

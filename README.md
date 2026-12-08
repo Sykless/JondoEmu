@@ -301,6 +301,7 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
 
 - ✅ Other players arriving and leaving
 - ✅ Everybody is drawn wearing their gear — on the map, in fights and on the selection screen
+- 🧪 Open world (experimental, off by default; *Settings* → *World*): the maps around are drawn too, with their live monsters, NPCs and players (Ctrl+F9 in game)
 
 ### 🌀 Travel
 
@@ -623,39 +624,47 @@ played through.
 
 | Area | Played | Quests |
 |---|:---|:---:|
-| Frigost Island | `████░░░░░░` **37%** | 84/228 |
-| World Quests | `█████░░░░░` **52%** | 75/145 |
+| Frigost Island | `█████░░░░░` **52%** | 119/228 |
+| World Quests | `█████░░░░░` **54%** | 79/145 |
+| Sufokia | `██████████` **100%** | 57/57 |
 | Astrub | `██████████` **100%** | 51/51 |
-| Sufokia | `█████████░` **89%** | 51/57 |
 | Class Temple | `██████████` **100%** | 39/39 |
-| Kingdom of Amakna | `█████████░` **89%** | 34/38 |
-| Srambad | `█████████░` **94%** | 31/33 |
+| Kingdom of Amakna | `█████████░` **95%** | 36/38 |
+| Wanted Notices | `████░░░░░░` **43%** | 35/82 |
+| Srambad | `██████████` **100%** | 33/33 |
 | Pandala Island | `█████░░░░░` **55%** | 30/55 |
-| Wanted Notices | `███░░░░░░░` **32%** | 26/82 |
+| Enurado | `████████░░` **82%** | 27/33 |
 | Xelorium | `█████████░` **93%** | 26/28 |
-| Enurado | `████████░░` **76%** | 25/33 |
+| Cania | `█████████░` **92%** | 24/26 |
 | Incarnam | `██████████` **100%** | 24/24 |
+| Sidimote | `██████████` **100%** | 24/24 |
 | Wabbit Islands | `██████████` **100%** | 23/23 |
-| Cania | `█████████░` **88%** | 23/26 |
 | Vigilantes | `██████████` **100%** | 21/21 |
-| Ohwymi | `█████░░░░░` **53%** | 19/36 |
+| Ohwymi | `██████░░░░` **56%** | 20/36 |
 | Krosmoz | `██████████` **100%** | 18/18 |
-| Towers of the Brotherhood of the Forgotten | `█████████░` **94%** | 17/18 |
+| Towers of the Brotherhood of the Forgotten | `██████████` **100%** | 18/18 |
+| Archipelago of Vulkania | `██░░░░░░░░` **25%** | 15/60 |
 | Otomai Island | `██████████` **100%** | 14/14 |
 | Bwork and Goblin Camps | `██████████` **100%** | 12/12 |
+| Bonta Alignment | `█░░░░░░░░░` **10%** | 11/115 |
 | Kwismas | `█░░░░░░░░░` **13%** | 10/79 |
 | Moon Island | `██████████` **100%** | 10/10 |
+| Brakmar Alignment | `█░░░░░░░░░` **8%** | 10/120 |
+| Eliocalypse | `███░░░░░░░` **30%** | 9/30 |
 | Koalak Mountain | `██████████` **100%** | 7/7 |
-| Bonta Alignment | `█░░░░░░░░░` **5%** | 6/115 |
 | Osavora | `███░░░░░░░` **29%** | 6/21 |
 | Bonta | `██████████` **100%** | 5/5 |
 | Brakmar | `██████████` **100%** | 5/5 |
 | Guided Tutorial | `██████████` **100%** | 5/5 |
-| Sidimote | `██░░░░░░░░` **21%** | 5/24 |
-| Archipelago of Vulkania | `█░░░░░░░░░` **7%** | 4/60 |
-| Eliocalypse | `█░░░░░░░░░` **13%** | 4/30 |
-| Evil Forest | `████████░░` **75%** | 3/4 |
-| **All quests** | **36.1%** | **713/1976** |
+| Fleaster Island | `███░░░░░░░` **31%** | 5/16 |
+| Evil Forest | `██████████` **100%** | 4/4 |
+| Almanax | `░░░░░░░░░░` **1%** | 4/390 |
+| Ecaflipus | `█░░░░░░░░░` **8%** | 2/24 |
+| Events | `█░░░░░░░░░` **8%** | 2/25 |
+| Nimaltopia | `█░░░░░░░░░` **14%** | 1/7 |
+| Archipelago of Scales | `██░░░░░░░░` **17%** | 1/6 |
+| Archipelago of Valonia | `█░░░░░░░░░` **6%** | 1/16 |
+| **All quests** | **42.7%** | **843/1976** |
 <!-- quest-status:end -->
 
 - ✅ Quests handed over by NPCs

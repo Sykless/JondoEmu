@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Jondo.Unity.Server.Managers;
 using Jondo.Unity.Server.Network;
@@ -22,7 +22,11 @@ namespace Jondo.Unity.Server.Handlers
             long mapId = session.MapId;
             bool resolved = InteractiveRegistry.TryResolveUse(mapId, elementId, skillInstanceId,
                                                              out var interactive, out var action);
-            if (resolved) elementId = interactive.Element.Id;
+            if (resolved)
+            {
+                if (action.Kind == InteractiveActionKind.PassageMarker) return;
+                elementId = interactive.Element.Id;
+            }
             // A door's destination belongs to the dream, not the roleplay map. Resolve an
             // omitted element ID first, but let the active room consume the click before scenery.
             if ((!resolved || action.Kind == InteractiveActionKind.DreamDoor) &&
@@ -322,8 +326,25 @@ namespace Jondo.Unity.Server.Handlers
                 Console.WriteLine($"[InteractiveMessages] Element {elementId} on {mapId}: «{said.Criterion}» not met.");
                 return;
             }
-            bool took = said.UpTo.Count > 0 && InteractiveMessages.Took(SessionContext.State.CharacterId, mapId, elementId);
-            foreach (var (item, count) in InteractiveMessages.HandOut(said, Equipment.HowMany, took))
+            var gifts = InteractiveMessages.HandOut(said, Equipment.HowMany);
+            if (gifts.Length == 0) return;
+
+            // A handcrafted quest recipe is a genuine trade: no ingredient is spent unless
+            // the resulting item can be given, and every ingredient is available at once.
+            // Verify all before taking any; repeated clicks while carrying the result do
+            // nothing. Ordinary message interactives have no Takes and remain unchanged.
+            foreach (var (ingredient, quantity) in said.Takes)
+                if (Equipment.HowMany(ingredient) < quantity)
+                {
+                    Console.WriteLine($"[InteractiveMessages] Element {elementId} on {mapId}: missing {quantity}x{ingredient}.");
+                    return;
+                }
+            if (said.UpTo.Count > 0 && InteractiveMessages.Took(SessionContext.State.CharacterId, mapId, elementId, said.RespawnSeconds))
+                return;
+            foreach (var (ingredient, quantity) in said.Takes)
+                if (!await Equipment.TakeAsync(session, ingredient, quantity)) return;
+
+            foreach (var (item, count) in gifts)
             {
                 // a roleplay buff goes on as the official server put it on (Sufokia's 538581: iqx «Desarranjo
                 // Sufokiano» 31477, lof 21, kjm), anything else in the bag

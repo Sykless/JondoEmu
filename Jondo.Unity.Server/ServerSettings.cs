@@ -106,6 +106,22 @@ namespace Jondo.Unity.Server
         /// <summary>The most simulated players in the world at once; how many are in varies under it.</summary>
         public int SimulatedPlayersMax { get; set; } = 20;
 
+        /// <summary>
+        /// EXPERIMENTAL. Open world: the players get the open-world client mod (<see cref="OpenWorldClientDll"/> from the
+        /// mods folder), which draws the maps around their own, and the server sends those maps' actors too
+        /// (Network/OpenWorldView): monsters, NPCs and players, kept up to date. Off unless the owner turns it on.
+        /// </summary>
+        public bool OpenWorld { get; set; }
+
+        /// <summary>The open-world client mod, served while <see cref="OpenWorld"/> is on and only then.</summary>
+        public const string OpenWorldClientDll = "JondoOpenWorld.dll";
+
+        /// <summary>The client mods served: <see cref="ClientMods"/>, with the open-world mod added or taken out by <see cref="OpenWorld"/>.</summary>
+        public string[] ServedClientMods() => ClientMods
+            .Where(name => !string.Equals(name, OpenWorldClientDll, StringComparison.OrdinalIgnoreCase))
+            .Concat(OpenWorld ? [OpenWorldClientDll] : [])
+            .ToArray();
+
         /// <summary>Client mods to serve, in their configured load order.</summary>
         public string[] ClientMods { get; set; } = [];
 
