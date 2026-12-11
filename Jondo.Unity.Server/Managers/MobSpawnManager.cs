@@ -1,4 +1,4 @@
-﻿using Jondo.Unity.Launcher;
+using Jondo.Unity.Launcher;
 using System;
 using System.Collections.Generic;
 using Microsoft.Data.Sqlite;
@@ -117,6 +117,12 @@ namespace Jondo.Unity.Server.Managers
                     foreach (long skipped in combatMaps.Where(m => !respawning.Contains(m)))
                         Console.WriteLine($"[MobSpawnManager] {IndoorCombatMapsFile}: map {skipped} does not let monsters respawn; left without groups.");
                     vetados.ExceptWith(respawning);
+                    // A few quest interiors (notably the Xelorium outpost) are mislabeled
+                    // as outdoor by MapPositions. Keep their authored safe-room list separate
+                    // from the indoor combat exceptions. Scripted quest encounters still work.
+                    if (doc.RootElement.TryGetProperty("peacefulMaps", out var peaceful))
+                        foreach (var map in peaceful.EnumerateArray())
+                            vetados.Add(map.GetInt64());
                 }
             }
             catch (Exception ex)
@@ -1017,6 +1023,7 @@ namespace Jondo.Unity.Server.Managers
         internal static bool Roams(long mapId, int monster)
             => monster != PunchingBag
                && !WantedPosters.Is(monster)
+               && !VictoryRespawnGates.Reserves(monster)
                && (monster != LaBete || mapId == LaBeteBasement);
 
         /// <summary>
@@ -1181,6 +1188,7 @@ namespace Jondo.Unity.Server.Managers
                         CellId = escrito.Cell,
                         Orientation = escrito.Orientation,
                         PlayerTurn = escrito.PlayerTurn,
+                        Modular = escrito.Modular,
                         Criterion = escrito.Criterion ?? "",
                         WinItems = escrito.WinItems ?? Array.Empty<int>(),
                     };

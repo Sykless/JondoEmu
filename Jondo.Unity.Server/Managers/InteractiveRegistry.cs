@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Jondo.Unity.Server.Managers
@@ -136,11 +136,18 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>A lever of the abyssal base: a battery for its door's light (AbyssalBase).</summary>
         AbyssLever,
 
+        /// <summary>An authored interactive that changes shared map elements.</summary>
+        MapTrigger,
+
         /// <summary>A place a time explosive is set off at with its detonator (TimeExplosivesHandler).</summary>
         TimeDetonator,
 
         /// <summary>A display skill sent alongside a passage's traversal skill.</summary>
         PassageMarker,
+
+        /// <summary>Crocuzko repellent preparation and application.</summary>
+        RepellentRecipe,
+        RepellentEgg,
     }
 
     /// <summary>A skill offered by an interactive element.</summary>
@@ -580,9 +587,22 @@ namespace Jondo.Unity.Server.Managers
                 {
                     // Something already declared there -- a door, a teleport -- keeps its own
                     // declaration: a second one with another type would not be the same element.
-                    if (_byElement.ContainsKey((mapId, element.Id))) continue;
+                    int type = station.Type;
+                    if (_byElement.TryGetValue((mapId, element.Id), out var known))
+                    {
+                        // The Xelorium soap bench is also the time-explosives workshop.
+                        // Preserve its earlier declaration and merge only missing workshop skills;
+                        // real doors and every other previously registered action retain precedence.
+                        if (!TimeExplosives.IsWorkshop(mapId, element.Id)
+                            || known.Actions.Any(a => a.Kind != InteractiveActionKind.Workshop))
+                            continue;
+                        type = known.Type;
+                    }
                     foreach (int skill in station.Skills)
-                        Register(mapId, element, station.Type, InteractiveActionKind.Workshop, skill);
+                    {
+                        if (known != null && known.Actions.Any(a => a.SkillId == skill)) continue;
+                        Register(mapId, element, type, InteractiveActionKind.Workshop, skill);
+                    }
                     stations++;
                 }
             }
@@ -700,6 +720,31 @@ namespace Jondo.Unity.Server.Managers
                 {
                     if (_byElement.ContainsKey((board.MapId, piece.Id))) continue;
                     Register(board.MapId, piece, GuildRaidEfedra.PieceType, InteractiveActionKind.RaidChessPiece, GuildRaidEfedra.PieceSkill);
+                }
+            }
+
+            // Quest 2090: register native named options, with visibility resolved for each viewer.
+            foreach (var (map, elementId, names, kind) in CrocuzkoRepellent.Declarations())
+            {
+                var element = Interactives.ByElementId(map, elementId);
+                if (element.Id == 0) continue;
+                if (_byElement.TryGetValue((map, elementId), out var existing) && existing.Actions.Count > 0) continue;
+                var registered = Declared(map, element, -1);
+                foreach (int name in names) registered.AddNamed(kind, 184, name);
+            }
+
+            foreach (long mapId in Interactives.MapIds)
+            {
+                foreach (var trigger in InteractiveTriggers.TriggersOn(mapId))
+                {
+                    var element = Interactives.ByElementId(mapId, trigger.Element);
+                    if (element.Id == 0)
+                    {
+                        Console.WriteLine($"[InteractiveTriggers] Lever {trigger.Element} not found on map {mapId}.");
+                        continue;
+                    }
+                    Register(mapId, element, Jondo.Unity.World.Quests.QuestBinding.DefaultType,
+                        InteractiveActionKind.MapTrigger, InteractiveTriggers.LeverSkill);
                 }
             }
 

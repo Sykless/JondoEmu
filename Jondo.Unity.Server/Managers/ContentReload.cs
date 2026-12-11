@@ -24,12 +24,14 @@ namespace Jondo.Unity.Server.Managers
             Managers.Bankers.Initialize();
             Managers.Quests.ReloadContent();
             Managers.NpcFights.Forget();
+            Managers.NpcHarvests.ForgetContent();
             Managers.FollowerLifetimes.Forget();
             Managers.ItemLifetimes.Forget();
             Managers.BlessingRule.Forget();
             Handlers.NpcBarterHandler.Forget();
             Managers.MapStagings.Forget();
             Managers.PlateGates.Forget();
+            Managers.InteractiveTriggers.Forget();
             Managers.DimensionDungeons.Forget();
             Managers.ClosedBorders.Forget();
             Managers.MeasuredArrivals.Forget();

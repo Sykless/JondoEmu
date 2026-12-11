@@ -68,8 +68,11 @@ namespace JondoOpenWorld
                 string id;
                 try { id = (string)p.GetValue(null); } catch { continue; }
                 if (string.IsNullOrEmpty(id)) continue;
-                var t = Shader.GetGlobalTexture(id);
-                sb.AppendLine($"{p.Name} '{id}' = {(t != null ? $"{t.name} {t.width}x{t.height} #{t.GetInstanceID()}" : "null")}");
+                foreach (var name in new[] { id, "_" + id, "_" + id + "Tex" })
+                {
+                    var t = Shader.GetGlobalTexture(name);
+                    if (t != null || name == id) sb.AppendLine($"{p.Name} '{name}' = {(t != null ? $"{t.name} {t.width}x{t.height} #{t.GetInstanceID()}" : "null")}");
+                }
             }
             if (!props) return;
             var main = Main();
@@ -114,7 +117,7 @@ namespace JondoOpenWorld
             foreach (UnityEngine.Rendering.VertexAttribute va in Enum.GetValues(typeof(UnityEngine.Rendering.VertexAttribute)))
                 if (mesh.HasVertexAttribute(va)) sb.Append($" {va}x{mesh.GetVertexAttributeDimension(va)}");
             sb.AppendLine();
-            var verts = (Vector3[])mesh.vertices;
+            var verts = Managed(mesh.vertices);
             var uvs = new System.Collections.Generic.List<Il2CppSystem.Collections.Generic.List<Vector4>>();
             for (int ch = 0; ch < 8; ch++)
             {
@@ -136,7 +139,7 @@ namespace JondoOpenWorld
                 var d = mesh.GetSubMesh(s);
                 sb.AppendLine($"submesh {s} q={m.renderQueue} firstVertex {d.firstVertex} count {d.vertexCount} swing={swing} flex={m.GetVector("_Flexibilities")} depth={m.GetFloat("_WindHierarchyDepth")} amp={m.GetVector("_WindSwingNoiseAmplitudes")} speed={m.GetVector("_WindSwingNoiseSpeedCoefs")}");
                 int[] idx;
-                try { idx = (int[])mesh.GetIndices(s); } catch { idx = new int[0]; }
+                try { idx = Managed(mesh.GetIndices(s)); } catch { idx = new int[0]; }
                 foreach (int v in idx.Distinct().Take(8))
                 {
                     sb.Append($"   v{v} pos=({verts[v].x:0.#},{verts[v].y:0.#},{verts[v].z:0.##})");
@@ -257,7 +260,18 @@ namespace JondoOpenWorld
         internal static int DestroysSeen;
         public static void WatchDestroy(UnityEngine.Object __0)
         {
-            if (!_trace || __0 == null) return;
+            if (__0 == null) return;
+            try
+            {
+                var gone = __0.TryCast<GameObject>();
+                if (gone != null && gone.name == "ParticlesParent")
+                {
+                    string root = gone.transform.root != null ? gone.transform.root.name : "-";
+                    MelonLoader.MelonLogger.Msg($"[OpenWorld] t{_frame} destroy of {root}/ParticlesParent; extra step {_stepExtra != IntPtr.Zero} suppress {_suppress} centre {_centerId}");
+                }
+            }
+            catch { }
+            if (!_trace) return;
             try
             {
                 if (_inOwnStep)
@@ -278,6 +292,14 @@ namespace JondoOpenWorld
                     return;
                 }
                 var go = __0.TryCast<GameObject>();
+                if (go != null && _entityStacks > 0 && go.name.StartsWith("entity_"))
+                {
+                    _entityStacks--;
+                    string st;
+                    try { st = Il2CppSystem.Environment.StackTrace; } catch (Exception ex) { st = "no stack: " + ex.Message; }
+                    MelonLoader.MelonLogger.Msg($"[OpenWorld] t{_frame} destroy {go.name} by " + st.Replace((char)10, (char)124));
+                    return;
+                }
                 if (go == null || !go.name.StartsWith("map_")) return;
                 DestroysSeen++;
                 string stack;
@@ -287,12 +309,37 @@ namespace JondoOpenWorld
             catch (Exception ex) { MelonLoader.MelonLogger.Msg("[OpenWorld] watch: " + ex.Message); }
         }
 
+        internal static int _entityStacks;
         private static void PatchDestroyWatch(System.Text.StringBuilder sb)
         {
             if (_destroyWatched) { sb.AppendLine("destroy watch already on, seen " + DestroysSeen); return; }
             _destroyWatched = true;
             var prefix = new HarmonyLib.HarmonyMethod(typeof(OpenWorldMod).GetMethod(nameof(WatchDestroy)));
             foreach (var m in typeof(UnityEngine.Object).GetMethods().Where(m => m.Name == "Destroy" || m.Name == "DestroyImmediate"))
+            {
+                try { _harmony.Patch(m, prefix: prefix); sb.AppendLine("watching " + m); }
+                catch (Exception ex) { sb.AppendLine("not watching " + m + ": " + ex.Message); }
+            }
+        }
+
+        // Console "unloadwatch": who asks Unity to unload unused assets (a full scan of every asset, and a
+        // collection), and when.
+        private static bool _unloadWatched;
+        public static int UnloadsSeen;
+        public static void WatchUnload()
+        {
+            UnloadsSeen++;
+            string stack;
+            try { stack = Il2CppSystem.Environment.StackTrace; } catch (Exception ex) { stack = "no stack: " + ex.Message; }
+            MelonLoader.MelonLogger.Msg($"[OpenWorld] t{_frame} unload unused assets by " + stack.Replace((char)10, (char)124));
+        }
+
+        private static void PatchUnloadWatch(System.Text.StringBuilder sb)
+        {
+            if (_unloadWatched) { sb.AppendLine("unload watch already on, seen " + UnloadsSeen); return; }
+            _unloadWatched = true;
+            var prefix = new HarmonyLib.HarmonyMethod(typeof(OpenWorldMod).GetMethod(nameof(WatchUnload)));
+            foreach (var m in typeof(UnityEngine.Resources).GetMethods().Where(m => m.Name == "UnloadUnusedAssets"))
             {
                 try { _harmony.Patch(m, prefix: prefix); sb.AppendLine("watching " + m); }
                 catch (Exception ex) { sb.AppendLine("not watching " + m + ": " + ex.Message); }

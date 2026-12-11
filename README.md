@@ -6,10 +6,10 @@
 
 High-performance server emulator for **Dofus 3 Unity (Client 3.6.10.11)** written in C# (**.NET 10**), with decoupled modular projects, a SQLite data layer, a combat engine driven entirely by client data — PvM, duels and Koliseo — a cross-platform launcher and a world editor.
 
-> ⚠️ **Runs against Dofus 3 clients 3.6.10.11 and 3.6.10.10.** The live game is on 3.6.11.12, so the
+> ⚠️ **Runs against Dofus 3 clients 3.6.10.11 and 3.6.10.10.** The live game is on 3.8, so the
 > official launcher does not provide a client that works here — the [installer](#-quick-start)
 > downloads the right one. Ankama renames every protobuf message on some patches; the toolchain for that is in
-> [Surviving the next patch](#-surviving-the-next-patch).
+> [Surviving the next patch](#-surviving-the-next-patch). Roadmap: Migration to 3.8 is planned on January 2027.
 
 ## 🧙 Class spells: debug status
 
@@ -108,7 +108,7 @@ Before it starts, the installer asks three things, each with a default:
 
 Then it goes through each step with an animated progress bar, the step's name, its percentage and an estimated time:
 
-1. Find the latest version on GitHub
+1. Find the latest version on the selected release provider
 2. Download .NET 10, only if the machine lacks it (from Microsoft, hash-checked)
 3. Prepare the folder and the shortcuts
 4. Download and install the emulator
@@ -124,11 +124,15 @@ For client mods, see [Mods on Linux](docs/linux-desktop.md#mods-on-linux).
 
 When it is done the launcher opens on its sign-in screen with the server online. Sign in or **CREATE ACCOUNT**, tick one or several accounts of the team and press play. Up to eight Dofus clients can run at once.
 
-**Updates.** Each time it starts, the launcher checks its configured GitHub or GitLab repository for releases. When a newer one is out, the game cannot be played until you press **UPDATE TO vX.Y.Z**: it stops the server, downloads only the files that changed (the whole release when most did) and puts them in place. Accounts, characters and settings stay: `bases/`, `config/` and `logs/` are never touched. The mods reach the client the next time it starts.
+**Updates.** Each time it starts, the launcher checks its configured GitHub, Gitea or GitLab-compatible repository for releases. When a newer one is out, the game cannot be played until you press **UPDATE TO vX.Y.Z**: it stops the server, downloads only the files that changed (the whole release when most did) and puts them in place. Accounts, characters and settings stay: `bases/`, `config/` and `logs/` are never touched. The mods reach the client the next time it starts.
 
-**Settings** holds the same choices for later: the server (this computer or another machine's address), the update repository (GitHub `owner/name` or a full HTTPS GitLab project URL), the installed version with **Check for updates**, and **Uninstall**, which can take the client along or leave it.
+The installer lets you choose **GitHub**, **Gitea**, or **GitLab / Other**. GitHub is selected automatically for a GitHub URL or `owner/name`; choose the provider explicitly for self-hosted forges. **GitLab / Other** uses the GitLab v4 API, so another host is supported only if it implements that API. GitHub repositories use `owner/name`; Gitea and GitLab projects use their full HTTPS project URL.
 
-A GitLab project needs public releases whose links carry the same asset names and manifest as the GitHub ones.
+The provider and repository are saved together in the installation's `install.json`. Older installations without a provider field infer GitHub for GitHub repositories and GitLab for other forge URLs, preserving the previous behavior.
+
+**Settings** lets you change both the provider and repository later, check for updates, and uninstall (optionally taking the client along).
+
+Each forge needs public releases whose links carry the same asset names and manifest as the GitHub ones.
 
 The launcher speaks Spanish, English, French and Portuguese and starts in the system's language; the game's own language is chosen apart in **Settings**.
 
@@ -221,11 +225,11 @@ Built with **Avalonia**, the same toolkit as the Studio.
 - ✅ Account creation and login; saved credentials are encrypted
 - ✅ Embedded server log; single-file deployment; ES/EN/FR/PT
 - ✅ One-click installer: .NET 10, the emulator, the Dofus client (from Ankama's CDN or the README's link, or one already on disk), MelonLoader, the mods and the client's first decompilation, each step with its progress bar, percentage and estimated time
-- ✅ Updates from the repository's GitHub releases, required before playing: only the files that changed, or the whole release when most did
+- ✅ Updates from GitHub, Gitea or GitLab-compatible releases, required before playing: only the files that changed, or the whole release when most did
 - ✅ Server on this computer, started by the launcher, or on another machine (VPS, LAN); update repository and uninstall in *Settings*
 - ✅ HD and 4K scenery packs from Ankama's own CDN for the client's version: resumable and verified downloads
 - ✅ The Windows or Linux client from Ankama's CDN in *Settings*: downloads it whole, or checks the one in use and fetches only what is missing or damaged; on Windows the Linux client can be saved to take to another computer
-- ✅ *News* page: the notes of the latest GitHub release, kept for offline starts, and the roadmap
+- ✅ *News* page: the notes of the latest configured release, kept for offline starts, and the roadmap
 - ✅ Animated neon sign and falling stars
 - 🟡 Sign-in through the website (browser, PKCE), for servers that have one configured
 
@@ -301,7 +305,7 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
 
 - ✅ Other players arriving and leaving
 - ✅ Everybody is drawn wearing their gear — on the map, in fights and on the selection screen
-- 🧪 Open world (experimental, off by default; *Settings* → *World*): the maps around are drawn too, with their live monsters, NPCs and players (Ctrl+F9 in game)
+- 🧪 Open world (experimental, off by default; *Settings* → *World*): the maps around are drawn too, with their live monsters, NPCs and players; houses, shops, dungeons and fights keep the game's own view (F9 turns it off and on in game)
 
 ### 🌀 Travel
 
@@ -624,7 +628,7 @@ played through.
 
 | Area | Played | Quests |
 |---|:---|:---:|
-| Frigost Island | `█████░░░░░` **52%** | 119/228 |
+| Frigost Island | `██████░░░░` **56%** | 127/228 |
 | World Quests | `█████░░░░░` **54%** | 79/145 |
 | Sufokia | `██████████` **100%** | 57/57 |
 | Astrub | `██████████` **100%** | 51/51 |
@@ -633,17 +637,17 @@ played through.
 | Wanted Notices | `████░░░░░░` **43%** | 35/82 |
 | Srambad | `██████████` **100%** | 33/33 |
 | Pandala Island | `█████░░░░░` **55%** | 30/55 |
+| Xelorium | `██████████` **100%** | 28/28 |
 | Enurado | `████████░░` **82%** | 27/33 |
-| Xelorium | `█████████░` **93%** | 26/28 |
-| Cania | `█████████░` **92%** | 24/26 |
+| Cania | `██████████` **100%** | 26/26 |
 | Incarnam | `██████████` **100%** | 24/24 |
 | Sidimote | `██████████` **100%** | 24/24 |
 | Wabbit Islands | `██████████` **100%** | 23/23 |
 | Vigilantes | `██████████` **100%** | 21/21 |
-| Ohwymi | `██████░░░░` **56%** | 20/36 |
+| Ohwymi | `██████████` **100%** | 36/36 |
 | Krosmoz | `██████████` **100%** | 18/18 |
 | Towers of the Brotherhood of the Forgotten | `██████████` **100%** | 18/18 |
-| Archipelago of Vulkania | `██░░░░░░░░` **25%** | 15/60 |
+| Archipelago of Vulkania | `███░░░░░░░` **27%** | 16/60 |
 | Otomai Island | `██████████` **100%** | 14/14 |
 | Bwork and Goblin Camps | `██████████` **100%** | 12/12 |
 | Bonta Alignment | `█░░░░░░░░░` **10%** | 11/115 |
@@ -659,13 +663,15 @@ played through.
 | Fleaster Island | `███░░░░░░░` **31%** | 5/16 |
 | Evil Forest | `██████████` **100%** | 4/4 |
 | Almanax | `░░░░░░░░░░` **1%** | 4/390 |
-| Ecaflipus | `█░░░░░░░░░` **8%** | 2/24 |
+| Ecaflipus | `█░░░░░░░░░` **12%** | 3/24 |
 | Events | `█░░░░░░░░░` **8%** | 2/25 |
 | Nimaltopia | `█░░░░░░░░░` **14%** | 1/7 |
 | Archipelago of Scales | `██░░░░░░░░` **17%** | 1/6 |
 | Archipelago of Valonia | `█░░░░░░░░░` **6%** | 1/16 |
-| **All quests** | **42.7%** | **843/1976** |
+| **All quests** | **44.2%** | **873/1976** |
 <!-- quest-status:end -->
+
+**Ohwymi native validation (10 December 2026): 36/36 (100%).** The remaining 15 quests from this upstream baseline have complete native routes and measured final rewards. Existing quest corrections do not add duplicate coverage. [Validation report, reconstruction choices and test limitations](docs/ohwymi-quest-validation.md).
 
 - ✅ Quests handed over by NPCs
 - ✅ Objectives completed by clicking, by beating monsters and by bringing the souls they ask for in full soul stones
