@@ -84,12 +84,24 @@ namespace Jondo.Unity.Server.Network
         internal bool HasTransport => Stream != null || _sendPacket != null;
 
         public SessionState State { get; } = new SessionState();
+        internal Task? ArchmonsterFairyUse { get; set; }
         /// <summary>Captures this owner's current human combat totals, independent of the ambient session.</summary>
         public CombatCharacteristics Combat => new(this);
         public long AccountId { get; private set; }
         public int ServerId { get; private set; }
         public long CharacterId => State.CharacterId;
         public long MapId => State.MapId;
+
+        private sealed record SupersededMap(long Id, long UntilMs);
+        private SupersededMap? _supersededMap;
+
+        /// <summary>The client can still acknowledge the map just announced by combat settlement.</summary>
+        internal void AllowSupersededMapAcknowledgements()
+            => _supersededMap = new(MapId, Environment.TickCount64 + 15_000);
+
+        internal bool IsSupersededMap(long mapId)
+            => _supersededMap is { } old && old.Id == mapId && Environment.TickCount64 < old.UntilMs;
+
         public bool IsAuthenticated => AccountId > 0;
         public bool HasCharacter => CharacterId > 0;
         public bool IsInWorld { get; private set; }

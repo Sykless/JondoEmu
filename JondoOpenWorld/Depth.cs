@@ -45,6 +45,15 @@ namespace JondoOpenWorld
         }
         private static readonly Dictionary<long, MapOrder> Orders = new Dictionary<long, MapOrder>();
         private static int _orderTurn;
+        private static long _orderCentre;
+        internal static bool _scaleWatch = true;
+        private const int ScaleWatchFrames = 12;
+        private static long _scaleHash, _scaleVersion;
+        public static int ScaleChanges, HeldOrderSkips;
+        public static string ScaleNote = "-";
+        private static int _orderCentreFrame;
+        private static readonly List<long> OrderSoon = new List<long>();
+        public static int OrdersSoon;
 
         /// <summary>
         /// What the map's own data tells of its order: the client draws a map cell after cell, and in a cell each
@@ -257,20 +266,19 @@ namespace JondoOpenWorld
             var pieces = PiecesOf(mesh);
             int subs = SubMeshCountOf(mesh);
             if (pieces.Comp == null || pieces.Tris == null || pieces.SubStart == null || pieces.IndexStart == null || pieces.SubStart.Length != subs + 1) return false;
-            var verts = GetVertices(mesh);
+            var verts = GetVerticesLent(mesh);
+            try { return KeysByCell(t, mesh, order, pieces, subs, verts); }
+            finally { GiveBack(ScratchV3, verts); }
+        }
+
+        private static bool KeysByCell(CellTable t, Mesh mesh, MapOrder order, MeshPieces pieces, int subs, Vector3[] verts)
+        {
             if (verts.Length != pieces.Comp.Length) return false;
             // Which pieces show: one the cull hid is a single point.
             int nv = verts.Length;
             var comp = pieces.Comp;
-            var bx0 = new float[nv]; var by0 = new float[nv]; var bx1 = new float[nv]; var by1 = new float[nv];
-            var met = new bool[nv];
-            for (int v = 0; v < nv; v++)
-            {
-                var w = verts[v]; int c = comp[v];
-                if (!met[c]) { met[c] = true; bx0[c] = w.x; by0[c] = w.y; bx1[c] = w.x; by1[c] = w.y; continue; }
-                if (w.x < bx0[c]) bx0[c] = w.x; if (w.y < by0[c]) by0[c] = w.y;
-                if (w.x > bx1[c]) bx1[c] = w.x; if (w.y > by1[c]) by1[c] = w.y;
-            }
+            PieceBoxes(verts, nv, comp);
+            var bx0 = _bx0; var by0 = _by0; var bx1 = _bx1; var by1 = _by1;
             var keys = new int[subs]; var last = new int[subs]; var counts = new int[subs + 1];
             int n = t.Start.Length, i = 0, prev = 0;
             for (int s = 0; s < subs; s++)
@@ -340,8 +348,39 @@ namespace JondoOpenWorld
         /// <summary>Per submesh of a neighbour's sortable mesh, the cell its first piece stands on (map coordinates).</summary>
         private static int[] PieceKeys(Mesh mesh)
         {
+            var verts = GetVerticesLent(mesh);
+            try { return PieceKeys(mesh, verts); }
+            finally { GiveBack(ScratchV3, verts); }
+        }
+
+        // Each piece's box, worked out into arrays kept from one call to the next: new ones each time were five
+        // arrays as long as the mesh's vertices (a big layer's on the large object heap) at every reading of a
+        // neighbour's order. Only the first nv entries are meant; met is cleared for them.
+        private static float[] _bx0 = new float[0], _by0 = new float[0], _bx1 = new float[0], _by1 = new float[0];
+        private static bool[] _met = new bool[0];
+        private static int[] _seenIn = new int[0];
+        private static void PieceBoxes(Vector3[] verts, int nv, int[] comp)
+        {
+            if (_bx0.Length < nv)
+            {
+                int n = Math.Max(nv, _bx0.Length * 2);
+                _bx0 = new float[n]; _by0 = new float[n]; _bx1 = new float[n]; _by1 = new float[n];
+                _met = new bool[n]; _seenIn = new int[n];
+            }
+            Array.Clear(_met, 0, nv);
+            var bx0 = _bx0; var by0 = _by0; var bx1 = _bx1; var by1 = _by1; var met = _met;
+            for (int v = 0; v < nv; v++)
+            {
+                var w = verts[v]; int c = comp[v];
+                if (!met[c]) { met[c] = true; bx0[c] = w.x; by0[c] = w.y; bx1[c] = w.x; by1[c] = w.y; continue; }
+                if (w.x < bx0[c]) bx0[c] = w.x; if (w.y < by0[c]) by0[c] = w.y;
+                if (w.x > bx1[c]) bx1[c] = w.x; if (w.y > by1[c]) by1[c] = w.y;
+            }
+        }
+
+        private static int[] PieceKeys(Mesh mesh, Vector3[] verts)
+        {
             // The pieces the cull hid are one point each (a margin piece that stands on another map): not counted.
-            var verts = GetVertices(mesh);
             var off = Baked.TryGetValue(mesh.Pointer, out var b) ? b.off : default(Vector3);
             // The cull read the mesh's pieces already (the same index buffer, so the same pieces).
             var pieces = PiecesOf(mesh);
@@ -354,16 +393,10 @@ namespace JondoOpenWorld
             if (ReferenceEquals(comp, pieces.Comp) && pieces.Tris != null && pieces.SubStart != null && pieces.SubStart.Length == keys.Length + 1)
             {
                 int nv = verts.Length;
-                var bx0 = new float[nv]; var by0 = new float[nv]; var bx1 = new float[nv]; var by1 = new float[nv];
-                var met = new bool[nv];
-                for (int v = 0; v < nv; v++)
-                {
-                    var w = verts[v]; int c = comp[v];
-                    if (!met[c]) { met[c] = true; bx0[c] = w.x; by0[c] = w.y; bx1[c] = w.x; by1[c] = w.y; continue; }
-                    if (w.x < bx0[c]) bx0[c] = w.x; if (w.y < by0[c]) by0[c] = w.y;
-                    if (w.x > bx1[c]) bx1[c] = w.x; if (w.y > by1[c]) by1[c] = w.y;
-                }
-                var seenIn = new int[nv];
+                PieceBoxes(verts, nv, comp);
+                var bx0 = _bx0; var by0 = _by0; var bx1 = _bx1; var by1 = _by1;
+                var seenIn = _seenIn;
+                Array.Clear(seenIn, 0, nv);
                 var tris = pieces.Tris;
                 for (int s = 0; s < keys.Length; s++)
                 {
@@ -508,7 +541,8 @@ namespace JondoOpenWorld
             // of cells, 20 queues a row. The row of the current map counts on the client's own, read from where
             // its entities stand in its sequence (looked at again now and then: they move).
             bool beside = CellOf(off).y == 0;
-            long signature = order.Keys.Length + (beside ? _frame / 240 : 0);
+            // A map beside the current one counts on that map's scale: another current map is another scale.
+            long signature = order.Keys.Length * 2 + (beside ? 1 + (_frame / 240) * 4L + _centerId * 1_000_033L + _scaleVersion * 7_919L : 0);
             foreach (var (t, cell) in OrderActors) signature = signature * 1000003 + (long)t.Pointer * 31L + cell;
             if (!fresh && signature == order.Signature) return;
             order.Signature = signature;
@@ -586,7 +620,17 @@ namespace JondoOpenWorld
         }
 
         /// <summary>The current map's own scale: for the rows its entities and objects stand on, the queue the client gave them.</summary>
+        private static int _scaleFrame = -1;
+        private static List<(int row, int q)> _scaleOfFrame;
+
         private static List<(int row, int q)> MainScale()
+        {
+            if (_scaleFrame == _frame && _scaleOfFrame != null) return _scaleOfFrame;
+            _scaleOfFrame = ReadScale(); _scaleFrame = _frame;
+            return _scaleOfFrame;
+        }
+
+        private static List<(int row, int q)> ReadScale()
         {
             var at = new SortedDictionary<int, int>();
             // The client's own list of what it sorts on the current map: each with its cell and the queue it got. (A
@@ -661,6 +705,29 @@ namespace JondoOpenWorld
             return last.q + (row - last.row) * perRow;
         }
 
+        /// <summary>
+        /// While the stand-in draws the map just entered (the client's own layers held until it orders them), the
+        /// stand-in keeps the queues it had as a neighbour, on the old map's scale, and so do the maps beside it:
+        /// they all change scale in the frame the client's own layers are shown.
+        /// </summary>
+        private static bool StandInHeld() => _scaleWatch && _handoffId != 0 && _handoffId == _centerId && HeldLayers.Count > 0;
+
+        /// <summary>The scale read again in a crossing; a change of it puts the maps beside first in line.</summary>
+        private static bool ScaleCheck(List<long> maps, string when)
+        {
+            if (!_scaleWatch || _frame > _orderCentreFrame + ScaleWatchFrames || _frame <= _orderCentreFrame || StandInHeld()) return false;
+            var sc = MainScale();
+            long h = sc.Count;
+            foreach (var (row, q) in sc) h = h * 1_000_003L + row * 8191L + q;
+            if (h == _scaleHash) return false;
+            _scaleHash = h; _scaleVersion++; ScaleChanges++;
+            OrderSoon.Clear();
+            OrderSoon.AddRange(maps.Where(id => Wanted.TryGetValue(id, out var o) && CellOf(o).y == 0)
+                .OrderBy(id => Math.Abs(CellOf(Wanted[id]).x)));
+            ScaleNote = $"t{_frame} (+{_frame - _orderCentreFrame}) {when}: {sc.Count} rows, first {(sc.Count > 0 ? sc[0].q : 0)}; beside {OrderSoon.Count}";
+            return true;
+        }
+
         /// <summary>Every frame: one neighbour is looked at again, in turn (an actor changed cell, one came or went).</summary>
         internal static void OrderTick()
         {
@@ -669,7 +736,11 @@ namespace JondoOpenWorld
             {
                 var maps = ByMap.Where(kv => Alive(kv.Value) && Placed.Contains(kv.Value.Pointer) && ((kv.Key != _centerId && kv.Key != _handoffId) || kv.Key == _orderFirst))
                     .Select(kv => kv.Key).OrderBy(id => id).ToList();
-                foreach (var gone in Orders.Keys.Where(id => !maps.Contains(id)).ToList()) Orders.Remove(gone);
+                // The stand-in's order is kept while it draws: without it the scenery pass gave its pieces the queues
+                // they were loaded with (3011 and on, Bake.cs), and the tower of the map to the west of Astrub's clock
+                // tower stood in front of it for two frames.
+                bool held = StandInHeld();
+                foreach (var gone in Orders.Keys.Where(id => !maps.Contains(id) && !(held && id == _handoffId)).ToList()) Orders.Remove(gone);
                 if (maps.Count == 0) return;
                 // The map being left: its copy is shown again with the map's own things moved onto it, which still
                 // hold the queues the game gave them among its pieces. It is ordered in that frame and each frame
@@ -679,6 +750,29 @@ namespace JondoOpenWorld
                     if (_frame > _orderFirstUntil || !maps.Contains(_orderFirst)) _orderFirst = 0;
                     else { OrderNeighbour(_orderFirst, ByMap[_orderFirst]); OrdersAtOnce++; }
                 }
+                // A new current map is a new scale for the maps beside it (Floor): each kept the queues of the old
+                // one until its turn came round, a dozen frames, and a tower of the map to the west stood in front of
+                // the current map's own. The maps beside it are ordered first, nearest first, two a frame, once the
+                // client has ordered its own (three frames).
+                if (_centerId != _orderCentre)
+                {
+                    _orderCentre = _centerId; _orderCentreFrame = _frame;
+                    OrderSoon.Clear();
+                    OrderSoon.AddRange(maps.Where(id => Wanted.TryGetValue(id, out var o) && CellOf(o).y == 0)
+                        .OrderBy(id => Math.Abs(CellOf(Wanted[id]).x)));
+                }
+                // The client orders the map just entered (its stand-in first, then its own layers) a frame or a few
+                // after the crossing, and the maps beside it kept the old scale until their turn: the tower of the map
+                // to the west of Astrub's clock tower stood in front of it for two frames. Through the crossing the
+                // scale is read each frame, and a change of it orders the maps beside again at once.
+                ScaleCheck(maps, "order tick");
+                if (held) { HeldOrderSkips++; return; }
+                if (OrderSoon.Count > 0 && _frame >= _orderCentreFrame + (_scaleWatch ? 1 : 3))
+                    for (int n = 0; n < 2 && OrderSoon.Count > 0; n++)
+                    {
+                        long soon = OrderSoon[0]; OrderSoon.RemoveAt(0);
+                        if (maps.Contains(soon) && soon != _orderFirst) { OrderNeighbour(soon, ByMap[soon]); OrdersSoon++; }
+                    }
                 long turn = maps[_orderTurn++ % maps.Count];
                 OrderNeighbour(turn, ByMap[turn]);
             }
@@ -714,8 +808,9 @@ namespace JondoOpenWorld
         public static int OrdersAtOnce;
 
         internal static string OrderStats() =>
-            $"neighbour order {_orderNeighbours}: {Orders.Count} maps, made {OrdersMade}, given back {QueuesGivenBack}, pieces unshared {PiecesUnshared}, keys from the cull's reading {KeysFromReading}; " +
+            $"neighbour order {_orderNeighbours}: {Orders.Count} maps, made {OrdersMade} ({OrdersSoon} beside a new current map at once), given back {QueuesGivenBack}, pieces unshared {PiecesUnshared}, keys from the cull's reading {KeysFromReading}; " +
             $"by the maps' data {_orderByData}: tables {CellTablesRead} (not in order {CellTablesOdd}), keys {KeysFromCells}, things placed by data {StaticsByData} by guess {StaticsGuessed}, placed inside a submesh {PlacedInside}, layers cut by cell {LayersSplit} (+{SubmeshesAdded} draws, refused {SplitsRefused}, last {SplitNote}), ordered at once {OrdersAtOnce}, scales {ScalesByData}; " +
+            $"scale watch {_scaleWatch}: {ScaleChanges} changes, beside maps kept while the stand-in draws {HeldOrderSkips}, last {ScaleNote}\n" +
             string.Join(" ", Orders.Select(kv => $"{kv.Key}:{kv.Value.Keys?.Length ?? 0}p+{kv.Value.Given.Count}m"));
 
         /// <summary>A place's rank in the client's order of cells, row after row; it holds beyond the map's own cells too.</summary>

@@ -218,16 +218,94 @@ namespace JondoOpenWorld
             HeldLayers.Clear();
         }
 
+        private const int OrderWaitMost = 4;        // frames the client's layers wait for its order, at most
+        public static int HandoffOrderWaits, HandoffCutWaits;
+        internal static bool _handoffWaitsCut = true;
+        internal static int _handoffCutWaitMost = 8; // frames the client's layers wait for the cut of the current map, at most
+        private static int HeldMost() => _handoffWaitsCut ? Math.Max(OrderWaitMost, _handoffCutWaitMost) : OrderWaitMost;
+
+        /// <summary>Whether the client has given its current map's decor its queues (it starts them at 3011).</summary>
+        private static bool ClientOrdered(MapRenderer main)
+        {
+            try
+            {
+                var rend = main.dfkk;
+                if (!Alive(rend)) return true;
+                var mats = rend.sharedMaterials;
+                if (mats.Length == 0) return true;
+                for (int i = 0; i < mats.Length && i < 4; i++)
+                    if (!ReferenceEquals(mats[i], null) && mats[i].renderQueue >= FirstQueue) return true;
+                return false;
+            }
+            catch { return true; }
+        }
+
+        // Console "trace 1": each copy of the map stepped onto, layer by layer, as drawn in the frame the handoff waits.
+        private static string LayersNote(MapRenderer r)
+        {
+            if (r == null) return "none";
+            var sb = new System.Text.StringBuilder();
+            foreach (var g in new[] { r.dfkh, r.dfkn })
+            {
+                if (!Alive(g)) { sb.Append("gone; "); continue; }
+                sb.Append(g.name).Append('#').Append(g.GetInstanceID()).Append(g.activeInHierarchy ? " on:" : " off:");
+                foreach (var c in ChildrenOf(g.transform))
+                {
+                    string name;
+                    try { name = NameCached(c); } catch { continue; }
+                    if (!IsDecor(name)) continue;
+                    var rend = c.GetComponent<MeshRenderer>();
+                    var mf = c.GetComponent<MeshFilter>();
+                    var mesh = mf != null ? mf.sharedMesh : null;
+                    sb.Append(' ').Append(name).Append(rend == null ? "/no-rend" : rend.enabled ? "/on" : "/off");
+                    if (!c.gameObject.activeInHierarchy) sb.Append("/inactive");
+                    sb.Append(" mesh ").Append(mesh == null ? "-" : mesh.GetInstanceID() + ":" + mesh.vertexCount + (Touched.ContainsKey(mesh.Pointer) ? " cut" : ""));
+                    if (rend != null)
+                    {
+                        var b = rend.bounds;
+                        sb.Append($" x {b.min.x:0}..{b.max.x:0} y {b.min.y:0}..{b.max.y:0} order {rend.sortingOrder} queues ")
+                          .Append(string.Join(",", rend.sharedMaterials.Where(m => m != null).Select(m => m.renderQueue).Distinct()));
+                    }
+                }
+                sb.Append("; ");
+            }
+            return sb.ToString();
+        }
+
         private static void FinishHandoff(MapRenderer main)
         {
-            // Never kept out of sight for more than the one frame, whatever became of the handoff.
-            if (HeldLayers.Count > 0 && (_frame > _heldFrame + 1 || _handoffId == 0 || main.dfkf != _handoffId)) ShowOwnLayers();
+            if (_trace && HeldLayers.Count > 0 && _frame == _heldFrame + 1)
+                TraceMain("as drawn while held: client's " + LayersNote(main) + "| stand-in " +
+                          (ByMap.TryGetValue(_handoffId, out var sIn) ? LayersNote(sIn) : "none") +
+                          "| others " + string.Join(" | ", ByMap.Where(kv => kv.Key != _handoffId && Alive(kv.Value)).Select(kv => kv.Key + " " + LayersNote(kv.Value))));
+            // Never kept out of sight for long, whatever became of the handoff.
+            if (HeldLayers.Count > 0 && (_frame > _heldFrame + HeldMost() || _handoffId == 0 || main.dfkf != _handoffId)) ShowOwnLayers();
             if (_handoffId == 0 || main.dfkf != _handoffId || !main.currentMapRendered) return;
             if (_handoffLater && _recentredFrame == _frame && _mode != 0 && ByMap.ContainsKey(_handoffId))
             {
                 if (HeldLayers.Count == 0) HoldOwnLayers(main);
                 if (_trace) TraceMain($"handoff waits a frame, {HeldLayers.Count} layers of the client's map kept out of sight");
                 HandoffNote = $"t{_frame}: {HeldLayers.Count} held of " + string.Join(" ", new[] { main.dfkh, main.dfkn }.Where(g => Alive(g)).Select(g => g.name + ":" + g.GetComponentsInChildren<MeshRenderer>(true).Count(x => x.enabled) + " on/" + g.transform.childCount + " children"));
+                return;
+            }
+            // The client orders its new map's decor among the entities in its LateUpdate two or three frames after it
+            // shows the map: until then every piece of it has its material's own queue (3002), behind the character
+            // and behind the decor of the maps beside it, which came in front of its houses for those frames. The
+            // stand-in goes on drawing the map until the client's order is there.
+            if (HeldLayers.Count > 0 && _frame <= _heldFrame + OrderWaitMost && !ClientOrdered(main))
+            {
+                HandoffOrderWaits++;
+                if (_trace) TraceMain("handoff waits for the client's order of its map");
+                return;
+            }
+            // The current map's layers the budgeted cull has not ruled yet: the handoff waits for them (a few frames
+            // at most), the stand-in drawing the map meanwhile. Shown at once, they were ruled whole in the handoff's
+            // frame (cull 8-12 ms on top of the client's own work there, 32-38 ms frames).
+            if (_handoffWaitsCut && HeldLayers.Count > 0 && _frame <= _heldFrame + HeldMost() && _cullAgain
+                && _centreLeftFrame > _heldFrame && _centreLeft > 0)
+            {
+                HandoffCutWaits++;
+                if (_trace) TraceMain($"handoff waits for the cut of {_centreLeft} layers of the current map");
                 return;
             }
             ShowOwnLayers();
@@ -352,6 +430,25 @@ namespace JondoOpenWorld
                 // The sides do not always agree (one names no map, or one that cannot be drawn): any side's map
                 // that can be drawn is taken. While another side's map is still loading the cell stays open.
                 long id = named.FirstOrDefault(i => i != main.dfkf && !Failed.Contains(i) && !Wanted.ContainsKey(i) && IsOutdoor(i) && !IsInstanceMap(i));
+                // Maps that loop (the Sanctuary's monochrome works 238292992-238294016-238295040: each one's right is
+                // the next one's left, the last's right the first): the map this cell names stands already, further
+                // off. It comes here, nearer: that side of the map was a black hole, and walking into it moved the
+                // world by three maps instead of one.
+                if (id <= 0 && _moveNearer)
+                {
+                    // A map still loading only has its place changed (it is put where Wanted says once drawn).
+                    long far = named.FirstOrDefault(i => i != main.dfkf && i != _handoffId
+                        && Wanted.TryGetValue(i, out var o) && Ring(CellOf(o)) > Ring(c));
+                    if (far > 0)
+                    {
+                        var was = CellOf(Wanted[far]);
+                        MoveMap(far, new Vector3(c.x * MapW, c.y * MapH));
+                        if (cells.TryGetValue(was, out var mr) && ByMap.TryGetValue(far, out var fr) && ReferenceEquals(mr, fr))
+                        { cells.Remove(was); cells[c] = fr; }
+                        taken.Remove(was); taken.Add(c);
+                        continue;
+                    }
+                }
                 // No passage leads there (a town wall, a cliff): the map that stands at those world coordinates
                 // still shows through, or the view has a black hole where the game world goes on.
                 if (id <= 0 && !waiting) id = MapAtCell(main.dfkf, c);
@@ -363,6 +460,46 @@ namespace JondoOpenWorld
             }
         }
 
+
+        internal static bool _moveNearer = true;      // console "movenearer 0" turns it off
+        public static int MapsMoved;
+
+        private static int Ring((int x, int y) c) => Math.Max(Math.Abs(c.x), Math.Abs(c.y));
+
+        /// <summary>
+        /// A map drawn at one cell is put at another (Discover: a nearer cell names it). What the mod keeps of it in
+        /// world places goes with it: its stencil quads and its submeshes' boxes in the gate, as at a recentre; the
+        /// rest (cuts, orders, veils) is worked out again as for a map just placed.
+        /// </summary>
+        private static void MoveMap(long id, Vector3 off)
+        {
+            var delta = off - Wanted[id];
+            Wanted[id] = off;
+            if (ByMap.TryGetValue(id, out var r) && r != null && Placed.Contains(r.Pointer))
+            {
+                Place(r, off);
+                if (StencilWriters.TryGetValue(id, out var w))
+                    foreach (var go in new[] { w.Go, w.CornerGo, w.FeatherGo, w.BaseGo, w.SeamGo })
+                        if (Alive(go)) go.transform.position += delta;
+                foreach (var g in Gates.Values)
+                {
+                    if (g.Map != id) continue;
+                    for (int k = 0; k + 3 < g.Box.Length; k += 4)
+                    {
+                        if (g.Box[k] > g.Box[k + 2]) continue;
+                        g.Box[k] += delta.x; g.Box[k + 1] += delta.y; g.Box[k + 2] += delta.x; g.Box[k + 3] += delta.y;
+                    }
+                    g.AtX = float.NaN;
+                }
+                SceneryOf(id, r);
+            }
+            _ringVersion++;
+            _culledSignature = 0;
+            AlignRoots();
+            MapsMoved++;
+            var cell = CellOf(off);
+            NoteLoad($"moved {id} to cell {cell.x},{cell.y}, nearer");
+        }
 
         /// <summary>
         /// The player's character among the character entities with a positive id (monsters, NPCs and the
@@ -645,12 +782,16 @@ namespace JondoOpenWorld
             catch (Exception ex) { Patched.Add("send:" + ex.Message); }
         }
 
+        // The messages sent since the burst log's last row (its "sent" field).
+        private static readonly System.Text.StringBuilder _sentThisFrame = new System.Text.StringBuilder();
+
         /// <summary>The connection service sends a message: a map change request (jqk) is noted by frame.</summary>
         public static void NoteSend(Il2CppGoogle.Protobuf.IMessage __0)
         {
             try
             {
                 if (__0 == null) return;
+                if (_burstLeft > 0 && _sentThisFrame.Length < 200) _sentThisFrame.Append(__0.TryCast<Il2CppSystem.Object>()?.GetIl2CppType().Name).Append('@').Append(DateTime.Now.ToString("ss.fff")).Append(',');
                 if (_trace && _frame - _changeSentFrame < 200) TraceMain($"send {__0.TryCast<Il2CppSystem.Object>()?.GetIl2CppType().Name}, {_frame - _changeSentFrame} frames after the request");
                 var change = __0.TryCast<Il2Cpp.jqk>();
                 if (change == null) return;

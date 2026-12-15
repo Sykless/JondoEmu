@@ -43,6 +43,10 @@ namespace Jondo.Unity.Server.Managers
         private static readonly Dictionary<int, (int Category, bool UseDice)> _kind =
             new Dictionary<int, (int, bool)>();
 
+        private static readonly Dictionary<int, int> _weaponCriticalBonuses = new();
+
+        internal static int WeaponCriticalBonus(int itemId) => _weaponCriticalBonuses.GetValueOrDefault(itemId);
+
         /// <summary>The weapon damage effects, which are the ones that travel as a range.</summary>
         private const int WeaponDamageCategory = 2;
 
@@ -63,6 +67,7 @@ namespace Jondo.Unity.Server.Managers
         {
             _fields.Clear();
             _kind.Clear();
+            _weaponCriticalBonuses.Clear();
 
             string path = Paths.EffectFieldsJson;
             if (!File.Exists(path))
@@ -95,12 +100,21 @@ namespace Jondo.Unity.Server.Managers
                 connection.Open();
                 var command = connection.CreateCommand();
                 command.CommandText = "SELECT Id, Category, UseDice FROM Effects;";
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
+                using (var reader = command.ExecuteReader())
                 {
-                    _kind[reader.GetInt32(0)] = (reader.IsDBNull(1) ? 0 : reader.GetInt32(1),
-                                                 !reader.IsDBNull(2) && reader.GetInt32(2) != 0);
+                    while (reader.Read())
+                        _kind[reader.GetInt32(0)] = (reader.IsDBNull(1) ? 0 : reader.GetInt32(1),
+                                                     !reader.IsDBNull(2) && reader.GetInt32(2) != 0);
                 }
+
+                command.CommandText = """
+                    SELECT Id, json_extract(Data, '$.criticalHitBonus')
+                    FROM ItemTemplates
+                    WHERE json_extract(Data, '$.apCost') > 0 AND json_extract(Data, '$.criticalHitBonus') > 0;
+                    """;
+                using var weapons = command.ExecuteReader();
+                while (weapons.Read())
+                    _weaponCriticalBonuses[weapons.GetInt32(0)] = weapons.GetInt32(1);
             }
             catch (Exception ex)
             {
@@ -174,7 +188,7 @@ namespace Jondo.Unity.Server.Managers
         /// Whether an item made from its template keeps the effect's three numbers whole: the compound
         /// ones the captures show travelling as f6 with all three, not rolled. A job scroll's 614 is
         /// «f6 { f1: 100, f3: 28 }», the farmer's job in its third number; a bag's 209 «f6 { f1: the item,
-        /// f3: how many }»; a soul stone's 621 «f6 { f2: the grade, f3: the monster }» -- each its
+        /// f3: how many }»; a soul stone's 623 «f6 { f1: the monster, f2: the grade }» -- each its
         /// template's numbers as they are.
         /// </summary>
         public static bool TravelsWhole(int effect)

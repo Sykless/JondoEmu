@@ -47,6 +47,8 @@ namespace JondoOpenWorld
                 { Failed.Remove(id); FailedAt.Remove(id); }
         }
         private static long _settledId;
+        private static bool _settledOnce;
+        private static int _ownSeenFrame = -1;   // the first frame the current map registered a thing of its own
 
         // What the player chose last, kept between runs (UserData/MelonPreferences.cfg, [JondoOpenWorld]):
         // Mode 0 is the game as it is, 1 and 2 the open world at two zooms; LiveActors asks the server for the
@@ -244,6 +246,7 @@ namespace JondoOpenWorld
             if (_probeFrames.Length > 1 && _frame == _probeFrames[_probeFrames.Length - 1]) _probeScreen = null;
         }
 
+        private static readonly HashSet<string> TickFailuresSeen = new HashSet<string>();
         internal static void PanoramaTick()
         {
             try
@@ -298,11 +301,20 @@ namespace JondoOpenWorld
                     if (_trace) TraceMain("centre changes to " + id);
                     if (_probeScreen.HasValue) _probeFrames = new[] { _frame, _frame + 2, _frame + 20 };
                     long ta = Clock();
+                    SettleStart(id);
+                    _ownSeenFrame = -1;
                     AbortLoad();      // the client's own load must reset its services
                     Spend("centre.abort", ta);
                     ExtraIds.Remove(id); CsrSeen.Remove(id);
                     if (_centerId != 0 && Wanted.TryGetValue(id, out var shift) && IsOutdoor(id)) Recentre(id, shift);
-                    else { ClearExtras(); GiveCameraBack(); }
+                    else
+                    {
+                        // Every neighbour is dropped and the world is built again: seen as a jump. Logged with why.
+                        if (_centerId != 0)
+                            MelonLogger.Msg($"[OpenWorld] centre drop {_centerId} -> {id}: " +
+                                            $"{(Wanted.ContainsKey(id) ? "wanted" : "not among the " + Wanted.Count + " maps wanted")}, {(IsOutdoor(id) ? "outdoor" : "indoor")}");
+                        ClearExtras(); GiveCameraBack();
+                    }
                     _centerId = id;
                     ParkedArrive(id);
                 }
@@ -316,13 +328,19 @@ namespace JondoOpenWorld
                 ClickTick(main);
                 Spend("click", t9);
                 if (_indoor) return;
-                // The current map registers its own interactives and animated elements for a moment after it
-                // renders; a neighbour's load starting then would have them taken for the neighbour's.
-                if (_settledId != id) { _settledId = id; _settledFrame = _frame; }
-                bool settled = _frame > _settledFrame + 45;
+                // The current map registers its own interactives when the server's word on it is handled, a frame
+                // or two after it renders, and its actors right after; a neighbour's load starting before that would
+                // have them taken for the neighbour's. Settled three frames after the first of them is seen (console
+                // "settle"), and in any case 45 frames after the render: counting frames alone made the world
+                // wait 0.3 s at 165 fps and 1.5 s at 30 before the first neighbour was even asked for.
+                if (_settledId != id) { _settledId = id; _settledFrame = _frame; _settledOnce = false; SettleSaw("rendered"); }
+                bool settled = _frame > _settledFrame + 45
+                               || (_ownSeenFrame >= _settledFrame && _frame >= _settledFrame + 3 && _frame >= _ownSeenFrame + 3);
+                bool justSettled = settled && !_settledOnce;
+                if (settled) _settledOnce = true;
                 long t1 = Clock();
                 long td = Clock();
-                if (settled && _frame % 15 == 0 && _handoffId == 0) { RetryFailed(); Discover(main); }
+                if (settled && (justSettled || _frame % 15 == 0) && _handoffId == 0) { RetryFailed(); Discover(main); }
                 Spend("loads.discover", td); td = Clock();
                 if (settled && _frame % 30 == 7) PruneByView();
                 Spend("loads.prune", td);
@@ -359,10 +377,16 @@ namespace JondoOpenWorld
                 // until the next pass (Pandala's islands), so they are looked for every few frames after a step.
                 else if (_recentredFrame > 0 && _frame - _recentredFrame < 40 && (_frame - _recentredFrame < 8 || _frame % 3 == 0)) AlignRoots();
                 if (_frame % 600 == 0) ForgetMoved();
+                SweepBakedSlice();
                 WheelZoom();
                 Spend("upkeep", t9);
             }
-            catch (Exception ex) { MelonLogger.Warning("[OpenWorld] " + ex.Message); }
+            catch (Exception ex)
+            {
+                // Where it broke, the first time each kind of failure is met (the message alone named no place).
+                string where = TickFailuresSeen.Add(ex.GetType().Name + ex.Message) ? " after " + _lastSpent + " at " + ex.StackTrace : "";
+                MelonLogger.Warning("[OpenWorld] " + ex.Message + where);
+            }
         }
 
         // A loaded map is drawn once the solidity of its pictures is read. The rules tell a light or a shade (faint:
@@ -550,9 +574,15 @@ namespace JondoOpenWorld
             catch { return false; }
         }
 
-        /// <summary>Frame N: the renderer is made; N+2 (its Start has run): preload and load; then wait for it.</summary>
+        /// <summary>
+        /// Frame N: the renderer is made; N+1 (Unity runs a new script's Start before the next frame's updates):
+        /// preload and load; then wait for it, and make the next one in the frame it is drawn. A map took 10
+        /// frames of which two were waits (N+2, and the next renderer a frame after the last was drawn): 8 now.
+        /// One map at a time all the same: a load's steps cost 3-11 ms each, two at once would stack them.
+        /// </summary>
         private static void PumpLoads(MapRenderer main)
         {
+            if (_loading != null && _loadStep == 1 && _loading.currentMapRendered) { _loading = null; _suppress = false; }
             if (_loading == null)
             {
                 if (Pending.Count == 0) return;
@@ -573,7 +603,7 @@ namespace JondoOpenWorld
                 Spend("loads.make", tm);
                 return;
             }
-            if (_loadStep == 0 && _frame >= _loadFrame + 2)
+            if (_loadStep == 0 && _frame >= _loadFrame + 1)
             {
                 long ts = Clock();
                 _clientHeavyFrame = _frame;     // the client's preload runs in this frame: the cut waits for the next
@@ -587,11 +617,10 @@ namespace JondoOpenWorld
                 _loadStep = 1; _loadFrame = _frame; _loadStarted = Clock();
                 return;
             }
-            if (_loadStep == 1 && _loading.currentMapRendered) { _loading = null; _suppress = false; }
             // Given up after a time, not a count of frames: 600 frames were 4 s at 150 fps, and a map dropped
             // then was never asked for again (a hole in the world for the rest of the session). It is asked
             // again a while later (Failed holds it out for a time), and given up for good after a few tries.
-            else if (_loadStep == 1 && _frame > _loadFrame + 600 && MsSince(_loadStarted) > LoadTimeoutMs)
+            if (_loadStep == 1 && _frame > _loadFrame + 600 && MsSince(_loadStarted) > LoadTimeoutMs)
             {
                 string note = $"{_loadingId} after {MsSince(_loadStarted) / 1000:0.0} s, {_frame - _loadFrame} frames ({StepsNote(_loading.Pointer)})";
                 MelonLogger.Warning($"[OpenWorld] map {note}: dropped");

@@ -31,6 +31,77 @@ namespace Jondo.Unity.Tests.Content
         private static bool Met(string criterion, PlayerCriteria.Facts facts)
             => Criterion.Met(criterion, condition => PlayerCriteria.Resolve(condition, facts));
 
+        private sealed class RathroskFacts : IQuestFacts
+        {
+            public bool SpokeWithRathrosk { get; set; }
+            public int Level => 200;
+            public long MapId => 192414726;
+            public bool Finished(int questId) => false;
+            public bool Active(int questId) => false;
+            public bool ObjectiveDone(int objectiveId) => false;
+            public long? Count(string op, long key, string flag)
+                => op == "Ue" && key == 99001679
+                    ? SpokeWithRathrosk ? 1 : 0 : null;
+        }
+
+        [Fact]
+        public void Silver_Dofus_requires_Rathrosk_after_the_four_Astrub_achievements_and_is_paid_once()
+        {
+            if (!File.Exists(Paths.AchievementsJson) || !File.Exists(Paths.AchievementLinksJson))
+                return;
+            var book = new AchievementCatalogue();
+            var silver = Assert.IsType<Achievement>(book.Of(1679));
+            Assert.Contains(silver.Objectives, o => o.Id == 5379 && o.Criterion == "Ue=99001679");
+            Assert.Contains(silver.Rewards, r => r.Items.Any(i => i.Item == 19629 && i.Count == 1));
+
+            var facts = new RathroskFacts();
+            var log = new AchievementLog(book, facts);
+            foreach (int prerequisite in new[] { 1378, 644, 1678, 1677 })
+                log.Restore(prerequisite, claimed: true);
+
+            Assert.Equal(Answer.False, log.ObjectiveState(5379));
+            Assert.False(log.Holds(1679));
+            Assert.False(log.Check(1679).Earned);
+
+            facts.SpokeWithRathrosk = true;
+            Assert.Equal(Answer.True, log.ObjectiveState(5379));
+            Assert.True(log.Holds(1679));
+            Assert.True(log.Check(1679).Earned);
+            Assert.False(log.Check(1679).Earned);
+            Assert.True(log.MarkClaimed(1679));
+            Assert.False(log.MarkClaimed(1679)); // no second Silver Dofus
+        }
+
+        /// <summary>
+        /// The mark 5379 asks for is left by the reply that takes the silver egg, at the end of
+        /// Rathrosk's own talk, and by no other: not by the hello, nor by declining it.
+        /// </summary>
+        [Fact]
+        public void The_silver_egg_is_taken_by_the_reply_that_says_so()
+        {
+            var tree = NpcDialogues.For(4443, 192414726);
+            if (tree == null) return;
+
+            var hello = tree.Line(31266)!.Choice(38417);
+            Assert.NotNull(hello);
+            Assert.Equal("OA=1378&OA=644&OA=1678&OA=1677&OA!1679", hello!.Criterion);
+
+            long line = hello.Next;
+            foreach (int reply in new[] { 38425, 38424, 38423, 38422, 38421 })
+            {
+                var choice = tree.Line(line)!.Choice(reply);
+                Assert.NotNull(choice);
+                Assert.Equal(0, choice!.Marks);
+                line = choice.Next;
+            }
+
+            Assert.Equal(31775, line);
+            Assert.Equal(0, tree.Line(line)!.Choice(38420)!.Marks);
+            var egg = tree.Line(line)!.Choice(38419)!;
+            Assert.Equal(99001679, egg.Marks);
+            Assert.Equal(31776, egg.Next);
+        }
+
         [Fact]
         public void A_BI_objective_with_an_authored_criterion_is_judged_by_it()
         {

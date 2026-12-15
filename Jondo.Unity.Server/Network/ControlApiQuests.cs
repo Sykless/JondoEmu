@@ -225,9 +225,9 @@ namespace Jondo.Unity.Server.Network
             if (session == null) return Mal(404, "offline");
             string text = Texto(cuerpo, "text");
             bool handled = false;
-            var lines = RunInSession(session, async stream =>
+            var lines = RunInSession(session, async _ =>
             {
-                handled = await CommandHandler.TryHandleAsync(stream, text, 0, session.AccountId);
+                handled = await CommandHandler.TryHandleAsync(session, text);
             });
             return Bien(new { handled, lines = lines.Select(l => l.Length > 220 ? l[..220] : l).ToList() });
         }
@@ -295,7 +295,7 @@ namespace Jondo.Unity.Server.Network
                 return filled ? Bien(new { item, souls = stone.Souls.Count }) : Mal(422, "not given");
             }
             bool given = false;
-            RunInSession(session, async stream => given = await CommandHandler.GrantItemAsync(stream, item, quantity) != null);
+            RunInSession(session, async _ => given = await Equipment.GiveAsync(session, item, quantity));
             return given ? Bien(new { item, quantity }) : Mal(422, "not given");
         }
 
@@ -524,6 +524,28 @@ namespace Jondo.Unity.Server.Network
             foreach (int id in granted) log.Restore(id, claimed: false);
             var lines = RunInSession(session, _ => AchievementStateService.Live.AnnounceAsync(session, session, granted));
             return Bien(new { granted, points = log.Points, lines = lines.Where(l => l.Contains("[Achievements]")).ToList() });
+        }
+
+        /// <summary>
+        /// Guild kamas put in the slot character's guild, {"amount": N}: a raid is bought with them,
+        /// and the game earns them ten at a time from each member's weekly contributions.
+        /// </summary>
+        private static Respuesta TestGuildKamas(string cuerpo)
+        {
+            var session = TestSessionOnline();
+            if (session == null) return Mal(404, "offline");
+            var guild = GuildStore.GuildOf(session.State.CharacterId);
+            if (guild == null) return Mal(409, "no guild");
+            long amount = 0;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(cuerpo);
+                if (doc.RootElement.TryGetProperty("amount", out var value)) value.TryGetInt64(out amount);
+            }
+            catch (System.Text.Json.JsonException) { return Mal(400, "json"); }
+            if (amount <= 0) return Mal(400, "amount");
+            GuildStore.SpendGuildKamas(guild.Id, -amount);
+            return Bien(new { guild = guild.Id, kamas = GuildStore.GuildOf(session.State.CharacterId)?.GuildKamas });
         }
     }
 }

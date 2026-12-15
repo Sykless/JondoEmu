@@ -233,6 +233,31 @@ namespace Jondo.Unity.Tests.Combat
         }
 
         [Fact]
+        public void A_cancelled_offer_preserves_a_partys_wait_and_membership()
+        {
+            var now = new DateTime(2026, 9, 27, 10, 0, 0, DateTimeKind.Utc);
+            KoliseoQueue.Clock = () => now;
+            Profiles(Enumerable.Range(1, 6).ToDictionary(id => (long)id,
+                id => new KoliseoQueue.Profile(200, id <= 4 ? 1_000 : 1_300, true)));
+            KoliseoQueue.EnrolUnit(new long[] { 1, 2 }, 1);
+            KoliseoQueue.EnrolUnit(new long[] { 3, 4 }, 1);
+            Assert.NotNull(KoliseoQueue.TryMatch(1, 2, out var waiting));
+
+            now = now.AddSeconds(25);
+            var eligible = new HashSet<long> { 1, 2 };
+            Assert.True(KoliseoQueue.Restore(1, waiting, eligible).SetEquals(eligible));
+            Assert.Empty(KoliseoQueue.Restore(1, waiting, eligible));
+            Assert.False(KoliseoQueue.Waits(3));
+            Assert.False(KoliseoQueue.Waits(4));
+            KoliseoQueue.EnrolUnit(new long[] { 5, 6 }, 1);
+
+            var match = KoliseoQueue.TryMatch(1, 2);
+            Assert.NotNull(match);
+            Assert.Equal(new long[] { 1, 2 }, match!.Value.Blue);
+            Assert.Equal(new long[] { 5, 6 }, match.Value.Red);
+        }
+
+        [Fact]
         public void The_closest_ratings_are_matched_and_the_sides_evened()
         {
             KoliseoQueue.Clock = () => new DateTime(2026, 9, 27, 10, 0, 0, DateTimeKind.Utc);
@@ -308,7 +333,7 @@ namespace Jondo.Unity.Tests.Combat
         /// <summary>
         /// The window's leave button (lsi) takes the party out and tells each of them with the lsx
         /// of leaving: f1 absent -- not searching -- and reason 3, which the client's window reads
-        /// as "search a fight" again. For the 2v2 it is the capture's "18032001" byte for byte.
+        /// as "search a fight" again. The captured mode is deliberately omitted.
         /// </summary>
         [Fact]
         public async Task The_leave_button_puts_every_window_of_the_party_back_to_search()
@@ -323,14 +348,13 @@ namespace Jondo.Unity.Tests.Combat
             await using var theirs = await PortalTests.Wire.Open(partner);
             KoliseoQueue.EnrolUnit(new[] { leader, partner }, 1);
 
-            using (SessionContext.Push(mine.Session))
-                await KoliseoHandler.LeaveQueueAsync(null!);
+            await KoliseoHandler.LeaveQueueAsync(mine.Session);
 
             foreach (var wire in new[] { mine, theirs })
             {
                 var (op, payload) = Assert.Single(await wire.Drain());
                 Assert.Equal(Op.Lsx, op);
-                Assert.Equal(Hex("18032001"), payload);
+                Assert.Equal(Hex("1803"), payload);
             }
             Assert.False(KoliseoQueue.Waits(leader));
             Assert.False(KoliseoQueue.Waits(partner));

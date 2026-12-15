@@ -229,6 +229,16 @@ namespace Jondo.Unity.Server.Managers
         }
 
         /// <summary>
+        /// A dialogue reply has just left its mark («marks»): the achievements waiting on it (Ue).
+        /// The silver egg taken from Rathrosk's hands is the last of «De Incarnam a Astrub» (1679).
+        /// </summary>
+        public static Task AfterMarkAsync(GameSession session, int mark)
+        {
+            var book = _book;
+            return book == null ? Task.CompletedTask : CheckAsync(session, book.WaitingOn("Ue", mark));
+        }
+
+        /// <summary>
         /// A quest objective has just been validated: the achievements waiting on it (Qo). The
         /// tutorial's «Primer tiempo» is earned this way, on 2502's objective 19173.
         /// </summary>
