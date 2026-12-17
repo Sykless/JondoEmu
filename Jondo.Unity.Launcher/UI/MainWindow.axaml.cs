@@ -111,6 +111,7 @@ namespace Jondo.Unity.Launcher.UI
             _textos = LauncherTexts.Get(_idioma);
 
             InitializeComponent();
+            SizeChanged += (_, e) => Secciones.Classes.Set("narrow", e.NewSize.Width < 1200);
             NativeClientSettings.IsVisible = OperatingSystem.IsLinux();
             ClientConfigPath.Text = LauncherPreferences.ClientConfigDirectory;
             NativeClientMods.IsChecked = LauncherPreferences.NativeClientModsEnabled;
@@ -136,7 +137,9 @@ namespace Jondo.Unity.Launcher.UI
                 .Select(l => new IdiomaDelJuego(LauncherTexts.Code(l), LauncherTexts.Code(l), Textos.NombreDelIdioma(l)))
                 .ToList();
 
-            Fondo.Source = LauncherSkin.LoadImage("bg.jpg");
+            PrepararSelectorDeVersion();
+
+            Fondo.Source = LauncherSkin.LoadImage("dofus_bg_upscaled.jpg");
             _reloj.Tick += (_, _) => MirarElEstado();
         }
 
@@ -394,7 +397,7 @@ namespace Jondo.Unity.Launcher.UI
             bool hayCuentas = _cuentas.Count > 0;
             ListaDeCuentas.IsVisible = hayCuentas;
             EquipoVacio.IsVisible = !hayCuentas;
-            BotonJugar.IsVisible = hayCuentas || _actualizacion != null;
+            BotonJugar.IsVisible = hayCuentas || _actualizacion != null || !_estadoVersion.Ready;
             BotonTodas.IsVisible = hayCuentas;
 
             // And with the team full it greys out instead of hiding, with the reason on top:
@@ -506,7 +509,7 @@ namespace Jondo.Unity.Launcher.UI
         private void RefrescarRutaDelCliente()
         {
             string ruta = LauncherService.ResolveClient();
-            string guardada = LauncherPreferences.ClientExecutableRaw;
+            string guardada = LauncherPreferences.ClientExecutableRaw(LauncherPreferences.GameVersion);
             string idioma = GameLanguages.ForLaunch(_idioma, LauncherPreferences.GameLanguage, ruta).ToUpperInvariant();
 
             if (ruta.Length == 0)
@@ -522,6 +525,7 @@ namespace Jondo.Unity.Launcher.UI
                 TextoRuta.Foreground = new SolidColorBrush(LauncherSkin.CardText);
             }
             RefrescarCdn();
+            RefrescarVersion();
         }
 
         /// <summary>Long paths cut in the middle: the end is what identifies the file.</summary>
@@ -551,6 +555,18 @@ namespace Jondo.Unity.Launcher.UI
                 TextoJugar.Text = SetupTexts.UpdateButton(_idioma, nueva.Release.Tag);
                 IconoJugar.Kind = "download";
                 BotonJugar.IsEnabled = !_trabajando;
+                return;
+            }
+            // Nor without its client or its server: the button gets them.
+            if (!_estadoVersion.Ready)
+            {
+                string cual = _estadoVersion.Game.Client;
+                TextoJugar.Text = !_estadoVersion.ClientReady ? VersionTexts.Download(_idioma, cual)
+                                : _estadoVersion.ServerThere ? VersionTexts.Update(_idioma, cual)
+                                : VersionTexts.Prepare(_idioma, cual);
+                IconoJugar.Kind = "download";
+                BotonJugar.IsVisible = true;
+                BotonJugar.IsEnabled = !_trabajando && !_ocupado;
                 return;
             }
             TextoJugar.Text = string.Format(_textos.LaunchSelected, elegidas);
@@ -725,10 +741,11 @@ namespace Jondo.Unity.Launcher.UI
         private void RefrescarEstado()
         {
             PuntoEstado.Online = _servidorEnLinea;
-            TextoEstado.Text = Textos.Estado(_idioma, _servidorEnLinea);
+            string juego = _servidorEnLinea ? GameVersion.ByProtocol(_protocoloDelServidor)?.Client ?? "" : "";
+            TextoEstado.Text = Textos.Estado(_idioma, _servidorEnLinea) + (juego.Length > 0 ? " · " + juego : "");
             TextoEstado.Foreground = new SolidColorBrush(_servidorEnLinea ? LauncherSkin.CardText : Color.FromRgb(0xF2, 0xA4, 0x96));
             PildoraEstado.BorderBrush = new SolidColorBrush(_servidorEnLinea ? LauncherSkin.OnlineGreen : LauncherSkin.Danger, 0.35);
-            ToolTip.SetTip(PildoraEstado, LauncherPreferences.ServerIsLocal ? LauncherService.LocalIp : LauncherPreferences.ServerHost);
+            ToolTip.SetTip(PildoraEstado, LauncherPreferences.ServerHost);
         }
 
         private void RefrescarBotonDeMusica()
@@ -803,7 +820,9 @@ namespace Jondo.Unity.Launcher.UI
             bool enLinea;
             try
             {
-                enLinea = LauncherService.GetStatus().Online;
+                var servidor = LauncherService.GetStatus();
+                enLinea = servidor.Online;
+                if (enLinea) _protocoloDelServidor = servidor.Protocol;
             }
             catch
             {
@@ -818,6 +837,16 @@ namespace Jondo.Unity.Launcher.UI
 
             RefrescarEstado();
             _musica?.KeepLooping();
+
+            // Somebody else's server says which version it is; there is nothing to choose.
+            if (enLinea && !LauncherPreferences.ServerIsLocal && GameVersion.ByProtocol(_protocoloDelServidor) is { } suya
+                && suya != LauncherPreferences.GameVersion)
+            {
+                LauncherPreferences.GameVersion = suya;
+                RefrescarIdiomasDelJuego();
+                RefrescarRutaDelCliente();
+                RefrescarPacks();
+            }
 
             if (_cuentas.Count > 0)
             {
@@ -938,7 +967,9 @@ namespace Jondo.Unity.Launcher.UI
             => _ = RegistrarAsync();
 
         private void AlPulsarJugar(object? remitente, Avalonia.Interactivity.RoutedEventArgs e)
-            => _ = _actualizacion != null ? ActualizarAsync() : JugarAsync();
+            => _ = _actualizacion != null ? ActualizarAsync()
+                 : !_estadoVersion.Ready ? PrepararLaVersionAsync()
+                 : JugarAsync();
 
         private void AlPulsarQuitarCuentas(object? remitente, Avalonia.Interactivity.RoutedEventArgs e)
         {
@@ -964,8 +995,12 @@ namespace Jondo.Unity.Launcher.UI
             RefrescarFilasDeCuentas();
         }
 
-        private async void AlPulsarRuta(object? remitente, Avalonia.Interactivity.RoutedEventArgs e)
+        private void AlPulsarRuta(object? remitente, Avalonia.Interactivity.RoutedEventArgs e) => _ = ElegirClienteAsync();
+
+        /// <summary>Asks where the chosen version's client is, and takes it if it is one.</summary>
+        private async Task ElegirClienteAsync()
         {
+            var juego = LauncherPreferences.GameVersion;
             var opciones = new FilePickerOpenOptions
             {
                 Title = Textos.WhereIsTheClient(_idioma),
@@ -998,7 +1033,13 @@ namespace Jondo.Unity.Launcher.UI
             ruta = Setup.ClientCdn.ExecutableChosen(ruta);
             if (!Setup.ClientCdn.RunsHere(Setup.ClientCdn.PlatformOf(ruta))) { Avisar(SetupTexts.ClientCannotRunHere(_idioma)); return; }
 
-            LauncherPreferences.SetClientExecutable(ruta);
+            string suVersion = Packs.ClientVersion.Read(Path.GetDirectoryName(Path.GetFullPath(ruta))!) ?? "";
+            if (suVersion.Length > 0 && !juego.Supports(suVersion))
+            { Avisar(VersionTexts.AnotherClient(_idioma, suVersion, juego.Client)); return; }
+            if (!juego.UsesClientMods && Setup.VersionSetup.IsAnkamas(ruta)) { Avisar(VersionTexts.AnkamasOwn(_idioma)); return; }
+
+            QuitarElAviso();
+            LauncherPreferences.SetClientExecutable(ruta, juego);
             RefrescarIdiomasDelJuego();
             RefrescarRutaDelCliente();
             RefrescarPacks();
@@ -1204,6 +1245,9 @@ namespace Jondo.Unity.Launcher.UI
                 Avisar(_textos.SelectAccountError);
                 return;
             }
+            // What was said of an earlier try is over.
+            QuitarElAviso();
+            if (!await AbrirElServidorDeLaVersionAsync()) return;
 
             Ocupado(true);
             (List<string> fallos, bool launched, bool restricted) outcome;

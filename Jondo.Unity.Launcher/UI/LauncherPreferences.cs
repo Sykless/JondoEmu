@@ -13,10 +13,13 @@ namespace Jondo.Unity.Launcher.UI
     /// go to the repository. The format is <c>key=value</c>, one per line, so it can be opened and
     /// fixed by hand if something goes wrong.
     ///
-    ///   idioma=es|en|fr     the launcher's language, and the game's while idiomaJuego is empty
+    ///   idioma=es|en|fr|pt  the launcher's language, and the game's while idiomaJuego is empty
     ///   idiomaJuego=de|...  the language the game starts in; empty means the launcher's
+    ///   juego=stable|experimental  the version of the game chosen; empty means the usual one
     ///   cliente=C:\...\Dofus.exe   where the client is, if it is not where it is supposed to be
-    ///   servidor=host-or-ip  the remote server; empty means this same machine
+    ///   cliente-3.8.2.5=...  the same for the experimental version's client
+    ///   servidor=host-or-ip  server address; empty means loopback
+    ///   servidorModo=local|externo  whether the launcher starts the server itself
     ///   web=https://...      the website one logs in on; empty means there is none yet
     ///   cuentas=...          the stored accounts, ENCRYPTED (see SecretStore)
     ///   packHd=0|1           start the client with --hdReady when the HD pack is installed
@@ -26,7 +29,7 @@ namespace Jondo.Unity.Launcher.UI
     {
         private const string ClaveIdioma = "idioma";
         private const string ClaveWeb = "web";
-        private const string ClaveCliente = "cliente";
+        private const string ClaveJuego = "juego";
         private const string ClaveCuentas = "cuentas";
         private static readonly object WriteLock = new();
 
@@ -65,46 +68,49 @@ namespace Jondo.Unity.Launcher.UI
             set => Escribir("nativeClientMods", value ? "1" : "0");
         }
 
-        private static Dictionary<string, string> Leer()
+        private static Dictionary<string, string> Leer(string? file = null, bool strict = false)
         {
             var valores = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                if (!File.Exists(Path)) return valores;
-                foreach (string linea in File.ReadAllLines(Path))
+                file ??= Path;
+                if (!File.Exists(file)) return valores;
+                foreach (string linea in File.ReadAllLines(file))
                 {
                     int igual = linea.IndexOf('=');
                     if (igual <= 0) continue;
                     valores[linea.Substring(0, igual).Trim()] = linea.Substring(igual + 1).Trim();
                 }
             }
-            catch { }
+            catch when (!strict) { }
             return valores;
         }
 
         private static void Escribir(string clave, string valor)
         {
+            try { WriteValues(Path, new Dictionary<string, string> { [clave] = valor }); }
+            catch { }
+        }
+
+        private static void WriteValues(string file, IReadOnlyDictionary<string, string> changes)
+        {
             lock (WriteLock)
             {
+                var valores = Leer(file, strict: true);
+                foreach (var change in changes) valores[change.Key] = change.Value;
+
+                string? carpeta = System.IO.Path.GetDirectoryName(file);
+                if (!string.IsNullOrEmpty(carpeta) && !Directory.Exists(carpeta)) Directory.CreateDirectory(carpeta);
+
+                var lineas = new List<string>();
+                foreach (var par in valores) lineas.Add(par.Key + "=" + par.Value);
+                string pending = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    var valores = Leer();
-                    valores[clave] = valor;
-
-                    string? carpeta = System.IO.Path.GetDirectoryName(Path);
-                    if (!string.IsNullOrEmpty(carpeta) && !Directory.Exists(carpeta)) Directory.CreateDirectory(carpeta);
-
-                    var lineas = new List<string>();
-                    foreach (var par in valores) lineas.Add(par.Key + "=" + par.Value);
-                    string pending = Path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                    try
-                    {
-                        File.WriteAllLines(pending, lineas);
-                        File.Move(pending, Path, overwrite: true);
-                    }
-                    finally { File.Delete(pending); }
+                    File.WriteAllLines(pending, lineas);
+                    File.Move(pending, file, overwrite: true);
                 }
-                catch { }
+                finally { File.Delete(pending); }
             }
         }
 
@@ -147,22 +153,29 @@ namespace Jondo.Unity.Launcher.UI
 
         // ─── Where the client is ────────────────────────────────────────────────
 
-        /// <summary>Save the chosen executable; ClientInstallation owns validation and discovery.</summary>
-        public static void SetClientExecutable(string executable) => Escribir(ClaveCliente, executable ?? "");
+        /// <summary>The version of the game that is played: its server is the one started and its client the one opened.</summary>
+        public static GameVersion GameVersion
+        {
+            get => GameVersion.ByKey(Leer().GetValueOrDefault(ClaveJuego, ""));
+            set => Escribir(ClaveJuego, value.Key);
+        }
+
+        /// <summary>Save a version's chosen executable; ClientInstallation owns validation and discovery.</summary>
+        public static void SetClientExecutable(string executable, GameVersion game) => Escribir(game.ClientPreference, executable ?? "");
 
         /// <summary>What is stored as is, whether it exists or not. To be able to warn that it is no longer there.</summary>
-        public static string ClientExecutableRaw
-            => Leer().TryGetValue(ClaveCliente, out string? v) ? v : "";
+        public static string ClientExecutableRaw(GameVersion game)
+            => Leer().TryGetValue(game.ClientPreference, out string? v) ? v : "";
 
         // ─── Where the server is ───────────────────────────────────────────────
         //
-        // By default, this same machine: the case of playing locally, which is the usual one. The other
-        // option is to write an address —that of a friend's computer over Hamachi, or that of a
-        // VPS— and then the launcher starts no server: it connects to whatever is there.
+        // By default the launcher manages a local server. An external server may use any address,
+        // including loopback for Docker. Old settings without a mode retain their address-based behavior.
 
         private const string ClaveServidor = "servidor";
+        private const string ClaveModoServidor = "servidorModo";
 
-        /// <summary>The server's address. Empty or "127.0.0.1" means right here.</summary>
+        /// <summary>The server's address; empty resolves to loopback.</summary>
         public static string ServerHost
         {
             get
@@ -191,8 +204,36 @@ namespace Jondo.Unity.Launcher.UI
         /// </summary>
         public static LauncherTexts Textos => LauncherTexts.Get(Language);
 
-        /// <summary>Whether the server is this machine's, which is what decides whether it can be started.</summary>
-        public static bool ServerIsLocal => IsThisMachine(ServerHost);
+        /// <summary>Whether the launcher manages the server process, independently of its address.</summary>
+        public static bool ServerIsLocal => ReadServerConnection(Path).IsLocal;
+
+        internal static (bool IsLocal, string Host) ReadServerConnection(string file)
+        {
+            var values = Leer(file, strict: true);
+            string host = values.GetValueOrDefault(ClaveServidor, "").Trim();
+            if (host.Length == 0) host = Contract.LocalIp;
+            bool local = values.TryGetValue(ClaveModoServidor, out string? mode)
+                ? mode switch
+                {
+                    "local" => true,
+                    "externo" => false,
+                    _ => throw new InvalidDataException($"Invalid {ClaveModoServidor}: {mode}"),
+                }
+                : IsThisMachine(host);
+            return (local, host);
+        }
+
+        internal static void SaveServerConnection(bool isLocal, string host, string? file = null)
+        {
+            ArgumentNullException.ThrowIfNull(host);
+            if (!isLocal && string.IsNullOrWhiteSpace(host))
+                throw new ArgumentException("An externally managed server needs an address.", nameof(host));
+            WriteValues(file ?? Path, new Dictionary<string, string>
+            {
+                [ClaveServidor] = isLocal ? "" : host.Trim(),
+                [ClaveModoServidor] = isLocal ? "local" : "externo",
+            });
+        }
 
         /// <summary>Whether an address is this machine: empty (the default), 127.0.0.1 or localhost.</summary>
         public static bool IsThisMachine(string host)

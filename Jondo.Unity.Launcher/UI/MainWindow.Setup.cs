@@ -136,10 +136,11 @@ namespace Jondo.Unity.Launcher.UI
         private bool RecolocarInstalador()
         {
             bool normal = _vista == Vista.Normal;
-            // The sections and the status are the installed launcher's; the setup has its language there instead.
+            // The sections and the status are the installed launcher's.
             Secciones.IsVisible = normal;
             PildoraEstado.IsVisible = normal;
-            IdiomaInstalador.IsVisible = _vista == Vista.Instalar;
+            Banderas.IsVisible = _vista != Vista.Progreso;
+            Banderas.Classes.Set("solo", normal);
             PanelInstalar.IsVisible = _vista == Vista.Instalar;
             PanelProgreso.IsVisible = _vista == Vista.Progreso;
             if (normal) return false;
@@ -219,10 +220,10 @@ namespace Jondo.Unity.Launcher.UI
 
         private void AplicarTextosInstalador()
         {
-            InstalarEs.Classes.Set("on", _idioma == Language.Es);
-            InstalarEn.Classes.Set("on", _idioma == Language.En);
-            InstalarFr.Classes.Set("on", _idioma == Language.Fr);
-            InstalarPt.Classes.Set("on", _idioma == Language.Pt);
+            BanderaEs.Classes.Set("on", _idioma == Language.Es);
+            BanderaEn.Classes.Set("on", _idioma == Language.En);
+            BanderaFr.Classes.Set("on", _idioma == Language.Fr);
+            BanderaPt.Classes.Set("on", _idioma == Language.Pt);
 
             TituloInstalar.Text = SetupTexts.InstallTitle(_idioma);
             IntroInstalar.Text = SetupTexts.InstallIntro(_idioma);
@@ -455,6 +456,7 @@ namespace Jondo.Unity.Launcher.UI
                 ExistingClient = _descargarCliente ? "" : Path.GetFullPath(_clienteElegido),
                 ClientPlatform = _plataformaCliente,
                 ServerHost = _servidorRemoto ? servidor : "",
+                ServerIsLocal = !_servidorRemoto,
                 Shortcuts = _accesos,
             };
             _ = InstalarAsync(opciones, alTerminar: () =>
@@ -516,6 +518,7 @@ namespace Jondo.Unity.Launcher.UI
                 ClientPlatform = state.Client.Length > 0 && ClientCdn.RunsHere(ClientCdn.PlatformOf(state.Client))
                     ? ClientCdn.PlatformOf(state.Client) : ClientCdn.HostPlatform,
                 ServerHost = LauncherPreferences.ServerIsLocal ? "" : LauncherPreferences.ServerHost,
+                ServerIsLocal = LauncherPreferences.ServerIsLocal,
                 Shortcuts = false,
             };
             Console.WriteLine($"[Setup] Repairing {layout.Root} ({(automatica ? "it had stopped halfway" : "asked for")}).");
@@ -995,18 +998,17 @@ namespace Jondo.Unity.Launcher.UI
             if (_ajusteRemoto && donde.Length == 0) { Avisar(SetupTexts.BadAddress(_idioma)); return; }
             QuitarElAviso();
             string antes = LauncherPreferences.ServerHost;
-            bool eraLocal = LauncherPreferences.ServerIsLocal, seraLocal = LauncherPreferences.IsThisMachine(donde);
-            if ((seraLocal && eraLocal) || donde.Equals(antes, StringComparison.OrdinalIgnoreCase))
+            bool eraLocal = LauncherPreferences.ServerIsLocal, seraLocal = !_ajusteRemoto;
+            string destino = seraLocal ? Contract.LocalIp : donde;
+            if (seraLocal == eraLocal && destino.Equals(antes, StringComparison.OrdinalIgnoreCase))
             {
-                // Nothing to restart for, but the press is answered: 127.0.0.1 or localhost as
-                // "another machine" is this one.
-                Avisar(SetupTexts.ConnectionUnchanged(_idioma, seraLocal), bueno: true);
+                Avisar(SetupTexts.ConnectionUnchanged(_idioma), bueno: true);
                 return;
             }
 
             // Going to another machine: the relay takes the client's ports on this one, which a
             // server here holds. That server is closed first -- asked, as an update asks.
-            if (eraLocal && !seraLocal && await Task.Run(Network.ControlClient.ServidorVivo))
+            if (eraLocal && Program.NeedsRelay(seraLocal, destino) && await Task.Run(Network.ControlClient.ServidorVivo))
             {
                 bool seguir = await Dialogs.ConfirmAsync(this, Title ?? "Jondo", SetupTexts.LocalServerStops(_idioma, donde),
                                                          SetupTexts.Save(_idioma), SetupTexts.Cancel(_idioma),
@@ -1023,7 +1025,13 @@ namespace Jondo.Unity.Launcher.UI
                     while (Network.ControlClient.ServidorVivo() && DateTime.Now < tope) await Task.Delay(300);
                 });
             }
-            LauncherPreferences.ServerHost = donde;
+            try { LauncherPreferences.SaveServerConnection(seraLocal, donde); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                GuardarServidor.IsEnabled = true;
+                Avisar(SetupTexts.ConnectionSaveFailed(_idioma, ex.Message));
+                return;
+            }
 
             // The relay and the local server are decided on starting: the launcher starts again.
             await Dialogs.ShowAsync(this, Title ?? "Jondo", SetupTexts.ConnectionSaved(_idioma), _textos.DialogAccept);

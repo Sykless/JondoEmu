@@ -5,6 +5,8 @@
     "  { \"map\": 191106562, \"cell\": 250, \"walk\": true }        can be walked on"
   ],
   "cells": [
+    { "map": 64229376, "cell": 281, "walk": true, "why": "The native slab numbered 1 sits beside the other seven." },
+    { "map": 64230400, "cells": [211, 238, 267], "walk": true, "why": "A marked artisan plate on the native cave floor." },
     { "map": 185861123, "cells": [9, "11-13", "22-27", "37-41", "53-55", 68, 69, 83], "walk": true, "why": "Crackler Mountain [-4,-6]: the upper-right plateau, generated as non-walkable" },
     { "map": 185862147, "cells": [251, 264, 265, 278, 279, 292, 293, 306, 307, 320, 321, 334, 335, 348, 349, 362, 363, 376, 377, 390, 391, 404, 405, 418, 419, 432, 433, 446, 447, 460, 461, 474, 475, 489, 502, 503, 517, 531], "walk": true, "why": "Crackler Mountain [-2,-6]: added from Studio to fix borders" },
     { "map": 185862658, "cells": [223, 237, 250, 251, 264, 265, 278, 292], "walk": true, "why": "Crackler Mountain [-1,-7]: added from Studio to fix borders" },
