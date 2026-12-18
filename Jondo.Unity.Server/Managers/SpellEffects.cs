@@ -25,13 +25,16 @@ namespace Jondo.Unity.Server.Managers
         /// The same row under another effect number, everything else kept: a share of a blow
         /// goes out as the one of its family in the blow's element (1223 as 1227).
         /// </summary>
-        internal SpellEffect ComoEfecto(int effectId) => new SpellEffect
+        internal SpellEffect ComoEfecto(int effectId) => ComoEfecto(effectId, DiceNum, DiceSide, Value);
+
+        /// <summary>The same row under another effect number and with numbers of its own.</summary>
+        internal SpellEffect ComoEfecto(int effectId, int diceNum, int diceSide, int value) => new SpellEffect
         {
             EffectId = effectId,
             EffectUid = EffectUid,
-            Value = Value,
-            DiceNum = DiceNum,
-            DiceSide = DiceSide,
+            Value = value,
+            DiceNum = diceNum,
+            DiceSide = diceSide,
             Duration = Duration,
             TriggerDuration = TriggerDuration,
             Delay = Delay,
@@ -40,6 +43,8 @@ namespace Jondo.Unity.Server.Managers
             Triggers = Triggers,
             TargetMask = TargetMask,
             CeldasFijas = CeldasFijas,
+            RelativeOffsets = RelativeOffsets,
+            RelativeWrittenFor = RelativeWrittenFor,
             Forma = Forma,
             Tamano = Tamano,
             TamanoMinimo = TamanoMinimo,
@@ -95,6 +100,18 @@ namespace Jondo.Unity.Server.Managers
 
         /// <summary>The cells a ';' zone names, map cells; empty for every other shape.</summary>
         public IReadOnlyList<int> CeldasFijas { get; init; } = Array.Empty<int>();
+
+        /// <summary>
+        /// The (dx, dy) pairs of a relative zone ('c', <see cref="Jondo.Unity.World.Maps.Zone.Relative"/>),
+        /// flat as its <c>cellIds</c> carry them; empty for every other shape.
+        /// </summary>
+        public IReadOnlyList<int> RelativeOffsets { get; init; } = Array.Empty<int>();
+
+        /// <summary>
+        /// The way a relative zone is written for, its raw <c>forcedDirection</c> (-1 for none):
+        /// cast another way it turns (<see cref="Jondo.Unity.World.Maps.Zone.RelativeCells"/>).
+        /// </summary>
+        public int RelativeWrittenFor { get; init; } = -1;
 
         /// <summary>
         /// The SHAPE of the zone, which is a letter stored as its code: 'P' a point, 'C' a
@@ -224,7 +241,8 @@ namespace Jondo.Unity.Server.Managers
             bool toca = false;
             foreach (var d in Disparadores())
             {
-                if (string.Equals(d, disparador, StringComparison.OrdinalIgnoreCase)) toca = true;
+                if (string.Equals(d, disparador, StringComparison.OrdinalIgnoreCase)
+                    || SpellHalos.AnswersTheCounter(d, disparador)) toca = true;
                 else if (ya != null && ya.Contains(d)) return false;
             }
             return toca;
@@ -435,6 +453,8 @@ namespace Jondo.Unity.Server.Managers
                     int forma = 'P', tamano = 1, minimo = 0, paso = 0, tope = 0;
                     bool para = false, enLineaDeVista = false, forzada = false;
                     var fijas = new List<int>();
+                    IReadOnlyList<int> relativas = Array.Empty<int>();
+                    int escritaPara = -1;
                     if (e.TryGetProperty("zoneDescr", out var z) && z.ValueKind == JsonValueKind.Object)
                     {
                         // The ';' zone names its cells outright, map cells: the summons a boss
@@ -458,6 +478,15 @@ namespace Jondo.Unity.Server.Managers
                         forzada = Entero(z, "forcedDirection") > 0;
                         paso = Entero(z, "damageDecreaseStepPercent");
                         tope = Entero(z, "maxDamageDecreaseApplyCount");
+                        // A relative zone's cellIds are (dx, dy) pairs, not cells: they must not
+                        // read as a ';' zone's cells, and its raw forcedDirection is a way.
+                        if (forma == Jondo.Unity.World.Maps.Zone.Relative)
+                        {
+                            relativas = fijas;
+                            fijas = new List<int>();
+                            escritaPara = z.TryGetProperty("forcedDirection", out var fd) && fd.TryGetInt32(out int way) ? way : -1;
+                            forzada = false;
+                        }
                     }
 
                     donde.Add(new SpellEffect
@@ -475,6 +504,8 @@ namespace Jondo.Unity.Server.Managers
                         Triggers = Texto(e, "triggers", "I"),
                         TargetMask = Texto(e, "targetMask", ""),
                         CeldasFijas = fijas,
+                        RelativeOffsets = relativas,
+                        RelativeWrittenFor = escritaPara,
                         Forma = forma,
                         Tamano = tamano,
                         TamanoMinimo = minimo,

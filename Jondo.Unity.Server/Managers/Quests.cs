@@ -645,6 +645,7 @@ namespace Jondo.Unity.Server.Managers
                 }
                 if (binding.Kind != QuestBindingKind.Click) continue;
                 if (binding.QuestId == SnowmanContestQuest && !PlayerCriteria.Met("Qt<642,300", mapId)) continue;
+                if (!binding.AppliesToClick(condition => ItemCriteria.Holds(condition))) continue;
                 // Only the named action counts: «Ir a Astrub.» of a temple's statue is a way, not a prayer.
                 var elementAction = binding.ElementActions.GetValueOrDefault((mapId, elementId));
                 if (elementAction.Read) continue;
@@ -1157,7 +1158,7 @@ namespace Jondo.Unity.Server.Managers
                                                            fight.IncarnationGrade, false);
             await Handlers.FightHandler.InitiateFightFromMobCollision(stream, group, SessionContext.State.MapId,
                 arenaMapId: fight.ArenaMapId, winMapId: fight.WinMapId, winCellId: fight.WinCellId,
-                defeatFree: fight.DefeatFree, solo: null,
+                defeatFree: fight.DefeatFree, solo: fight.Solo,
                 loseMapId: fight.LoseMapId, loseCellId: fight.LoseCellId);
             // Taken by the fight when it was built; one that did not start leaves none for the next.
             Handlers.FightHandler.TakeNextIncarnation(GameState.CharacterId);
@@ -1476,12 +1477,7 @@ namespace Jondo.Unity.Server.Managers
             // And what is required is spent, if the row says so. After handing out and before marking,
             // for the same reason: spending the lemonade and then having the rest fail would be the worst of all.
             if (binding.SpendsRequired) await SpendAsync(session, binding);
-            foreach (int item in binding.Takes)
-            {
-                int held = Equipment.HowMany(item);
-                if (held > 0 && await QuestFollowers.TakeAsync(stream, item, held))
-                    await session.SendAsync(InfoMessages.ItemChange(InfoMessages.ItemLost, held, item));
-            }
+            await TakeHeldItemsAsync(session, binding);
 
             if (!talkFirst) await TickAsync(session, binding.QuestId, binding.ObjectiveId);
 
@@ -1552,7 +1548,7 @@ namespace Jondo.Unity.Server.Managers
             // of «Cien por cien natural» is a fight, not a group left standing to be clicked.
             // «alone»: the playful puceronde is fought by whoever sampled its egg, nobody else.
             if (spawn.Attacks)
-                await Handlers.FightHandler.InitiateFightFromMobCollision(stream, grupo, mapId, solo: spawn.Alone);
+                await Handlers.FightHandler.InitiateFightFromMobCollision(stream, grupo, mapId, solo: spawn.Alone, questFight: true);
         }
 
         /// <summary>
@@ -2429,6 +2425,13 @@ namespace Jondo.Unity.Server.Managers
             if (run == null) return false;
             if (questId == SnowmanContestQuest)
                 run.AttemptStartedAt = new DateTimeOffset(QuestLog.Clock()).ToUnixTimeSeconds();
+            // 2528's only pick is the recipe. Keep the actual choice, including an
+            // operator's season override. Zero is reserved for old saves. The season is read on
+            // the server's clock, the one the season's world event of its start condition (WE=228,
+            // 229 or 230, or 252, 254 or 255) was just judged on (Achievements.CharacterFacts), or
+            // a moved clock hands one season's quest over with another season's recipe.
+            if (questId == 2528)
+                run.Seed = 1 + (int)OsavoraSeasons.At(new DateTimeOffset(Almanax.Clock()));
 
             // A quest taken again gathers afresh: the fresh carrots of a daily are there for the
             // picking the next day too, and were remembered as taken for the whole session.
@@ -2492,6 +2495,21 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>Whether an objective is this character's (QuestCriteria.OfObjective).</summary>
         internal static bool AppliesTo(QuestLog log, int objectiveId)
         {
+            // Suivre son instinct. Draw once from the nine pairs using the saved
+            // run seed, so the clue, prey, catalyst and tool survive a reconnect.
+            if (objectiveId is >= 19379 and <= 19384 or >= 19416 and <= 19418
+                && log.Run(2525) is { } hunt)
+                return OsavoraSeasons.HuntApplies(objectiveId, hunt.Seed);
+            // Le gourmet solitaire: the catalogue lists all three recipes in one step.
+            // Keep the accepted recipe across reconnects and Monday's season change.
+            if (objectiveId is >= 19428 and <= 19445 or >= 19449 and <= 19451
+                && log.Run(2528) is { } gourmet)
+            {
+                var accepted = gourmet.AttemptStartedAt > 0
+                    ? DateTimeOffset.FromUnixTimeSeconds(gourmet.AttemptStartedAt)
+                    : new DateTimeOffset(QuestLog.Clock());
+                return OsavoraSeasons.RecipeApplies(objectiveId, accepted, gourmet.Seed);
+            }
             string criterion = QuestCriteria.OfObjective(objectiveId);
             return criterion.Length == 0 || QuestCriterion.Judge(criterion, log).Met;
         }
@@ -3089,11 +3107,23 @@ namespace Jondo.Unity.Server.Managers
                 // What it hands over is taken, when the row says so: the fat tofu's egg and the
                 // fattening potion left with Vil Smis («Tomber sur un bec»).
                 if (binding.SpendsRequired) await SpendAsync(session, binding);
+                if (binding.Kind == QuestBindingKind.Beat && move.TickedObjective == objectiveId)
+                    await TakeHeldItemsAsync(session, binding);
                 foreach (var (item, count) in binding.Gives)
                 {
                     if (!await QuestFollowers.GiveAsync(stream, item, count)) continue;
                     await session.SendAsync(InfoMessages.ItemChange(InfoMessages.ItemGained, count, item));
                 }
+            }
+        }
+
+        private static async Task TakeHeldItemsAsync(GameSession session, QuestBinding binding)
+        {
+            foreach (int item in binding.Takes)
+            {
+                int held = Equipment.HowMany(item);
+                if (held > 0 && await QuestFollowers.TakeAsync(session.Stream, item, held))
+                    await session.SendAsync(InfoMessages.ItemChange(InfoMessages.ItemLost, held, item));
             }
         }
 

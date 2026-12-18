@@ -348,9 +348,9 @@ namespace Jondo.Unity.Server.Network
         }
 
         /// <summary>
-        /// { event, mode, monsters, chance }: what the server window's Events page does -- one
-        /// event on its calendar ("Auto"), held open ("On") or held shut ("Off"), and the event
-        /// monsters -- applied at once without touching the operator's config\events.json. Any
+        /// { event, mode, osavora, monsters, chance }: what the server window's Events page does -- one
+        /// event on its calendar ("Auto"), held open ("On") or held shut ("Off"), Osavora's season
+        /// ("Auto" or its name) and the event monsters -- applied at once without touching the operator's config\events.json. Any
         /// field left out stays as it is; the answer is the settings now.
         /// </summary>
         private static Respuesta TestEvents(string cuerpo)
@@ -366,6 +366,13 @@ namespace Jondo.Unity.Server.Network
                     if (!Enum.TryParse<EventMode>(mode.GetString(), true, out var parsed)) return Mal(400, "mode");
                     settings.SetMode(id.GetInt32(), parsed);
                 }
+                if (root.TryGetProperty("osavora", out var osavora))
+                {
+                    string held = osavora.GetString() ?? "";
+                    if (held.Equals("Auto", StringComparison.OrdinalIgnoreCase)) settings.Osavora = null;
+                    else if (Enum.TryParse<Managers.OsavoraSeasons.Season>(held, true, out var season)) settings.Osavora = season;
+                    else return Mal(400, "osavora");
+                }
                 if (root.TryGetProperty("monsters", out var monsters)) settings.EventMonsters = monsters.GetBoolean();
                 if (root.TryGetProperty("chance", out var chance)) settings.EventMonsterChance = chance.GetInt32();
             }
@@ -378,6 +385,7 @@ namespace Jondo.Unity.Server.Network
             {
                 events = new[] { Managers.SeasonalEvents.Kwismas, Managers.SeasonalEvents.Halouine, Managers.SeasonalEvents.Vulkania, Managers.SeasonalEvents.SainBallotin, Managers.SeasonalEvents.Pwak, Managers.SeasonalEvents.Ripate }
                     .Select(e => new { id = e, mode = settings.ModeOf(e).ToString(), on = Managers.SeasonalEvents.IsOn(e, Managers.Almanax.Clock()) }),
+                osavora = settings.Osavora?.ToString() ?? "Auto", season = Managers.OsavoraSeasons.At(DateTimeOffset.UtcNow).ToString(),
                 settings.EventMonsters, settings.EventMonsterChance,
             });
         }
@@ -532,6 +540,37 @@ namespace Jondo.Unity.Server.Network
             foreach (int id in granted) log.Restore(id, claimed: false);
             var lines = RunInSession(session, _ => AchievementStateService.Live.AnnounceAsync(session, session, granted));
             return Bien(new { granted, points = log.Points, lines = lines.Where(l => l.Contains("[Achievements]")).ToList() });
+        }
+
+        /// <summary>
+        /// A Beliade's lineage, {"lineage": id, "experience": N}: followed, and given that experience
+        /// as a won fight gives it (told, its level shown, its spells on the bar), so its six levels
+        /// can be tried without a hundred fights each.
+        /// </summary>
+        private static Respuesta TestLineage(string cuerpo)
+        {
+            var session = TestSessionOnline();
+            if (session == null) return Mal(404, "offline");
+            int lineage = 0;
+            long experience = 0;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(cuerpo);
+                if (doc.RootElement.TryGetProperty("lineage", out var id)) id.TryGetInt32(out lineage);
+                if (doc.RootElement.TryGetProperty("experience", out var xp)) xp.TryGetInt64(out experience);
+            }
+            catch (System.Text.Json.JsonException) { return Mal(400, "json"); }
+            var state = session.State;
+            if (Lineages.For(state.CharacterId, state.Breed) == null) return Mal(409, "no lineages for this class");
+            if (lineage != 0)
+            {
+                var request = new Jondo.Unity.Protocol.Game.LineageSelectRequest(lineage);
+                RunInSession(session, _ => Handlers.LineageHandler.TryHandleAsync(session, request, 0));
+            }
+            if (experience > 0) RunInSession(session, _ => Handlers.LineageHandler.EarnAsync(session, experience));
+            var now = Lineages.For(state.CharacterId, state.Breed);
+            return Bien(new { lineage = now.Current.Id, name = now.Current.Name, level = now.Level,
+                              experience = now.ExperienceOf(now.Current.Id) });
         }
 
         /// <summary>
