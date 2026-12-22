@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Jondo.Dofus2.Protocol;
+using Jondo.Unity.Server.Handlers;
 
 namespace Jondo.Unity.Server.Dofus2;
 
@@ -72,6 +73,7 @@ internal static class Dofus2World
         if (!Dofus2Maps.IsWalkable(map, cell)) cell = Dofus2Maps.NearestWalkable(map, cell);
         var player = new Dofus2Player(connection, character) { MapId = map, CellId = cell };
         player.Life = player.MaxLife;
+        Connected[character.Id] = player;
         return player;
     }
 
@@ -95,7 +97,20 @@ internal static class Dofus2World
             WeightOf(player),
             new SpellListMessage { SpellPrevisualization = true, Spells = spells },
             new ShortcutBarContentMessage { BarType = 1, Shortcuts = bar },
-            StatsOf(player, player.Life, player.ActionPoints, player.MovementPoints));
+            StatsOf(player, player.Life, player.ActionPoints, player.MovementPoints),
+            ChannelsOf(player));
+    }
+
+    /// <summary>
+    /// The chat channels the character has on: every one but the staff's (which only the staff gets), and the
+    /// private, information and fight log ones. The client shows only what comes on an enabled channel, the
+    /// fight log it writes itself included.
+    /// </summary>
+    private static EnabledChannelsMessage ChannelsOf(Dofus2Player player)
+    {
+        bool staff = Jondo.Unity.Launcher.Roles.AlMenos(DatabaseManager.GetAccountRole(player.Connection.AccountId), Jondo.Unity.Launcher.Roles.Moderador);
+        uint[] channels = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13];
+        return new EnabledChannelsMessage { Channels = [.. channels, .. staff ? new uint[] { 8 } : []], Disallowed = [] };
     }
 
     /// <summary>The spell book and bar again, after a level or a spell point changed them.</summary>
@@ -119,6 +134,11 @@ internal static class Dofus2World
         new() { Weight = (uint)Dofus2Items.Weight(player.Inventory), WeightMax = (uint)player.WeightMax };
 
     /// <summary>The character's look with what it wears that has an appearance (anything but a pet).</summary>
+    /// <summary>The initiative of the sheet: the four element characteristics with the items' initiative.</summary>
+    public static int InitiativeOf(Dofus2Player player) =>
+        player.Total("strength") + player.Total("intelligence") + player.Total("chance") + player.Total("agility")
+        + player.Gear.GetValueOrDefault("initiative");
+
     public static EntityLook LookOf(Dofus2Player player) =>
         Dofus2Looks.Character(player.Character.Breed, player.Character.Sex == 1, player.Character.Colors,
             player.Inventory.Where(i => i.Position != Dofus2Items.Bag && i.Position != 8)
@@ -173,6 +193,16 @@ internal static class Dofus2World
     {
         var player = connection.Player;
         if (player is null) return Task.CompletedTask;
+        // The staff's commands, in or out of a fight: in the chat with a dot, or in the admin console.
+        if (message is ChatClientMultiMessage typed && Dofus2Commands.IsCommand(typed.Content.Trim()))
+            return Dofus2Commands.RunAsync(player, typed.Content, console: false);
+        if (message is AdminCommandMessage admin) return Dofus2Commands.RunAsync(player, admin.Content, console: true);
+        // The party, its window and its chat, in or out of a fight.
+        if (Dofus2Parties.Handles(message)) return Dofus2Parties.HandleAsync(player, message);
+        if (message is ChatClientMultiMessage { Channel: Dofus2Parties.PartyChannel } said) return PartyChatAsync(player, said);
+        // The quest book opens in a fight too, and the tutorial goes on through its own.
+        if (message is QuestStepInfoRequestMessage info) return Dofus2Quests.SendStepAsync(player, (int)info.QuestId);
+        if (message is QuestObjectiveValidationMessage done) return Dofus2Tutorial.ValidateAsync(player, (int)done.QuestId, (int)done.ObjectiveId);
         if (player.Fight is { } fight) return fight.HandleAsync(player, message);
         return message switch
         {
@@ -183,17 +213,30 @@ internal static class Dofus2World
             GameMapMovementCancelMessage cancel => CancelMoveAsync(player, (int)cancel.CellId),
             ChangeMapMessage change => ChangeMapAsync(player, change.MapId),
             ChatClientMultiMessage chat => ChatAsync(player, chat),
+            // A channel switched on or off in the chat's options: the client waits for the server to agree.
+            ChannelEnablingMessage channel => player.Connection.SendAsync(new ChannelEnablingChangeMessage { Channel = channel.Channel, Enable = channel.Enable }),
             StatsUpgradeRequestMessage boost => BoostStatAsync(player, (int)boost.StatId, (int)boost.BoostPoint),
             SpellUpgradeRequestMessage upgrade => UpgradeSpellAsync(player, (int)upgrade.SpellId),
             ObjectSetPositionMessage set => Dofus2Inventory.SetPositionAsync(player, (long)set.ObjectUID, (int)set.Position, (int)set.Quantity),
             ObjectDeleteMessage delete => Dofus2Inventory.DestroyAsync(player, (long)delete.ObjectUID, (int)delete.Quantity),
             InteractiveUseRequestMessage use => Dofus2Interactives.UseAsync(player, (int)use.ElemId, use.SkillInstanceUid),
             TeleportRequestMessage teleport => Dofus2Interactives.TeleportAsync(player, (int)teleport.TeleporterType, teleport.MapId),
+            _ when Dofus2Duels.Handles(message) => Dofus2Duels.HandleAsync(player, message),
+            _ when Dofus2Trades.Handles(message) => Dofus2Trades.HandleAsync(player, message),
+            LeaveDialogRequestMessage when Dofus2Trades.Busy(player) => Dofus2Trades.LeaveAsync(player),
+            LeaveDialogRequestMessage when Dofus2Shops.InShop(player) => Dofus2Shops.LeaveAsync(player),
             LeaveDialogRequestMessage => LeaveDialogAsync(player),
+            ExchangeBuyMessage buy => Dofus2Shops.BuyAsync(player, (int)buy.ObjectToBuyId, (int)buy.Quantity),
+            ExchangeSellMessage sell => Dofus2Shops.SellAsync(player, sell.ObjectToSellId, (int)sell.Quantity),
             NpcGenericActionRequestMessage act => Dofus2Npcs.ActAsync(player, act.NpcId, (int)act.NpcActionId),
             NpcDialogReplyMessage reply => Dofus2Npcs.ReplyAsync(player, (int)reply.ReplyId),
             QuestListRequestMessage => Dofus2Quests.SendListAsync(player),
-            QuestStepInfoRequestMessage info => Dofus2Quests.SendStepAsync(player, (int)info.QuestId),
+            GuidedModeReturnRequestMessage => Dofus2Tutorial.ReturnAsync(player),
+            GuidedModeQuitRequestMessage => Dofus2Tutorial.QuitAsync(player),
+            // The alignment tab's balance and bonus: no prism has been placed, so there is none.
+            PrismBalanceRequestMessage => player.Connection.SendAsync(new PrismBalanceResultMessage { TotalBalanceValue = 0, SubAreaBalanceValue = 0 }),
+            PrismCurrentBonusRequestMessage => player.Connection.SendAsync(new PrismAlignmentBonusResultMessage
+                { AlignmentBonus = new AlignmentBonusInformations { Pctbonus = 0, Grademult = 1 } }),
             GameRolePlayArenaRegisterMessage => Dofus2Arena.RegisterAsync(player),
             GameRolePlayArenaUnregisterMessage => Dofus2Arena.UnregisterAsync(player),
             GameRolePlayArenaFightAnswerMessage answer => Dofus2Arena.AnswerAsync(player, answer.FightId, answer.Accept),
@@ -208,7 +251,11 @@ internal static class Dofus2World
             new GameContextCreateMessage { Context = GameContextEnum.ROLE_PLAY },
             // The banner shows life, AP and MP from the sheet it gets once it exists, not the one sent at selection.
             StatsOf(player, player.Life, player.ActionPoints, player.MovementPoints),
-            Dofus2Arena.InfosOf(player));
+            Dofus2Arena.InfosOf(player),
+            // Without a rank the alignment tab of the 2.07 client fails to open. Rank 0 is the neutral one.
+            new AlignmentRankUpdateMessage { AlignmentRank = 0, Verbose = false });
+        if (Jondo.Unity.Launcher.Roles.AlMenos(DatabaseManager.GetAccountRole(player.Connection.AccountId), Jondo.Unity.Launcher.Roles.Moderador))
+            await player.Connection.SendAsync(Dofus2Commands.List(player));
         await SendCurrentMapAsync(player);
     }
 
@@ -291,8 +338,22 @@ internal static class Dofus2World
         int levels = AddExperience(player, amount);
         await player.Connection.SendAsync(StatsOf(player, player.Life, player.ActionPoints, player.MovementPoints));
         if (levels <= 0) return;
+        await ShowLevelUpAsync(player, levels);
+    }
+
+    /// <summary>The level-up window, and the spells that open at the new level in the book and the bar.</summary>
+    public static async Task ShowLevelUpAsync(Dofus2Player player, int levels)
+    {
         await player.Connection.SendAsync(new CharacterLevelUpMessage { NewLevel = (uint)player.Level });
         await SendSpellsAsync(player);
+        // The client only looks at whether its Kolizeum button may be used as the character comes in
+        // (Banner.checkConquest), so the level that opens it leaves it grey until the character is chosen again.
+        if (player.Level >= Dofus2Arena.MinimumLevel && player.Level - levels < Dofus2Arena.MinimumLevel)
+            await player.Connection.SendAsync(new TextInformationMessage
+            {
+                MsgType = 0, MsgId = 0,
+                Parameters = [CommandTexts.Get(Dofus2Commands.LanguageOf(player), "arena.reselect")],
+            });
     }
 
     /// <summary>
@@ -388,7 +449,8 @@ internal static class Dofus2World
     public static async Task LeaveMapForFightAsync(Dofus2Player player, Dofus2MonsterGroup group)
     {
         RemoveFromMap(player);
-        await BroadcastAsync(player.MapId, new GameContextRemoveElementMessage { Id = group.Id });
+        if (Dofus2Tutorial.FoeOn(player.MapId) is null)
+            await BroadcastAsync(player.MapId, new GameContextRemoveElementMessage { Id = group.Id });
     }
 
     /// <summary>A Kolizeum fight takes the player away from its map.</summary>
@@ -415,12 +477,14 @@ internal static class Dofus2World
     {
         if (!Dofus2Maps.Exists(mapId)) return;
         if (!Dofus2Maps.IsWalkable(mapId, cellId)) cellId = Dofus2Maps.NearestWalkable(mapId, cellId);
+        await LeavingMapAsync(player);
         RemoveFromMap(player);
         player.MapId = mapId;
         player.CellId = cellId;
         player.PendingCell = -1;
         Save(player);
         await SendCurrentMapAsync(player);
+        await Dofus2Parties.ShowPlaceAsync(player);
     }
 
     private static async Task ChangeMapAsync(Dofus2Player player, uint target)
@@ -437,16 +501,56 @@ internal static class Dofus2World
             Dofus2Log.Warn(Tag, $"{player.Character.Name}: map {target} is not next to {player.MapId}");
             return;
         }
+        if (target == right && await Dofus2Tutorial.CrossAsync(player)) return;
         if (!Dofus2Maps.Exists(target)) return;
+        if (Dofus2Maps.IsScenery(player.MapId, target))
+        {
+            // The client's map file leads to a piece of scenery drawn for the edge of the screen: the walk goes on to
+            // the map at its other side.
+            int dx = target == right ? 1 : target == left ? -1 : 0, dy = target == bottom ? 1 : target == top ? -1 : 0;
+            if ((Dofus2Maps.BeyondScenery(target, dx, dy) ?? Dofus2Maps.OutdoorNextTo(player.MapId, dx, dy)) is not { } real)
+            {
+                Dofus2Log.Info(Tag, $"{player.Character.Name}: nothing beyond that edge of {player.MapId}");
+                return;
+            }
+            target = (uint)real;
+        }
         next = Math.Clamp(next, 0, 559);
         if (!Dofus2Maps.IsWalkable(target, next)) next = Dofus2Maps.NearestWalkable(target, next);
 
+        await LeavingMapAsync(player);
         RemoveFromMap(player);
         player.MapId = target;
         player.CellId = next;
         player.PendingCell = -1;
         Save(player);
         await SendCurrentMapAsync(player);
+        await Dofus2Parties.ShowPlaceAsync(player);
+    }
+
+    /// <summary>Leaving a map ends what was asked to somebody on it: challenges and trades.</summary>
+    private static async Task LeavingMapAsync(Dofus2Player player)
+    {
+        await Dofus2Duels.Forget(player);
+        await Dofus2Trades.Forget(player);
+    }
+
+    /// <summary>The party channel: every member hears it, wherever it is.</summary>
+    private static Task PartyChatAsync(Dofus2Player player, ChatClientMultiMessage chat)
+    {
+        var text = chat.Content.Trim();
+        if (text.Length == 0) return Task.CompletedTask;
+        var message = new ChatServerMessage
+        {
+            Channel = Dofus2Parties.PartyChannel,
+            Content = text.Length > 512 ? text[..512] : text,
+            Timestamp = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            Fingerprint = "",
+            SenderId = player.ActorId,
+            SenderName = player.Character.Name,
+            SenderAccountId = (int)player.Connection.AccountId,
+        };
+        return Task.WhenAll(Dofus2Parties.MembersOf(player).Select(m => m.Connection.SendAsync(message)));
     }
 
     private static Task ChatAsync(Dofus2Player player, ChatClientMultiMessage chat)
@@ -466,8 +570,18 @@ internal static class Dofus2World
         return BroadcastAsync(player.MapId, message);
     }
 
-    /// <summary>Every 2.x character in the world.</summary>
-    public static IEnumerable<Dofus2Player> Online => MapActors.Values.SelectMany(a => a.Values);
+    /// <summary>Every connected 2.x character, on a map or in a fight.</summary>
+    public static IEnumerable<Dofus2Player> Online => Connected.Values;
+
+    private static readonly ConcurrentDictionary<long, Dofus2Player> Connected = new();
+
+    /// <summary>A connected character by its name, whatever its case.</summary>
+    public static Dofus2Player? Named(string name) =>
+        Online.FirstOrDefault(p => string.Equals(p.Character.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A character standing on the map, by its actor id.</summary>
+    public static Dofus2Player? OnMap(long mapId, long actorId) =>
+        MapActors.TryGetValue(mapId, out var actors) ? actors.Values.FirstOrDefault(p => p.ActorId == actorId) : null;
 
     public static Task ShowLookAsync(Dofus2Player player) =>
         BroadcastAsync(player.MapId, new GameContextRefreshEntityLookMessage { Id = player.ActorId, Look = LookOf(player) });
@@ -488,13 +602,17 @@ internal static class Dofus2World
             _ = BroadcastAsync(player.MapId, new GameContextRemoveElementMessage { Id = player.ActorId });
     }
 
-    private static void Save(Dofus2Player player) =>
+    internal static void Save(Dofus2Player player) =>
         DatabaseManager.SetPlaceOffline(player.Character.Id, player.MapId, player.CellId);
 
     /// <summary>Called when a game connection closes.</summary>
     public static void Leave(Dofus2Connection connection)
     {
         if (connection.Player is not { } player) return;
+        Connected.TryRemove(new KeyValuePair<long, Dofus2Player>(player.Character.Id, player));
+        Dofus2Duels.Forget(player).GetAwaiter().GetResult();
+        Dofus2Trades.Forget(player).GetAwaiter().GetResult();
+        Dofus2Parties.Forget(player).GetAwaiter().GetResult();
         Dofus2Arena.Forget(player);
         if (player.Fight is { } fight) fight.LeaveAsync(player).GetAwaiter().GetResult();
         RemoveFromMap(player);

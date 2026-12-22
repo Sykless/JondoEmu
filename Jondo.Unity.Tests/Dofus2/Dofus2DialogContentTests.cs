@@ -18,7 +18,7 @@ namespace Jondo.Unity.Tests.Dofus2;
 /// </summary>
 public sealed class Dofus2DialogContentTests
 {
-    private static readonly string[] Conditions = ["quest.active", "quest.finished", "quest.canStart", "objective.done"];
+    private static readonly string[] Conditions = ["quest.active", "quest.finished", "quest.canStart", "objective.done", "dungeon.keys", "map"];
 
     [Fact]
     public void Dialog_trees_use_the_npcs_own_messages_replies_and_quests()
@@ -28,12 +28,17 @@ public sealed class Dofus2DialogContentTests
         var npcs = D2oFile.Open(Path.Combine(common, "Npcs.d2o")).ReadAll().ToDictionary(n => Convert.ToInt32(n["id"]));
         var quests = D2oFile.Open(Path.Combine(common, "Quests.d2o")).ReadAll().ToDictionary(q => Convert.ToInt32(q["id"]));
         var steps = D2oFile.Open(Path.Combine(common, "QuestSteps.d2o")).ReadAll().ToDictionary(s => Convert.ToInt32(s["id"]));
+        using var store = new MapStore(client);
         static HashSet<int> Firsts(object? list) =>
             ((list as IList)?.Cast<IList>() ?? []).Select(e => Convert.ToInt32(e[0])).ToHashSet();
         static List<int> Ints(object? list) => (list as IList)?.Cast<object>().Select(Convert.ToInt32).ToList() ?? [];
         bool ObjectiveOf(int quest, int objective) => quests.TryGetValue(quest, out var q) &&
             Ints(q["stepIds"]).Any(s => steps.TryGetValue(s, out var step) && Ints(step["objectiveIds"]).Contains(objective));
 
+        var dungeons = JsonDocument.Parse(File.ReadAllText(Paths.ContentFile("dofus2/dungeons.json"))).RootElement
+            .GetProperty("dungeons").EnumerateArray().ToDictionary(d => d.GetProperty("id").GetInt32());
+        var branches = dungeons.Values.Where(d => d.TryGetProperty("branches", out _))
+            .SelectMany(d => d.GetProperty("branches").EnumerateArray()).Select(b => b.GetProperty("map").GetInt64()).ToHashSet();
         var files = Directory.GetFiles(Paths.ContentFile("dofus2/dialogs"), "*.json");
         Assert.NotEmpty(files);
         foreach (var file in files)
@@ -54,6 +59,16 @@ public sealed class Dofus2DialogContentTests
                 {
                     var parts = term.TrimStart('!').Split(':');
                     Assert.Contains(parts[0], Conditions);
+                    if (parts[0] == "map")
+                    {
+                        Assert.True(store.Contains(uint.Parse(parts[1])), $"{name}: unknown map in {term}");
+                        continue;
+                    }
+                    if (parts[0] == "dungeon.keys")
+                    {
+                        Assert.True(dungeons.ContainsKey(int.Parse(parts[1])), $"{name}: unknown dungeon in {term}");
+                        continue;
+                    }
                     Assert.True(quests.ContainsKey(int.Parse(parts[1])), $"{name}: unknown quest in {term}");
                     if (parts[0] == "objective.done") Assert.True(ObjectiveOf(int.Parse(parts[1]), int.Parse(parts[2])), $"{name}: {term}");
                 }
@@ -80,6 +95,11 @@ public sealed class Dofus2DialogContentTests
                             case "quest.start": Assert.True(quests.ContainsKey(int.Parse(parts[1])), $"{name}: {action}"); break;
                             case "quest.objective": Assert.True(ObjectiveOf(int.Parse(parts[1]), int.Parse(parts[2])), $"{name}: {action}"); break;
                             case "xp": Assert.True(int.Parse(parts[1]) > 0, $"{name}: {action}"); break;
+                            case "balloon.astrub": break;
+                            case "tutorial.quit": break;
+                            case "dungeon.room": Assert.True(branches.Contains(long.Parse(parts[1])), $"{name}: {action}"); break;
+                            case "dungeon.leave":
+                            case "dungeon.enter": Assert.True(dungeons.ContainsKey(int.Parse(parts[1])), $"{name}: {action}"); break;
                             default: Assert.Fail($"{name}: unknown action {action}"); break;
                         }
                     }
