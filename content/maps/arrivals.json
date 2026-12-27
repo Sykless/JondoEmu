@@ -232,7 +232,8 @@
     {"map": 195301378, "from": 183241225, "cell": 357, "orientation": 7, "measured": "INFERRED: open ice before the warder, on being carried to Galaethiel's prison."},
     {"map": 183241225, "from": 195301378, "cell": 465, "orientation": 7, "measured": "INFERRED: on the raft by the gulls' reef, on leaving the prison."},
     {"map": 183241225, "from": 195301376, "cell": 465, "orientation": 7, "measured": "INFERRED: on the raft by the gulls' reef, on leaving the prison."},
-    {"map": 238683394, "from": 238553348, "cell": 359, "orientation": 5, "measured": "INFERRED: before the Sandman, on being led to him by Draconiros."}
+    {"map": 238683394, "from": 238553348, "cell": 359, "orientation": 5, "measured": "INFERRED: before the Sandman, on being led to him by Draconiros."},
+    {"map": 188744705, "from": 192417798, "cell": 212, "measured": "Building exit: the mirrored cell 490 is a wall; the exit lands on cell 212. Measured on official game."}
   ],
   "recoveries": [
     {"map": 216663046, "cells": [473, 487], "cell": 333, "why": "Known disconnected cage reached by the old mirrored arrival; recover saved visitors on this map without changing map, quest progress or any active jail sentence."},

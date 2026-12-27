@@ -2261,10 +2261,18 @@
       "orientation": 1,
       "why": "The mastiff Peluka keeps before her salon since the robbery (Jim Fleps, 31403). INFERRED cell."
     },
+    { "map": 192675848, "npc": 4336, "cell": 356, "remove": true },
+    {
+      "map": 192675848,
+      "npc": 4336,
+      "cell": 314,
+      "orientation": 1,
+      "why": "Ogivol Scalarcin wanted by quest 1966"
+    },
     {
       "map": 189531147,
       "npc": 4453,
-      "cell": 300,
+      "cell": 208,
       "orientation": 3,
       "criterion": "Qa=1966&Qo>14122&Qo<14124",
       "why": "Kaba as a hurried traveller waiting for the coach at [0,-18], once Shani has named him (14122). INFERRED cell."
@@ -2288,7 +2296,7 @@
     {
       "map": 188743683,
       "npc": 4486,
-      "cell": 287,
+      "cell": 330,
       "orientation": 1,
       "criterion": "Qa!1969|Qo<14238|Qo>14240",
       "why": "The calculating Cra at [1,-19], except while the vaccine has made him a bwork."
@@ -2296,7 +2304,7 @@
     {
       "map": 188743683,
       "npc": 4487,
-      "cell": 273,
+      "cell": 316,
       "orientation": 1,
       "criterion": "Qa=1969&Qo>14238&Qo<14240",
       "why": "The calculating Cra as a bwork, from the injection (14238) until the verbena (14240)."
@@ -2455,7 +2463,7 @@
     {
       "map": 192675842,
       "npc": 4317,
-      "cell": 330,
+      "cell": 400,
       "orientation": 1,
       "criterion": "Qa=716&Qo>4646&Qo<4651",
       "why": "Hibabá in Marp's house [1,-19], rented for his party, from «nos vemos allí» (4646) until the plan is reported (4651). INFERRED cell."
@@ -2463,7 +2471,7 @@
     {
       "map": 192676866,
       "npc": 1433,
-      "cell": 356,
+      "cell": 300,
       "orientation": 1,
       "criterion": "Qa=716&Qo>4647",
       "why": "Ana Morgi in the cellar of Marp's house, from Hibabá sending the character down (4647)."
@@ -2517,17 +2525,9 @@
       "why": "Sojudas the whisperer, found by the bubble pipe's trail (10309-10311)."
     },
     {
-      "map": 188745217,
-      "npc": 3715,
-      "cell": 300,
-      "orientation": 1,
-      "criterion": "Qa=1841&Qo<12182",
-      "why": "The allergic recruit at her post [4,-21], until she goes off to the fields. INFERRED cell."
-    },
-    {
       "map": 189794311,
       "npc": 3715,
-      "cell": 370,
+      "cell": 407,
       "orientation": 1,
       "criterion": "Qa=1841&Qo>12182|Qf=1841",
       "why": "The allergic recruit in Astrub's fields [7,-24] (Dofus pour les noobs). INFERRED cell."
@@ -2535,15 +2535,15 @@
     {
       "map": 193332228,
       "npc": 3719,
-      "cell": 272,
-      "orientation": 1,
+      "cell": 202,
+      "orientation": 3,
       "criterion": "Qa=1841&Qo<12191",
       "why": "One of the three ecaflips harassing the scared recruit, until beaten. INFERRED cell."
     },
     {
       "map": 193332228,
       "npc": 3720,
-      "cell": 287,
+      "cell": 117,
       "orientation": 1,
       "criterion": "Qa=1841&Qo<12191",
       "why": "One of the three ecaflips harassing the scared recruit, until beaten. INFERRED cell."
@@ -2551,8 +2551,8 @@
     {
       "map": 193332228,
       "npc": 3721,
-      "cell": 286,
-      "orientation": 1,
+      "cell": 173,
+      "orientation": 3,
       "criterion": "Qa=1841&Qo<12191",
       "why": "The ecaflip rascal leading them, until beaten."
     },
@@ -2561,13 +2561,13 @@
       "npc": 6840,
       "cell": 300,
       "orientation": 1,
-      "criterion": "Qa=2470&Qo<18678",
+      "criterion": "Qa!2470|Qa=2470&Qo<18678",
       "why": "Sir André Scancio on the market square south of Astrub [5,-16], where Iván sends the character. INFERRED cell."
     },
     {
       "map": 188746755,
       "npc": 6840,
-      "cell": 314,
+      "cell": 257,
       "orientation": 1,
       "criterion": "Qa=2470&Qo>18678&Qo<18680",
       "why": "Sir André before the library [7,-19], first stop of the patrol. INFERRED cell."
@@ -2575,15 +2575,15 @@
     {
       "map": 188746247,
       "npc": 6840,
-      "cell": 230,
-      "orientation": 1,
+      "cell": 417,
+      "orientation": 5,
       "criterion": "Qa=2470&Qo>18680&Qo<18682",
       "why": "Sir André before the jewelers' workshop [6,-15]. INFERRED cell."
     },
     {
       "map": 188743686,
       "npc": 6840,
-      "cell": 290,
+      "cell": 493,
       "orientation": 3,
       "criterion": "Qa=2470&Qo>18682&Qo<18687",
       "why": "Sir André before the grocery [1,-16], with the mercenary. INFERRED cell."
@@ -2591,9 +2591,9 @@
     {
       "map": 188744710,
       "npc": 6840,
-      "cell": 343,
-      "orientation": 1,
-      "criterion": "(Qa=2470&Qo>18692)|Qf=2470",
+      "cell": 289,
+      "orientation": 3,
+      "criterion": "Qa=2470&Qo>18692",
       "why": "Sir André at the hydromel cargo [3,-16], from the mercenary's confession, and afterwards watching the barrels. INFERRED cell."
     },
     {
@@ -17862,6 +17862,7 @@
     { "map": 199757826, "npc": 4947, "cell": 300, "remove": true },
     { "map": 208932866, "npc": 708, "cell": 328, "remove": true },
     { "map": 14551301, "npc": 389, "cell": 259, "remove": true },
+    { "map": 192675848, "npc": 4336, "cell": 356, "remove": true },
     { "map": 154272257, "npc": 3483, "cell": 315, "remove": true },
     { "map": 154272257, "npc": 3483, "cell": 358, "orientation": 3, "criterion": "(Qa=1788&Qo>11605)|Qf=1788", "why": "«El dragón de los vientos» (1788): Violette on the workshop platform, beside the crates on the railing, from Mama Ayuto's word on: nobody stands there in the picture of «Le dragon des eaux»; cell and facing read on the guide's picture. Dofus pour les noobs («Le dragon des vents»)." },
     { "map": 171183620, "npc": 3483, "cell": 213, "orientation": 1, "why": "«El dragón de los vientos» (1788): Violette on the storm platform [-16,-22], by the barrels; cell and facing read on the guide's picture. Dofus pour les noobs («Le dragon des vents»)." },

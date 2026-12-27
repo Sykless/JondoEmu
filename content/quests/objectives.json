@@ -1368,12 +1368,54 @@
    "why": "«Registra la tumba»: the tomb in the middle of the vault, element 489506 (graphic 49357) on cell 343, the only element of the map that is not the way out. Percy Klópeo comes out of it (showsNpc)."
   },
   {
+   "objective": 14163,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14157],
+   "why": "«Talk to Seth Sourcet» only available after talking to Mercenary Instructor; Dofus pour les noobs: «Allez donc voir Seth Sourcet en [1,-16] pour faire le plein de pommes»"
+  },
+  {
+   "objective": 14164,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14163],
+   "why": "«Take 1 Crate of Rotten Apis to Mercenary Instructor» after given by Seth Sourcet; Dofus pour les noobs: «Retournez auprès de la Mercenaire instructrice en [5,-19] qui se mettra en colère à la vue des pommes que vous lui rapportez»"
+  },
+  {
+   "objective": 14166,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14165],
+   "why": "«Follow the traces of tomato» after talking to Hardy Barggin; Dofus pour les noobs: «Il faut donc suivre les traces de tomates en allant tout d’abord en [2,-17]»"
+  },
+  {
+   "objective": 14166,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14165],
+   "why": "«Follow the traces of tomato» after talking to Hardy Barggin; Dofus pour les noobs: «Il faut donc suivre les traces de tomates en allant tout d’abord en [2,-17]»"
+  },
+  {
+   "objective": 14168,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14167],
+   "why": "«Talk to Astrubian Mercenary» after talking to the Tomato Thief; Dofus pour les noobs: «Allez voir le Mercenaire d’Astrub le plus proche en [1,-16] pour lui indiquer la position des voleuses.»"
+  },
+  {
    "objective": 14169,
    "quest": 1971,
    "kind": "enter",
    "map": 190580740,
    "afterObjectives": [14168],
    "why": "«Sigue las huellas en dirección a la entrada de la cloaca, en la pradera»: the trail ends on the meadow where the apple thieves are, the map 14170 and 14171 name ([7,-10] per Dofus pour les noobs)."
+  },
+  {
+   "objective": 14171,
+   "quest": 1971,
+   "kind": "order",
+   "afterObjectives": [14170],
+   "why": "«Defeat 3 Api Thief in a single fight» after talking to one of the Api Thieves; Dofus pour les noobs: «Un combat se lance contre 3 x Voleur de pommes»"
   },
   {
    "objective": 14172,
@@ -2291,6 +2333,76 @@
    "why": "«Talk to Otomai's Apprentice» discussion between Otomai's Apprentice and Jykel; Dofus pour les noobs: «Reparlez à l'Apprenti d'Otomaï pour lui apprendre que quelqu'un a volé la plasmogrine»"
   },
   {
+   "objective": 14032,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14031],
+   "why": "«Find the map: Free Greenic» location given by Rok Elreuss; Dofus pour les noobs: «il vous envoie donc enquêter du côté des blessés pour savoir ce qu’il leur est arrivé. Direction le Dispenserre en [3,-21]»"
+  },
+  {
+   "objective": 14034,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14033],
+   "why": "«Talk to Ma Cleopatra» only available after talking to Moaning Iop; Dofus pour les noobs: «Pour l’aider parlez à Nepra Lido sur la même map»"
+  },
+  {
+   "objective": 14035,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14034],
+   "why": "«Talk to Casual Iop» only available after talking to Ma Cleopatra; Dofus pour les noobs: «Parlez au Iop désinvolte qui vient d’apparaitre et qui décide d’exclure les blessés de l’entrainement»"
+  },
+  {
+   "objective": 14036,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14035],
+   "why": "«Talk to Alit Elfminate» only available after talking to Casual Iop; Dofus pour les noobs: «Parlez à Alit Elfminate en [7,-15] et Payer 10 kamas pour la laine urticante»"
+  },
+  {
+   "objective": 14037,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14036],
+   "why": "«Craft 1 Woolen Briefs and close the interface» only available after the wool has been given by Alit Elfminate; Dofus pour les noobs: «Utilisez ensuite la Machine à coudre, déposez la laine urticante récupérée auprès d’Alit afin de confectionner un Slip en laine»"
+  },
+  {
+   "objective": 14040,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14039],
+   "why": "«Talk to Rok Elreuss Dopple» only available after talking to Casual Iop; Dofus pour les noobs: «Soudain un Dopeul Rok Elreuss fait son apparition»"
+  },
+  {
+   "objective": 14041,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14040],
+   "why": "«Talk to Casual Iop» only available after talking to Rok Elreuss Dopple; Dofus pour les noobs: «Reparlez à l’un des Iop désinvolte qui vous apprend que cet entrainement a pour but de semer le désordre à la prochaine Fête du Slip du Captain Chafer.»"
+  },
+  {
+   "objective": 14042,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14041],
+   "why": "«Talk to Rok Elreuss» after witnessing the Dopple Iop training; Dofus pour les noobs: «Retournez auprès du vrai Rok Elreuss en [5,-19]»"
+  },
+  {
+   "objective": 14043,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14042],
+   "why": "«Talk to Aisling» go find information for Rok Elreuss; Dofus pour les noobs: «Allez en [7,-19], montez au premier étage puis parlez à Aisling Poser des questions sur l’héritage de K’Norr’Ys»"
+  },
+  {
+   "objective": 14044,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14043],
+   "why": "«Take 1 Information about K'Norr'Ys to Rok Elreuss»; Dofus pour les noobs: «Ramenez les notes de la bibliothécaire à Rok Elreuss en [5,-19]»"
+  },
+  {
    "objective": 14047,
    "quest": 1970,
    "kind": "beat",
@@ -2298,6 +2410,13 @@
    "map": 190582787,
    "afterObjectives": [14046],
    "why": "«Neutraliza a los yopukas»: the three brash Iops (5264) reasoned with fists at [11,-11]."
+  },
+  {
+   "objective": 14049,
+   "quest": 1970,
+   "kind": "order",
+   "afterObjectives": [14048],
+   "why": "«Talk to Rok Elreuss» conclude the quest; Dofus pour les noobs: «Retournez auprès de Rok Elreuss en [5,-19]  pour Discuter de l’avenir des disciples influencées par le dopeul»"
   },
   {
    "objective": 14162,
@@ -2352,7 +2471,7 @@
    "objective": 14150,
    "quest": 1963,
    "kind": "reply",
-   "replies": [38138, 38137],
+   "replies": [38137],
    "anyOrder": true,
    "why": "«Habla con la mercenaria de guardia delante del taller de sastres»: woken and set on guard; any order with the other four."
   },
@@ -2375,20 +2494,20 @@
   {
    "objective": 14149,
    "quest": 1963,
-   "kind": "beat",
-   "monster": 5294,
+   "kind": "reply",
+   "replies": [38107],
    "map": 188743686,
    "anyOrder": true,
    "why": "«Habla con el mercenario de guardia delante de la tienda de comestibles»: the paper snatched, the fight won (5294)."
   },
   {
-   "objective": 14151,
-   "quest": 1963,
-   "kind": "beat",
-   "monster": 5295,
-   "map": 191102978,
-   "anyOrder": true,
-   "why": "«Habla con la mercenaria de guardia en la plaza de Brutas»: the challenge won (5295)."
+    "objective": 14151,
+    "quest": 1963,
+    "kind": "reply",
+    "replies": [38128],
+    "map": 191102978,
+    "anyOrder": true,
+    "why": "«Habla con la mercenaria de guardia en la plaza de Brutas»: talk to her once the challenge is won (5295)."
   },
   {
    "objective": 14160,
@@ -2404,14 +2523,14 @@
    "quest": 1965,
    "kind": "order",
    "anyOrder": true,
-   "why": "«Ve a ver a la Abuela» [7,-19]; the three visits of the list go in any order (Dofus pour les noobs starts with Chipo)."
+   "why": "«Talk to Grandmother» [7,-19]; the three visits of the list go in any order (Dofus pour les noobs starts with Chipo)."
   },
   {
    "objective": 14013,
    "quest": 1965,
    "kind": "order",
    "anyOrder": true,
-   "why": "«Ve a ver al Padre Perlaburete» at the cemetery [0,-13]; any order with the other visits."
+   "why": "«Talk to Father Ben Chwarma» at the cemetery [0,-13]; any order with the other visits."
   },
   {
    "objective": 14014,
@@ -2420,7 +2539,7 @@
    "afterObjectives": [14013],
    "anyOrder": true,
    "gives": [{"item": 19692, "count": 1}],
-   "why": "«Consigue una caja de madera»: the three small crates on the right of [0,-15] (element 515404, cell 235)."
+   "why": "«Pick up a Crate of Wood»: the three small crates on the right of [0,-15] (element 515404, cell 235)."
   },
   {
    "objective": 14015,
@@ -2428,14 +2547,14 @@
    "kind": "order",
    "afterObjectives": [14014],
    "anyOrder": true,
-   "why": "«Lleva la caja de madera a Lucy Goñal» [3,-15]."
+   "why": "«Take 1 Crate of Wood to Sylvia Brekin» [3,-15]."
   },
   {
    "objective": 14016,
    "quest": 1965,
    "kind": "order",
    "anyOrder": true,
-   "why": "«Ve a ver a Chipo Atuf» in the mine under [2,-18]; any order with the other visits."
+   "why": "«Talk to Chipo Atufe» in the mine under [2,-18]; any order with the other visits."
   },
   {
    "objective": 14017,
@@ -2443,7 +2562,7 @@
    "kind": "order",
    "afterObjectives": [14016],
    "anyOrder": true,
-   "why": "«Ve a ver a René Gociante» at the consumables market [3,-19]."
+   "why": "«Talk to Hardy Barggin» at the consumables market [3,-19]."
   },
   {
    "objective": 14018,
@@ -2451,14 +2570,30 @@
    "kind": "order",
    "afterObjectives": [14017],
    "anyOrder": true,
-   "why": "«Vuelve a ver a Chipo Atuf» with the 15%."
+   "why": "«Talk to Chipo Atufe» with the 15%."
+  },
+  {
+   "objective": 14019,
+   "quest": 1965,
+   "kind": "order",
+   "afterObjectives": [14012, 14013, 14018],
+   "anyOrder": true,
+   "why": "«Talk to Gasdaure»; Dofus pour les noobs : «Enfin retournez voir Gasdaure en [1,-17] - Annoncer le bon déroulement des préparatifs»"
+  },
+  {
+   "objective": 14020,
+   "quest": 1965,
+   "kind": "order",
+   "afterObjectives": [14019],
+   "anyOrder": true,
+   "why": "«Find the map: Reserve of chocolate chip cookies»; Dofus pour les noobs : «Allez donc en [2,-18] et cliquez sur la caisse en bois au centre de la map»"
   },
   {
    "objective": 14021,
    "quest": 1965,
    "elements": [{"map": 188744196, "element": 515405}],
    "afterObjectives": [14020],
-   "why": "«Comprueba la mercancía»: the wooden crate in the middle of the market square [2,-18] (element 515405, cell 272), empty."
+   "why": "«Check the merchandise»: the wooden crate in the middle of the market square [2,-18] (element 515405, cell 272), empty."
   },
   {
    "objective": 14023,
@@ -2466,7 +2601,7 @@
    "kind": "enter",
    "map": 191102978,
    "afterObjectives": [14022],
-   "why": "«Sigue al wauwau guardián»: [3,-18]."
+   "why": "«Follow the guard Bow Wow»: [3,-18]."
   },
   {
    "objective": 14024,
@@ -2474,7 +2609,28 @@
    "kind": "enter",
    "map": 191102980,
    "afterObjectives": [14023],
-   "why": "«Sigue al wauwau guardián»: [3,-17], then [5,-17]."
+   "why": "«Follow the guard Bow Wow»: [3,-17], then [5,-17]."
+  },
+  {
+   "objective": 14026,
+   "quest": 1965,
+   "kind": "order",
+   "afterObjectives": [14025],
+   "why": "«Talk to Daph Ilth»; Dofus pour les noobs : «Parlez à Marie-Laure Durr qui semble être la voleuse et vous demande de faire comme si vous n’avez rien vu pour pas avoir de problèmes»"
+  },
+  {
+   "objective": 14027,
+   "quest": 1965,
+   "kind": "order",
+   "afterObjectives": [14026],
+   "why": "«Defeat 3 Thief in a single fight»; Dofus pour les noobs : «Un combat se lance, il s’effectue seul avec le Chienchien contre 3 x Cambrioleur»"
+  },
+  {
+   "objective": 14029,
+   "quest": 1965,
+   "kind": "order",
+   "afterObjectives": [14028],
+   "why": "«Talk to Gasdaure»; Dofus pour les noobs : «Retournez auprès de Gasdaure en [1,-17]»"
   },
   {
    "objective": 14106,
@@ -2499,6 +2655,13 @@
    "anyOrder": true,
    "gives": [{"item": 19731, "count": 1}],
    "why": "«Roba un diamante tallado en el taller de joyeros»: the bench full of gems upstairs (element 516002, cell 287)."
+  },
+  {
+   "objective": 14122,
+   "quest": 1966,
+   "kind": "order",
+   "afterObjectives": [14116],
+   "why": "«Show 1 Cut Diamond to Shani Sings»; Dofus pour les noobs : «Allez voir Shani Sings en [6,-15] pour vous faire passer pour un client mécontent»"
   },
   {
    "objective": 14124,
@@ -2697,12 +2860,82 @@
    "why": "«Vence a los animales enfermos agresivos»: the arakmutant, araknausea and sick tofu of the puddle; the puddle brings them out again after a lost fight. The molasses sample (19665) is the arakmutant's quest loot."
   },
   {
+   "objective": 14051,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14050],
+   "why": "«Talk to Mol' End» after talking to the sacrier Brigitte Rhymzwith; Dofus pour les noobs: «Une fois près parlez à Hande Molle sur la même map et écoutez là chanter.»"
+  },
+  {
+   "objective": 14052,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14051],
+   "why": "«Talk to Brigitte Rhymzwith» after listening to the singer; Dofus pour les noobs: «Une fois que le pire est passé, reparlez à Brigitte Saramavek et demandez-lui quelle est cette drôle d’épée qui vient d’apparaitre»"
+  },
+  {
+   "objective": 14053,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14052],
+   "why": "«Talk to the Dancing Blade» after asking Brigitte Rhymzwith what the blade is; Dofus pour les noobs: «Parlez donc à la Lame Dansante»"
+  },
+  {
+   "objective": 14054,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14053],
+   "why": "«Defeat 1 Dancing Blade in a single fight» after talking to the Dancing Blade; Dofus pour les noobs: «Un combat se lance, il s’effectue seul.»"
+  },
+  {
+   "objective": 14056,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14055],
+   "why": "«Talk to Saketsu» after concluding the event with Brigitte Rhymzwith; Dofus pour les noobs: «Retournez parler à Saketsu en [5,-20]»"
+  },
+  {
+   "objective": 14057,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14056],
+   "why": "«Defeat 1 Flaying Blade in a single fight» appearing after talking to Saketsu; Dofus pour les noobs: «La Lame Écorcheuse fait alors son apparition, parlez-lui»"
+  },
+  {
+   "objective": 14058,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14057],
+   "why": "«Talk to Saketsu» after defeating the blade; Dofus pour les noobs: «Une fois le combat terminé, reparlez à Sakestu»"
+  },
+  {
    "objective": 14059,
    "quest": 1973,
    "kind": "enter",
    "map": 188744706,
    "afterObjectives": [14058],
    "why": "«Busca miaumiaus strubienses»: around the fishers' workshop [3,-20], where Saketsú sends the character (31219)."
+  },
+  {
+   "objective": 14061,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14060],
+   "why": "«Defeat 1 Guardian Blade in a single fight» after talking to the cat; Dofus pour les noobs: «Parlez à la Lame Gardienne»"
+  },
+  {
+   "objective": 14063,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14062],
+   "why": "«Talk to Dragonsly» after Brigitte Rhymzwith told you to see him; Dofus pour les noobs: «Montez d’une map en [3,-21] et parlez à Nibé Lulle qui vous demande de boire le contenu d’une fiole»"
+  },
+  {
+   "objective": 14064,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14063],
+   "why": "«Talk to Brigitte Rhymzwith» after having seen Dragonsly»; Dofus pour les noobs: «Sur la même map parlez à Brigitte Sarimavek qui est elle aussi étonnée de voir 2 lames faire leur apparition»"
   },
   {
    "objective": 14065,
@@ -2712,6 +2945,13 @@
    "map": 192937988,
    "afterObjectives": [14064],
    "why": "«Vence a las hojas voladoras y veloces»: the two blades of the alchemists' workshop, one fight."
+  },
+  {
+   "objective": 14067,
+   "quest": 1973,
+   "kind": "order",
+   "afterObjectives": [14066],
+   "why": "«Talk to Saketsu»» to conclude the quest»; Dofus pour les noobs: «Retournez auprès de Saketsu en [5,-20] - Annoncer la récupération des lames manquantes. Il vous félicitera pour votre travail.»"
   },
   {
    "objective": 14156,
@@ -2778,10 +3018,88 @@
    "why": "«Roba un kama gigante»: the big kama coin on the counter of the smoke-filled bank (element 515679, cell 374); two asphyxiated security agents attack at once (Dofus pour les noobs)."
   },
   {
+   "objective": 4640,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4639],
+   "why": "«Talk to Babali»; Dofus pour les noobs: «Retournez auprès d’Hibaba en [7,-15] - Donner les kamas»"
+  },
+  {
+   "objective": 4641,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4640],
+   "why": "«Talk to Seth Sourcet»; Dofus pour les noobs: «Allez en [1,-16] et parlez à Seth Sourcet pour commander 2000 litres d’huile à frire usagée»"
+  },
+  {
+   "objective": 4642,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4641],
+   "why": "«Talk to Magus Ax»; Dofus pour les noobs: «Puis allez en [3,-21] pour parler au Mage Ax - Commander 40 potions d’étincelle»"
+  },
+  {
+   "objective": 4643,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4642],
+   "why": "«Talk to Dragonsly»; Dofus pour les noobs: «Il vous demande d’aller demander à Nibé Lulle sur la même map.»"
+  },
+  {
+   "objective": 4644,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4643],
+   "why": "«Talk to Babali»; Dofus pour les noobs: «Une fois les ressources commandées, retournez auprès d’Hibaba en [7,-15]»"
+  },
+  {
+   "objective": 4645,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4644],
+   "why": "«Talk to Igor Ant»; Dofus pour les noobs: «Allez donc voir Badufron en [5,-19]»"
+  },
+  {
+   "objective": 4646,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4645],
+   "why": "«Talk to Babali»; Dofus pour les noobs: «Retournez auprès d’Hibaba en [7,-15] - Dire que les affiches seront placardées comme prévu»"
+  },
+  {
+   "objective": 4648,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4647],
+   "why": "«Talk to Jeanne Mori»; Dofus pour les noobs: «Descendez au sous-sol et parlez à Jeanne Mori qui vous demande de surveiller la cuisson de l’huile»"
+  },
+  {
    "objective": 4649,
    "quest": 716,
    "elements": [{"map": 192676866, "element": 515836}],
-   "why": "«Vigila el caldero de aceite»: the cauldron in the middle of the cellar of Marp's house (element 515836, cell 328)."
+   "afterObjectives": [4648],
+   "why": "«Keep an eye on the cauldron of oil»: the cauldron in the middle of the cellar of Marp's house (element 515836, cell 328)."
+  },
+  {
+   "objective": 14079,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4650],
+   "why": "«Defeat 2 Scalded Rogue in a single fight»; Dofus pour les noobs: «Cependant certains roublards se sont échappés de leur tonneau, parlez au Roublard Ébouillanté - Combattre les Roublards»"
+  },
+  {
+   "objective": 4651,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [14080],
+   "why": "«Talk to Babali»; Dofus pour les noobs: «Remontez et parlez à Hibaba - Annoncer la réussite de son plan»"
+  },
+  {
+   "objective": 4652,
+   "quest": 716,
+   "kind": "order",
+   "afterObjectives": [4651],
+   "why": "«Talk to Babali»; Dofus pour les noobs: «Rejoignez le en [7,-15] - Demander s’il est satisfait de la tournure des événements»"
   },
   {
    "objective": 5698,
@@ -2862,12 +3180,93 @@
    "why": "«Sigue el murmullo llevado por el viento»: to [4,-30], where Sojudas hides (Dofus pour les noobs)."
   },
   {
+   "objective": 12173,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [],
+   "why": "«Talk to Disorientated Ouginak»; Dofus pour les noobs: «En [0,-18] parlez à l’Ouginak désorienté qui ne sait pas trop comment orienté les voyageurs»"
+  },
+  {
+   "objective": 12181,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12173],
+   "why": "«Help the Ouginak by indicating where certain things are in Astrub»; Dofus pour les noobs: «il faudra donc lui répondre Répondre à l'est puis Répondre au sud de la taverne et enfin Répondre dans la Tour du Conseil»"
+  },
+  {
+   "objective": 12182,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [],
+   "why": "«Talk to Allergic Ouginak» she is not there, you need to talk to the Astrub Mercenary and ask where she is; Dofus pour les noobs: «En [4,-21] parlez à la Mercenaire d’Astrub qui vous apprend avoir envoyé la recrue ouginak faire un tour dans les champs»"
+  },
+  {
    "objective": 12183,
    "quest": 1841,
    "kind": "enter",
    "map": 189794311,
+   "anyOrder": true,
    "afterObjectives": [12182],
-   "why": "«Encuentra a la uginak en los campos de Astrub»: the fields by the peasants' workshop [7,-24] (Dofus pour les noobs)."
+   "why": "«Find the Ouginak in the Astrub Fields»: the fields by the peasants' workshop [7,-24] (Dofus pour les noobs)."
+  },
+  {
+   "objective": 12184,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12183],
+   "why": "«Talk to Allergic Ouginak»; Dofus pour les noobs: «Pour l’Ouginak allergique, elle est partie en [7,-24] et elle a attrapé le rube des foins.»"
+  },
+  {
+   "objective": 12185,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12184],
+   "why": "«Find someone who knows a remedy for hay fever»; Dofus pour les noobs: «Entrez dans l’atelier des paysans et parlez à Emia Elliesol pour lui demander si elle connait un remède contre le rube des foins.»"
+  },
+  {
+   "objective": 12186,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12185],
+   "why": "«Take 15 Nettles to Emia Elliesol»; Dofus pour les noobs: «Il faudra donc récupérer : 15 x Ortie - 1 x Fleur de Pissenlit Diabolique»"
+  },
+  {
+   "objective": 12187,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12186],
+   "why": "«Take 1 Evil Dandelion Flower to Emia Elliesol»; Dofus pour les noobs: «Il faudra donc récupérer : 15 x Ortie - 1 x Fleur de Pissenlit Diabolique»"
+  },
+  {
+   "objective": 12188,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12187],
+   "why": "«Take 1 Nettle Tea to Allergic Ouginak»; Dofus pour les noobs: «Sortez de l’atelier et reparlez à l’Ouginak allergique pour lui donner la potion et la soigner.»"
+  },
+  {
+   "objective": 12189,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [],
+   "why": "«Talk to Fearful Ouginak»; Dofus pour les noobs: «En [8,-18] parlez à l’Ouginak craintif qui est harcelé par des ecaflips»"
+  },
+  {
+   "objective": 12190,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12189],
+   "why": "«Talk to Ecaflip Thug»; Dofus pour les noobs: «Parlez au Voyou Ecaflip qui souhaite que les Ouginak partent d’Astrub»"
   },
   {
    "objective": 12191,
@@ -2875,7 +3274,25 @@
    "kind": "beat",
    "monsters": [4791, 4792, 4793],
    "map": 193332228,
-   "why": "«Dale una buena lección a los zurcaráks con la ayuda del uginak»: the three ecaflips, with the scared ouginak beside the character."
+   "anyOrder": true,
+   "afterObjectives": [12190],
+   "why": "«Give the Ecaflips a good lesson with the help of the Ouginak»: the three ecaflips, with the scared ouginak beside the character."
+  },
+  {
+   "objective": 12192,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12191],
+   "why": "«Talk to Fearful Ouginak; Dofus pour les noobs: «Une fois le combat terminé, reparlez à l’Ouginak craintif pour le feliciter.»"
+  },
+  {
+   "objective": 12193,
+   "quest": 1841,
+   "kind": "order",
+   "anyOrder": true,
+   "afterObjectives": [12181, 12188, 12192],
+   "why": "«Talk to Sally Combhum again»; Dofus pour les noobs: «Retournez en [4,-15] auprès de Sidèle Laffie - Raconter ce qui s’est passé et dire que les jeunes Ouginaks s’en sortent comme des chefs»"
   },
   {
    "objective": 488,
@@ -18826,6 +19243,48 @@
       ],
       "spends": true,
       "why": "Quest2468 native catalogue, NPC messages/replies, models/items and WorldGraph passage. Dialogue edges, victory/epilogue marks, supplemental cells and explicit follower recovery are reconstructed; native replay required."
+    },
+    {
+      "objective": 18679,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18678],
+      "why": "«Find the map: Astrub Library» [7,-19]; Dofus pour les noobs: «Commencez donc par vous rendre devant la bibliothèque d'Astrub en [7,-19]»"
+    },
+    {
+      "objective": 18681,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18680],
+      "why": "«Find the map: Jewellers' Workshop» [6,-15]; Dofus pour les noobs: «Continuez votre patrouille en vous rendant en [6,-15] devant l'atelier des bijoutiers.»"
+    },
+    {
+      "objective": 18683,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18682],
+      "why": "«Find the map: Astrub Grocery Store» [1,-16]; Dofus pour les noobs: «Votre patrouille vous conduit maintenant devant l'épicerie en [1,-16]»"
+    },
+    {
+      "objective": 18692,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18686],
+      "why": "«Question the mercenary before talking to Andre again»; Dofus pour les noobs: «Sur la même map, parlez au Mercenaire d'Astrub pour savoir s'il a constaté des choses suspectes dans les environs»"
+    },
+    {
+      "objective": 18689,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18693],
+      "why": "«Talk to Andre Galaad»; Dofus pour les noobs: «Puis reparlez à André Galaad pour le féliciter du combat que vous avez mené ensemble contre les brigands Srams»"
+    },
+    {
+      "objective": 18691,
+      "quest": 2470,
+      "kind": "order",
+      "afterObjectives": [18689],
+      "why": "«Talk to Yvain Dyktev»; Dofus pour les noobs: «Retournez dans la salle de l'ordre des Chevaliers d'Astrub en [4,-19] et parlez à Yvain Dykt»"
     },
     {
       "quest": 2471,

@@ -17072,7 +17072,7 @@
    "spawns": [
     {
      "npc": 4487,
-     "cell": 273,
+     "cell": 316,
      "orientation": 1,
      "criterion": "Qa=1969&Qo>14238&Qo<14240",
      "name": "Cra Calculista",
@@ -17080,7 +17080,7 @@
     },
     {
      "npc": 4486,
-     "cell": 287,
+     "cell": 330,
      "orientation": 1,
      "criterion": "Qa!1969|Qo<14238|Qo>14240",
      "name": "Cra Calculista",
@@ -17284,9 +17284,9 @@
    "spawns": [
     {
      "npc": 4454,
-     "cell": 300,
-     "orientation": 1,
-     "criterion": "Qa=1966",
+     "cell": 442,
+     "orientation": 3,
+     "criterion": "Qa=1966&Qo<14107",
      "name": "Miliawaw",
      "kept": "authored in Jondo, not shown to the capturing character; its conversation only serves these quests: shown while one is under way"
     }
@@ -17500,7 +17500,8 @@
      "npc": 4335,
      "cell": 272,
      "orientation": 1,
-     "name": "Jim Fleps"
+     "name": "Jim Fleps",
+     "criterion": "Qa!2470|Qo<18693"
     },
     {
      "npc": 4473,
@@ -17555,14 +17556,6 @@
      "cell": 129,
      "orientation": 1,
      "name": "Mercenária de Astrub"
-    },
-    {
-     "npc": 3715,
-     "cell": 300,
-     "orientation": 1,
-     "criterion": "Qa=1841&Qo<12182",
-     "name": "Kilorf Alérgica",
-     "kept": "authored in Jondo, not shown to the capturing character"
     }
    ]
   },
@@ -17666,7 +17659,7 @@
      "cell": 249,
      "orientation": 3,
      "name": "André Galaad",
-     "criterion": "Qa=2470&Qo<18678"
+     "criterion": "Qa!2470|Qa=2470&Qo<18678"
     }
    ]
   },
@@ -17740,8 +17733,8 @@
    "spawns": [
     {
      "npc": 4483,
-     "cell": 384,
-     "orientation": 1,
+     "cell": 324,
+     "orientation": 3,
      "criterion": "Qa=1969",
      "name": "Ecaflip Belicosa",
      "kept": "quest [1969] sends the player to it on this map"
@@ -18388,8 +18381,8 @@
     },
     {
      "npc": 3714,
-     "cell": 286,
-     "orientation": 1,
+     "cell": 222,
+     "orientation": 3,
      "criterion": "Qa=1841",
      "name": "Kilorf Desorientado",
      "kept": "quest [1841] sends the player to it on this map"
@@ -18412,7 +18405,7 @@
     },
     {
      "npc": 4453,
-     "cell": 300,
+     "cell": 208,
      "orientation": 3,
      "criterion": "Qa=1966&Qo>14122&Qo<14124",
      "name": "Viajante Apressado",
@@ -19036,7 +19029,7 @@
    "spawns": [
     {
      "npc": 3715,
-     "cell": 370,
+     "cell": 407,
      "orientation": 1,
      "criterion": "Qa=1841&Qo>12182|Qf=1841",
      "name": "Kilorf Alérgica",
@@ -20791,8 +20784,8 @@
     },
     {
      "npc": 4485,
-     "cell": 329,
-     "orientation": 1,
+     "cell": 360,
+     "orientation": 3,
      "criterion": "Qa=1969",
      "name": "Iop Iopesco",
      "kept": "quest [1969] sends the player to it on this map"
@@ -21494,7 +21487,7 @@
     },
     {
      "npc": 4317,
-     "cell": 330,
+     "cell": 400,
      "orientation": 1,
      "criterion": "Qa=716&Qo>4646&Qo<4651",
      "name": "Hibabá",
@@ -21600,7 +21593,7 @@
    "spawns": [
     {
      "npc": 1433,
-     "cell": 356,
+     "cell": 300,
      "orientation": 1,
      "criterion": "Qa=716&Qo>4647",
      "name": "Jeanne Mori",
@@ -22239,31 +22232,31 @@
    "spawns": [
     {
      "npc": 3721,
-     "cell": 286,
-     "orientation": 1,
+     "cell": 173,
+     "orientation": 3,
      "criterion": "Qa=1841&Qo<12191",
      "name": "Crápula Ecaflip",
      "kept": "authored in Jondo, not shown to the capturing character"
     },
     {
      "npc": 3716,
-     "cell": 300,
-     "orientation": 1,
+     "cell": 213,
+     "orientation": 3,
      "criterion": "Qa=1841",
      "name": "Kilorf Medroso",
      "kept": "quest [1841] sends the player to it on this map"
     },
     {
      "npc": 3719,
-     "cell": 272,
-     "orientation": 1,
+     "cell": 202,
+     "orientation": 3,
      "criterion": "Qa=1841&Qo<12191",
      "name": "Ecaflip Briguento",
      "kept": "authored in Jondo, not shown to the capturing character"
     },
     {
      "npc": 3720,
-     "cell": 287,
+     "cell": 117,
      "orientation": 1,
      "criterion": "Qa=1841&Qo<12191",
      "name": "Ecaflip Agressiva",

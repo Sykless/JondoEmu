@@ -4806,16 +4806,14 @@
       "map": 0,
       "opening": 30718,
       "openings": [
-        { "after": 2009, "before": 1841, "message": 30720 },
         { "after": 1841, "before": 1960, "message": 30728 }
       ],
       "lines": [
         {
           "message": 30718,
           "choices": [
-            { "reply": 37088, "next": 30720, "completes": 13897, "params": [[30, 13897]] },
+            { "reply": 37088, "quest": 2009, "beforeObjective": 13897, "completes": 13897, "params": [[30, 13897]], "next": 30720},
             { "reply": 37098, "quest": 1841, "completes": 12193, "params": [[30, 12193]], "next": 30726 },
-            { "reply": 37087, "next": 30721 },
             { "reply": 37086, "next": 30719 }
           ]
         },
@@ -4830,14 +4828,16 @@
           "choices": []
         },
         {
-          "message": 30721,
-          "choices": []
-        },
-        {
           "message": 30720,
           "names": true,
           "choices": [
-            { "reply": 37094, "next": 30722, "beforeQuest": 1841 }
+            { "reply": 37087, "next": 30721, "beforeQuest": 1841 }
+          ]
+        },
+        {
+          "message": 30721,
+          "choices": [
+            { "reply": 37094, "next": 30722 }
           ]
         },
         {
@@ -4879,21 +4879,20 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37088) is this class's objective. «Une vie de milichien» (1841) of Dofus pour les noobs: welcomed (30720), the ouginaks' temper (30722), young recruits on probation with Bajofrente (30723), watched from afar (30724), their posts on the map (30725); the recruits doing fine (30726: 12193), «it was not me being tested» (30727), Archi's summons (30728). Astrub (30719), the Picahari (30721)."
+      "why": "«Sally Combhum [4,-15] : Ouginak class representative - Consejo de clase» (2009): «Presentarte.» (37088) is this class's objective. «Une vie de milichien» (1841) of Dofus pour les noobs: welcomed (30720), the ouginaks' temper (30722), young recruits on probation with Bajofrente (30723), watched from afar (30724), their posts on the map (30725); the recruits doing fine (30726: 12193), «it was not me being tested» (30727), Archi's summons (30728). Astrub (30719), the Picahari (30721)."
     },
     {
       "npc": 4313,
       "map": 0,
       "opening": 30730,
       "openings": [
-        { "after": 2009, "before": 1677, "message": 30732 },
         { "after": 1677, "before": 1960, "message": 30745 }
       ],
       "lines": [
         {
           "message": 30730,
           "choices": [
-            { "reply": 37102, "next": 30732, "completes": 13896, "params": [[30, 13896]] },
+            { "reply": 37102, "quest": 2009, "beforeObjective": 13896, "completes": 13896, "params": [[30, 13896]], "next": 30732 },
             { "reply": 37111, "quest": 1677, "completes": 10304, "params": [[30, 10304]], "next": 30737 },
             { "reply": 37117, "quest": 1677, "completes": 10308, "params": [[30, 10308]], "next": 30739 },
             { "reply": 37118, "quest": 1677, "completes": 10316, "params": [[30, 10316]], "next": 30744 },
@@ -4998,37 +4997,33 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37102) is this class's objective. «Les paroles s'envolent, les aigris restent» (1677) of Dofus pour les noobs: welcomed (30732), the huppermages' exile (30733), no rest since (30734), anvils instead of cauldrons (30735), the forge (30736, «Accepter et partir vers la forge»); the sleepy tofu shown, her voice saying what she never said (30737: 10304), another tofu sent to the Council Tower (30738); Sojudas, her old whisperer messenger (30739-30741: 10308), a bubble pipe to deal with him (30742, 30743, item 17468); he will behave (30744: 10316), Archi waits (30745). Astrub (30731), the Emental amulet (30747)."
+      "why": "«Hazel Ementree [6,-17] : Huppermage class representative - Consejo de clase» (2009): «Presentarte.» (37102) is this class's objective. «Les paroles s'envolent, les aigris restent» (1677) of Dofus pour les noobs: welcomed (30732), the huppermages' exile (30733), no rest since (30734), anvils instead of cauldrons (30735), the forge (30736, «Accepter et partir vers la forge»); the sleepy tofu shown, her voice saying what she never said (30737: 10304), another tofu sent to the Council Tower (30738); Sojudas, her old whisperer messenger (30739-30741: 10308), a bubble pipe to deal with him (30742, 30743, item 17468); he will behave (30744: 10316), Archi waits (30745). Astrub (30731), the Emental amulet (30747)."
     },
     {
       "npc": 4315,
       "map": 0,
       "opening": 30758,
       "openings": [
-        { "after": 2009, "before": 938, "message": 30760 },
         { "after": 938, "before": 1960, "message": 30768 }
       ],
       "lines": [
         {
           "message": 30758,
           "choices": [
+            { "reply": 37138, "next": 30760, "quest": 2009, "beforeObjective": 13894, "completes": 13894, "params": [[30, 13894]] },
+            { "reply": 37139, "next": 30761, "quest": 2009, "afterQuest": true, "beforeQuest": 938 },
+            { "reply": 37146, "next": 30765, "quest": 938, "completes": 5702, "params": [[30, 5702]]},
+            { "reply": 37150, "next": 30766, "quest": 938, "completes": 5711, "params": [[30, 5711]] },
             { "reply": 37156, "next": 30769, "quest": 1444, "beforeObjective": 7978 },
             { "reply": 37158, "next": 30772, "quest": 1444, "afterObjective": 7978, "beforeObjective": 7983, "criterion": "PO!14813&PO!14869" },
-            { "reply": 37138, "next": 30760, "quest": 2009, "completes": 13894, "params": [[30, 13894]] },
-            { "reply": 37146, "quest": 938, "completes": 5702, "params": [[30, 5702]], "next": 30765 },
-            { "reply": 37150, "quest": 938, "completes": 5711, "params": [[30, 5711]], "next": 30766 },
-            { "reply": 37137, "next": 30759 },
-            { "reply": 38051, "quest": 1977, "completes": 14113, "params": [[30, 14113]], "next": 31494 },
-            { "reply": 38050 }
+            { "reply": 38051, "next": 31494, "quest": 1977, "completes": 14113, "params": [[30, 14113]] },
+            { "reply": 37137, "next": 30759 }
           ]
         },
         {
           "message": 30768,
           "choices": [
-            { "reply": 37156, "next": 30769, "quest": 1444, "beforeObjective": 7978 },
-            { "reply": 37158, "next": 30772, "quest": 1444, "afterObjective": 7978, "beforeObjective": 7983, "criterion": "PO!14813&PO!14869" },
-            { "reply": 37151, "startsQuest": 1960, "params": [[34, 1960]] },
-            { "reply": 38051, "quest": 1977, "completes": 14113, "params": [[30, 14113]], "next": 31494 }
+            { "reply": 37151, "startsQuest": 1960, "params": [[34, 1960]] }
           ]
         },
         {
@@ -5047,11 +5042,7 @@
           "message": 30760,
           "names": true,
           "choices": [
-            { "reply": 37156, "next": 30769, "quest": 1444, "beforeObjective": 7978 },
-            { "reply": 37158, "next": 30772, "quest": 1444, "afterObjective": 7978, "beforeObjective": 7983, "criterion": "PO!14813&PO!14869" },
-            { "reply": 37139, "next": 30761, "beforeQuest": 938 },
-            { "reply": 38051, "quest": 1977, "completes": 14113, "params": [[30, 14113]], "next": 31494 },
-            { "reply": 38050 }
+            { "reply": 37139, "next": 30761, "beforeQuest": 938 }
           ]
         },
         {
@@ -5123,29 +5114,27 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37138) is this class's objective (13894, effect 30), and leads to his greeting, 30760, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (938) is done, he greets the character with Archi's summons (30768) and «Ir a la Torre del Consejo» hands it over. «Tel est pris qui croyait prendre»: «Lanzar el rumor sobre la compra de una estatua» (14113), and the answer (31494). «L'étrange créature de l'étang bleu» (938) of Dofus pour les noobs: welcomed to Astrub (30760), the Council of the Sea's new steamers (30761), the creature at the bottom of Astrub's pond (30762), «Répondre que vous êtes d'accord» (30763), Ness Ogal's dive and four sonoprobes to lay (30764, item 13266 x4); the probes laid, bait from Bish Fone and a harness (30765: 5702); proud of the character (30766: 5711), Sufokia later, Archi now (30767). The young steamers of Astrub (30759). «Pollution, je dis non» (Dofus pour les noobs): «Commencez par aller à la rencontre de Alberta Borida en Astrub en [1,-21]... Elle vous confie alors une Pikosonde». «Hablarle del problema de contaminación del río Kawaii.» (37156) gets her word that the steamers respect the sea (30769), «Seguir escuchando.» (37155) the pikosondas (30770), «Tomar la pikosonda.» (37154) is 7978 and hands the Pikosonda (14813), with her advice to start by the Pandawa temple (30771). One lost before the water sample is taken: «Necesito otra pikosonda, por favor.» (37158) gets «Ten cuidado, este aparato de alta precisión es muy caro» (30772) and another. The rumour reply of «Tel est pris qui croyait prendre» (1977, objective 14113) is also offered in the variant openings (after 938 / after 1974, before 1960), which used to hide it."
+      "why": "«Alberta Borida [1,-21] : Foggernaut/Steamer class representative - Consejo de clase» (2009): «Presentarte.» (37138) is this class's objective (13894, effect 30), and leads to his greeting, 30760, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (938) is done, he greets the character with Archi's summons (30768) and «Ir a la Torre del Consejo» hands it over. «Tel est pris qui croyait prendre»: «Lanzar el rumor sobre la compra de una estatua» (14113), and the answer (31494). «L'étrange créature de l'étang bleu» (938) of Dofus pour les noobs: welcomed to Astrub (30760), the Council of the Sea's new steamers (30761), the creature at the bottom of Astrub's pond (30762), «Répondre que vous êtes d'accord» (30763), Ness Ogal's dive and four sonoprobes to lay (30764, item 13266 x4); the probes laid, bait from Bish Fone and a harness (30765: 5702); proud of the character (30766: 5711), Sufokia later, Archi now (30767). The young steamers of Astrub (30759). «Pollution, je dis non» (Dofus pour les noobs): «Commencez par aller à la rencontre de Alberta Borida en Astrub en [1,-21]... Elle vous confie alors une Pikosonde». «Hablarle del problema de contaminación del río Kawaii.» (37156) gets her word that the steamers respect the sea (30769), «Seguir escuchando.» (37155) the pikosondas (30770), «Tomar la pikosonda.» (37154) is 7978 and hands the Pikosonda (14813), with her advice to start by the Pandawa temple (30771). One lost before the water sample is taken: «Necesito otra pikosonda, por favor.» (37158) gets «Ten cuidado, este aparato de alta precisión es muy caro» (30772) and another. The rumour reply of «Tel est pris qui croyait prendre» (1977, objective 14113) is also offered in the variant openings (after 938 / after 1974, before 1960), which used to hide it."
     },
     {
       "npc": 4317,
       "map": 0,
       "opening": 30773,
       "openings": [
-        { "after": 2009, "before": 716, "message": 30775 },
         { "after": 716, "before": 1960, "message": 30800 }
       ],
       "lines": [
         {
           "message": 30773,
           "choices": [
-            { "reply": 37160, "next": 30775, "completes": 13893, "params": [[30, 13893]] },
-            { "reply": 37181, "quest": 716, "completes": 4640, "params": [[30, 4640]], "next": 30792 },
-            { "reply": 37183, "quest": 716, "completes": 4644, "params": [[30, 4644]], "next": 30793, "gives": 12279 },
-            { "reply": 37185, "quest": 716, "completes": 4646, "params": [[30, 4646]], "next": 30794 },
-            { "reply": 37188, "quest": 716, "beforeObjective": 4647, "next": 30795, "afterObjective": 4646 },
-            { "reply": 37189, "quest": 716, "completes": 4651, "params": [[30, 4651]], "next": 30797 },
-            { "reply": 37193, "quest": 716, "completes": 4652, "params": [[30, 4652]], "next": 30798 },
-            { "reply": 37159, "next": 30774 },
-            { "reply": 37179 }
+            { "reply": 37160, "next": 30775, "quest": 2009, "beforeObjective": 13893, "completes": 13893, "params": [[30, 13893]] },
+            { "reply": 37181, "next": 30792, "quest": 716, "completes": 4640, "params": [[30, 4640]] },
+            { "reply": 37183, "next": 30793, "quest": 716, "completes": 4644, "params": [[30, 4644]], "gives": 12279 },
+            { "reply": 37185, "next": 30794, "quest": 716, "completes": 4646, "params": [[30, 4646]] },
+            { "reply": 37188, "next": 30795, "quest": 716, "beforeObjective": 4647, "afterObjective": 4646 },
+            { "reply": 37189, "next": 30797, "quest": 716, "completes": 4651, "params": [[30, 4651]] },
+            { "reply": 37193, "next": 30798, "quest": 716, "completes": 4652, "params": [[30, 4652]] },
+            { "reply": 37159, "next": 30774 }
           ]
         },
         {
@@ -5155,18 +5144,10 @@
           ]
         },
         {
-          "message": 30774,
-          "choices": [
-            { "reply": 37179 }
-          ]
-        },
-        {
           "message": 30775,
           "names": true,
           "choices": [
-            { "reply": 37165, "next": 30776 },
-            { "reply": 37170, "next": 30783 },
-            { "reply": 37179 }
+            { "reply": 37165, "next": 30776 }
           ]
         },
         {
@@ -5202,13 +5183,13 @@
         {
           "message": 30781,
           "choices": [
-            { "reply": 37167, "next": 30782 }
+            { "reply": 37167, "next": 30782, "startsQuest": 716, "params": [[34, 716]], "gives": 12277 }
           ]
         },
         {
           "message": 30782,
           "choices": [
-            { "reply": 37166, "startsQuest": 716, "params": [[34, 716]], "gives": 12277 }
+            { "reply": 37166 }
           ]
         },
         {
@@ -5307,20 +5288,34 @@
           "choices": [
             { "reply": 37194, "next": 30800 }
           ]
+        },
+        {
+          "message": 30774,
+          "choices": [
+            { "reply": 37179 }
+          ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37160) is this class's objective (13893, effect 30). «Zobal Hibaba et les 40 Roublards» (716) of Dofus pour les noobs: only a mask will do (30775), Bono's gang wants his mask and skin (30776), «Soy Zam, ábrete» and the cave (30777, 30778), the loot, his brother Qasín in skewers (30779, 30780), the bank and a power of attorney (30781, 30782; item 12277) -- or the same story from Zam Bono's name (30783-30791); keep the kamas, oil from Kompra Varatho, spark potions from the Mago de Zo (30792: 4640); the party's posters for Bajofrente (30793: 4644, item 12279); Marp's house (30794: 4646); Bono hidden in barrels, Ana Morgi in the cellar (30795, 30796: 4647); the plan worked, the tailors' workshop (30797: 4651); Bono's gang wiped out, Zam got away (30798: 4652), Archi's summons (30800). Astrub's young zobals (30774)."
+      "why": "«Babali [7,-15] : Masqueraider/Zobal class representative - Consejo de clase» (2009): «Presentarte.» (37160) is this class's objective (13893, effect 30). «Zobal Hibaba et les 40 Roublards» (716) of Dofus pour les noobs: only a mask will do (30775), Bono's gang wants his mask and skin (30776), «Soy Zam, ábrete» and the cave (30777, 30778), the loot, his brother Qasín in skewers (30779, 30780), the bank and a power of attorney (30781, 30782; item 12277) -- or the same story from Zam Bono's name (30783-30791); keep the kamas, oil from Kompra Varatho, spark potions from the Mago de Zo (30792: 4640); the party's posters for Bajofrente (30793: 4644, item 12279); Marp's house (30794: 4646); Bono hidden in barrels, Ana Morgi in the cellar (30795, 30796: 4647); the plan worked, the tailors' workshop (30797: 4651); Bono's gang wiped out, Zam got away (30798: 4652), Archi's summons (30800). Astrub's young zobals (30774)."
     },
     {
       "npc": 4318,
       "map": 0,
       "opening": 30801,
       "openings": [
-        { "after": 2009, "before": 704, "message": 30804 },
         { "after": 704, "before": 1960, "message": 30816 }
       ],
       "lines": [
         {"message": 30801, "choices": [{"reply": 37209, "next": 30808, "quest": 860, "beforeObjective": 5394}, {"reply": 37199, "next": 30804, "completes": 13892, "params": [[30, 13892]]}, {"reply": 37212, "next": 30812, "quest": 704, "completesAll": [4559, 4560], "params": [[30, 4560]], "gives": 12123}, {"reply": 37213, "next": 30814, "quest": 704, "completes": 4564, "params": [[30, 4564]]}, {"reply": 37198, "next": 30802}, {"reply": 37205}]},
+        {
+          "message": 30801,
+          "choices": [
+            { "reply": 37199, "next": 30804, "quest": 2009, "beforeObjective": 13892, "completes": 13892, "params": [[30, 13892]] },
+            { "reply": 37212, "next": 30812, "quest": 704, "completesAll": [4559, 4560], "params": [[30, 4560]], "gives": 12123 },
+            { "reply": 37213, "next": 30814, "quest": 704, "completes": 4564, "params": [[30, 4564]] },
+            { "reply": 37198, "next": 30802 }
+          ]
+        },
         {
           "message": 30816,
           "choices": [
@@ -5388,7 +5383,7 @@
         {"message": 30810, "choices": [{"reply": 37204, "next": 30811, "quest": 860, "beforeObjective": 5394, "completes": 5394, "params": [[30, 5394]], "buyPrice": 101}, {"reply": 37205}]},
         {"message": 30811, "choices": []}
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37199) is this class's objective (13892, effect 30), and leads to his greeting, 30804, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (704) is done, he greets the character with Archi's summons (30816) and «Ir a la Torre del Consejo» hands it over. «Braquage à la Roublard» (704) of Dofus pour les noobs: who he is, Vil Smis (30804), the initiation spared, a first mission (30805), a parcel from the alchemists' workshop (30806), Clint Pot's fumarole dust (30807); both handed over, an artificial smoke fairy (30812: 4559, 4560, item 12123), the giant kama of the bank (30813); the coin handed over, sweets... weapons (30814: 4564), Archi's summons (30816). Astrub's lore: the old chapel (30801), the statues' explosion (30802), the secret passage of the old tomb (30803). DPLN Copains comme cochons, ask Bapapa about Zam Bono. INFERRED fee for the accepted offer only (101 kamas); 10 is refused. Client lines 30808–30811."
+      "why": "«Bapapa [5,-15] : Rogue/Roublard class representative - Consejo de clase» (2009): «Presentarte.» (37199) is this class's objective (13892, effect 30), and leads to his greeting, 30804, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (704) is done, he greets the character with Archi's summons (30816) and «Ir a la Torre del Consejo» hands it over. «Braquage à la Roublard» (704) of Dofus pour les noobs: who he is, Vil Smis (30804), the initiation spared, a first mission (30805), a parcel from the alchemists' workshop (30806), Clint Pot's fumarole dust (30807); both handed over, an artificial smoke fairy (30812: 4559, 4560, item 12123), the giant kama of the bank (30813); the coin handed over, sweets... weapons (30814: 4564), Archi's summons (30816). Astrub's lore: the old chapel (30801), the statues' explosion (30802), the secret passage of the old tomb (30803). DPLN Copains comme cochons, ask Bapapa about Zam Bono. INFERRED fee for the accepted offer only (101 kamas); 10 is refused. Client lines 30808–30811."
     },
     {
       "npc": 4319,
@@ -5401,14 +5396,13 @@
         {
           "message": 30817,
           "choices": [
-            { "reply": 38200, "next": 31610, "beforeQuest": 1974 },
-            { "reply": 38209, "quest": 1974, "completes": 14214, "params": [[30, 14214]], "next": 31616 },
-            { "reply": 38211, "quest": 1974, "completes": 14217, "params": [[30, 14217]], "next": 31620 },
-            { "reply": 38213, "quest": 1974, "completes": 14223, "params": [[30, 14223]], "next": 31621 },
-            { "reply": 37219, "next": 30819, "completes": 13891, "params": [[30, 13891]] },
-            { "reply": 38049, "quest": 1977, "completes": 14112, "params": [[30, 14112]], "next": 31493 },
-            { "reply": 38048 },
-            { "reply": 54288, "quest": 2149, "afterObjective": 16316, "beforeObjective": 16318, "criterion": "PO<23038,1", "next": 41713 },
+            { "reply": 37219, "next": 30819, "quest": 2009, "beforeObjective": 13891, "completes": 13891, "params": [[30, 13891]] },
+            { "reply": 38200, "next": 31610, "quest": 2009, "afterQuest": true, "beforeQuest": 1974 },
+            { "reply": 38209, "next": 31616, "quest": 1974, "completes": 14214, "params": [[30, 14214]]},
+            { "reply": 38211, "next": 31620, "quest": 1974, "completes": 14217, "params": [[30, 14217]] },
+            { "reply": 38213, "next": 31621, "quest": 1974, "completes": 14223, "params": [[30, 14223]] },
+            { "reply": 38049, "next": 31493, "quest": 1977, "completes": 14112, "params": [[30, 14112]] },
+            { "reply": 54288, "next": 41713, "quest": 2149, "afterObjective": 16316, "beforeObjective": 16318, "criterion": "PO<23038,1" },
             { "reply": 37218, "next": 30818 }
           ]
         },
@@ -5543,7 +5537,7 @@
           "choices": []
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37219) is this class's objective (13891, effect 30), and leads to his greeting, 30819, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1974) is done, he greets the character with Archi's summons (30820) and «Ir a la Torre del Consejo» hands it over. «Tel est pris qui croyait prendre»: «Lanzar el rumor sobre la compra de una estatua» (14112), and the answer (31493). «Trempette dans un verre d'eau» of Dofus pour les noobs: he looks worried (31610), his niece «aqualic», not alcoholic (31611), she can no longer speak to the goddess (31612), Aqualics Anonymous (31613, 31614), «Proposer votre aide» (31615, the line the step declares); attacked by the well's water: an Akwadala spirit, an exorcism, a priest on the cemetery road, Tek Abir's Pandatriple first (31616-31619: 14214); the blessed beer, she ran off to the pond (31620: 14217); Reigan back, a pandawa like them, Archi wants the character (31621, 31622: 14223). «Le réveil de Pandala» (2149): «¿Puedo sacarte una gotita de sangre?» (54288), Dofus pour les noobs, «Le réveil de Pandala»: «parlez à Sel Dawa … il acceptera de vous aider et de vous donner un peu de son sang»; «Acercar la jeringuilla» (54285) turns the empty syringe (23204) into his blood sample (23038), the serum's third ingredient. The rumour reply of «Tel est pris qui croyait prendre» (1977, objective 14112) is also offered in the variant openings (after 938 / after 1974, before 1960), which used to hide it."
+      "why": "«Het Dawa [6,-18] : Pandawa class representative - Consejo de clase» (2009): «Presentarte.» (37219) is this class's objective (13891, effect 30), and leads to his greeting, 30819, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1974) is done, he greets the character with Archi's summons (30820) and «Ir a la Torre del Consejo» hands it over. «Tel est pris qui croyait prendre»: «Lanzar el rumor sobre la compra de una estatua» (14112), and the answer (31493). «Trempette dans un verre d'eau» of Dofus pour les noobs: he looks worried (31610), his niece «aqualic», not alcoholic (31611), she can no longer speak to the goddess (31612), Aqualics Anonymous (31613, 31614), «Proposer votre aide» (31615, the line the step declares); attacked by the well's water: an Akwadala spirit, an exorcism, a priest on the cemetery road, Tek Abir's Pandatriple first (31616-31619: 14214); the blessed beer, she ran off to the pond (31620: 14217); Reigan back, a pandawa like them, Archi wants the character (31621, 31622: 14223). «Le réveil de Pandala» (2149): «¿Puedo sacarte una gotita de sangre?» (54288), Dofus pour les noobs, «Le réveil de Pandala»: «parlez à Sel Dawa … il acceptera de vous aider et de vous donner un peu de son sang»; «Acercar la jeringuilla» (54285) turns the empty syringe (23204) into his blood sample (23038), the serum's third ingredient. The rumour reply of «Tel est pris qui croyait prendre» (1977, objective 14112) is also offered in the variant openings (after 938 / after 1974, before 1960), which used to hide it."
     },
     {
       "npc": 4321,
@@ -5866,11 +5860,11 @@
         {
           "message": 30861,
           "choices": [
-            { "reply": 37523, "next": 31076, "beforeQuest": 1965 },
-            { "reply": 37545, "quest": 1965, "completes": 14019, "params": [[30, 14019]], "next": 31096 },
-            { "reply": 37561, "quest": 1965, "completes": 14029, "params": [[30, 14029]], "next": 31109 },
-            { "reply": 37352, "quest": 1976, "completes": 13968, "params": [[30, 13968]], "next": 30936, "afterObjective": 13967 },
             { "reply": 37268, "next": 30862, "quest": 2009, "beforeObjective": 13882, "completes": 13882, "params": [[30, 13882]] },
+            { "reply": 37523, "next": 31076, "quest": 2009, "afterQuest": true, "beforeQuest": 1965 },
+            { "reply": 37545, "next": 31096, "quest": 1965, "afterObjective": [14012, 14013, 14018], "beforeObjective": 14019 },
+            { "reply": 37561, "next": 31109, "quest": 1965, "afterObjective": 14028 },
+            { "reply": 37352, "next": 30936, "quest": 1976, "completes": 13968, "params": [[30, 13968]], "afterObjective": 13967 },
             { "reply": 37267, "next": 31569 }
           ]
         },
@@ -5896,9 +5890,7 @@
         {
           "message": 31076,
           "choices": [
-            { "reply": 37519, "startsQuest": 1965, "params": [[34, 1965]] },
-            { "reply": 37522, "next": 31077 },
-            { "reply": 37520 }
+            { "reply": 37522, "next": 31077 }
           ]
         },
         {
@@ -5923,18 +5915,18 @@
         {
           "message": 31097,
           "choices": [
-            { "reply": 37543 }
+            { "reply": 37543, "quest": 1965, "completes": 14019, "params": [[30, 14019]] }
           ]
         },
         {
           "message": 31109,
           "choices": [
-            { "reply": 37560 }
+            { "reply": 37560, "quest": 1965, "completes": 14029, "params": [[30, 14029]] }
           ]
         },
         { "message": 31569, "choices": [] }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37268) is this class's objective (13882, effect 30), and leads to his greeting, 30862, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1965) is done, he greets the character with Archi's summons (30863) and «Ir a la Torre del Consejo» hands it over. «Six pieds sous terre»: «¿Ha pasado por aquí un grupo de turistas en compañía de un guía?» (13968): they went down into the underground and only the guide came out (30936). «La fête de la chocopépite» of Dofus pour les noobs: the Enutrofs' agitation, the festival soon, the people to visit (31076, the line the step declares), Enutrof's chocolate nugget (31077) and the chocolate breads (31078); all ready, Chipo in charge of the haggling from now on, and the goods on the market square (14019, 31096, 31097); Marie-Laure's cousins as nearly free labour (14029, 31109). «La fête de la chocopépite» of Dofus pour les noobs: the Enutrofs' agitation, the festival soon, the people to visit (31076, the line the step declares), Enutrof's chocolate nugget (31077) and the chocolate breads (31078); all ready, Chipo in charge of the haggling from now on, and the goods on the market square (14019, 31096, 31097); Marie-Laure's cousins as nearly free labour (14029, 31109)."
+      "why": "«Gasdaure [1,-17] : Enutrof class representative - Consejo de clase» (2009): «Presentarte.» (37268) is this class's objective (13882, effect 30), and leads to his greeting, 30862, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1965) is done, he greets the character with Archi's summons (30863) and «Ir a la Torre del Consejo» hands it over. «Six pieds sous terre»: «¿Ha pasado por aquí un grupo de turistas en compañía de un guía?» (13968): they went down into the underground and only the guide came out (30936). «La fête de la chocopépite» of Dofus pour les noobs: the Enutrofs' agitation, the festival soon, the people to visit (31076, the line the step declares), Enutrof's chocolate nugget (31077) and the chocolate breads (31078); all ready, Chipo in charge of the haggling from now on, and the goods on the market square (14019, 31096, 31097); Marie-Laure's cousins as nearly free labour (14029, 31109). «La fête de la chocopépite» of Dofus pour les noobs: the Enutrofs' agitation, the festival soon, the people to visit (31076, the line the step declares), Enutrof's chocolate nugget (31077) and the chocolate breads (31078); all ready, Chipo in charge of the haggling from now on, and the goods on the market square (14019, 31096, 31097); Marie-Laure's cousins as nearly free labour (14029, 31109)."
     },
     {
       "npc": 4326,
@@ -6080,12 +6072,12 @@
         {
           "message": 30826,
           "choices": [
-            { "reply": 37412, "next": 30974, "beforeQuest": 1972 },
-            { "reply": 37414, "quest": 1972, "completes": 13977, "params": [[30, 13977]], "next": 30979, "holds": 19664 },
-            { "reply": 37457, "quest": 1972, "completes": 13987, "params": [[30, 13987]], "next": 31016, "holds": 311, "holdsCount": 5 },
-            { "reply": 37461, "quest": 1972, "completes": 13990, "params": [[30, 13990]], "next": 31020 },
-            { "reply": 37472, "next": 31029, "quest": 1972, "afterObjective": 13993, "beforeObjective": 13994, "holds": 19669 },
             { "reply": 37228, "next": 30828, "quest": 2009, "beforeObjective": 13889, "completes": 13889, "params": [[30, 13889]] },
+            { "reply": 37412, "next": 30974, "quest": 2009, "afterQuest": true, "beforeQuest": 1972 },
+            { "reply": 37414, "next": 30979, "quest": 1972, "completes": 13977, "params": [[30, 13977]], "holds": 19664 },
+            { "reply": 37457, "next": 31016, "quest": 1972, "completes": 13987, "params": [[30, 13987]], "holds": 311, "holdsCount": 5 },
+            { "reply": 37461, "next": 31020, "quest": 1972, "completes": 13990, "params": [[30, 13990]] },
+            { "reply": 37472, "next": 31029, "quest": 1972, "afterObjective": 13993, "beforeObjective": 13994, "holds": 19669 },
             { "reply": 37227, "next": 30827 }
           ]
         },
@@ -6196,7 +6188,7 @@
         },
         { "message": 30827, "choices": [] }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37228) is this class's objective (13889, effect 30), and leads to his greeting, 30828, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1972) is done, he greets the character with Archi's summons (30829) and «Ir a la Torre del Consejo» hands it over. «C'est pourtant naturel» of Dofus pour les noobs: Sadida speaks in dreams (30974), the sacred grove of Astrub forest ill (30975, 30976), its roots deep in the contaminated ground (30977), «Obéir» (30978, the line the step declares); the nectar and the sap put down (30979: 13977, 13978); the potion and the five waters, the elixir brewed while the character dozes (31016-31018: 13987, 13988, item 19668); nothing changed, off to Erty Trapchet (31020, 31021: 13990); the passers-by to blame and Erty's advice (31029-31032: 13994)."
+      "why": "«Sadadi Sama [1,-16] : Sadida class representative - Consejo de clase» (2009): «Presentarte.» (37228) is this class's objective (13889, effect 30), and leads to his greeting, 30828, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1972) is done, he greets the character with Archi's summons (30829) and «Ir a la Torre del Consejo» hands it over. «C'est pourtant naturel» of Dofus pour les noobs: Sadida speaks in dreams (30974), the sacred grove of Astrub forest ill (30975, 30976), its roots deep in the contaminated ground (30977), «Obéir» (30978, the line the step declares); the nectar and the sap put down (30979: 13977, 13978); the potion and the five waters, the elixir brewed while the character dozes (31016-31018: 13987, 13988, item 19668); nothing changed, off to Erty Trapchet (31020, 31021: 13990); the passers-by to blame and Erty's advice (31029-31032: 13994)."
     },
     {
       "npc": 4328,
@@ -6209,11 +6201,11 @@
         {
           "message": 30671,
           "choices": [
-            { "reply": 38395, "next": 31757, "beforeQuest": 1968 },
-            { "reply": 38404, "quest": 1968, "completes": 14253, "params": [[30, 14253]], "next": 31763, "afterObjectives": [14159, 14247, 14248, 14249, 14250, 14251, 14252] },
-            { "reply": 38405, "quest": 1968, "completes": 14255, "params": [[30, 14255]], "next": 31764 },
+            { "reply": 37248, "next": 30845, "quest": 2009, "beforeObjective": 13885, "completes": 13885, "params": [[30, 13885]] },
+            { "reply": 38395, "next": 31757, "quest": 2009, "afterQuest": true, "beforeQuest": 1968 },
+            { "reply": 38404, "next": 31763, "quest": 1968, "completes": 14253, "params": [[30, 14253]], "afterObjectives": [14159, 14247, 14248, 14249, 14250, 14251, 14252] },
+            { "reply": 38405, "next": 31764, "quest": 1968, "completes": 14255, "params": [[30, 14255]] },
             { "reply": 37882, "next": 31358, "quest": 1967, "beforeObjective": 14095 },
-            { "reply": 37248, "next": 30845, "completes": 13885, "params": [[30, 13885]] },
             { "reply": 37247, "next": 30844 }
           ]
         },
@@ -6319,7 +6311,7 @@
         },
         { "message": 30844, "choices": [] }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37248) is this class's objective (13885, effect 30), and leads to his greeting, 30845, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1968) is done, he greets the character with Archi's summons (30843) and «Ir a la Torre del Consejo» hands it over. «Tarot, t'es très fort»: Chronokwartz's problem (37882), his bad luck to blame on something (31358), games he keeps losing (31359, 31360), a card with an hourglass and an owl won in a bet (31361, 31362), the hanged man, his to give back (31363: 14095, item 19710). «Tarot, t'es très fort»: Chronokwartz's problem (37882), his bad luck to blame on something (31358), games he keeps losing (31359, 31360), a card with an hourglass and an owl won in a bet (31361, 31362), the hanged man, his to give back (31363: 14095, item 19710). «Au petit malheur la chance» of Dofus pour les noobs: a favour only a trusty Ecaflip can do (31757), the leprechaun he stripped at cards and his curse (31758), luck that is no blessing (31759), ill luck to gather (31760), a ladder, a black cat, a mirror (31761), «Accepter de l'aider», a ring and a list (31762, the line the step declares); unlucky enough (14253), the leprechaun shows up (31763); relieved (14255, 31764)."
+      "why": "«Meow Moew [6,-18] : Ecaflip class representative - Consejo de clase» (2009): «Presentarte.» (37248) is this class's objective (13885, effect 30), and leads to his greeting, 30845, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1968) is done, he greets the character with Archi's summons (30843) and «Ir a la Torre del Consejo» hands it over. «Tarot, t'es très fort»: Chronokwartz's problem (37882), his bad luck to blame on something (31358), games he keeps losing (31359, 31360), a card with an hourglass and an owl won in a bet (31361, 31362), the hanged man, his to give back (31363: 14095, item 19710). «Tarot, t'es très fort»: Chronokwartz's problem (37882), his bad luck to blame on something (31358), games he keeps losing (31359, 31360), a card with an hourglass and an owl won in a bet (31361, 31362), the hanged man, his to give back (31363: 14095, item 19710). «Au petit malheur la chance» of Dofus pour les noobs: a favour only a trusty Ecaflip can do (31757), the leprechaun he stripped at cards and his curse (31758), luck that is no blessing (31759), ill luck to gather (31760), a ladder, a black cat, a mirror (31761), «Accepter de l'aider», a ring and a list (31762, the line the step declares); unlucky enough (14253), the leprechaun shows up (31763); relieved (14255, 31764)."
     },
     {
       "npc": 4329,
@@ -6333,11 +6325,11 @@
           "message": 30834,
           "choices": [
             { "reply": 37237, "next": 30836, "quest": 2009, "beforeObjective": 13887, "completes": 13887, "params": [[30, 13887]] },
-            { "reply": 37568, "next": 31110, "beforeQuest": 1970 },
-            { "reply": 37574, "quest": 1970, "completes": 14031, "params": [[30, 14031]], "next": 31118 },
-            { "reply": 37599, "quest": 1970, "completes": 14042, "params": [[30, 14042]], "next": 31138 },
-            { "reply": 37604, "quest": 1970, "completes": 14044, "params": [[30, 14044]], "next": 31142 },
-            { "reply": 37614, "quest": 1970, "completes": 14049, "params": [[30, 14049]], "next": 31148 },
+            { "reply": 37568, "next": 31110, "quest": 2009, "afterQuest": true, "beforeQuest": 1970 },
+            { "reply": 37574, "next": 31118, "quest": 1970, "completes": 14031, "params": [[30, 14031]] },
+            { "reply": 37599, "next": 31138, "quest": 1970, "completes": 14042, "params": [[30, 14042]] },
+            { "reply": 37604, "next": 31142, "quest": 1970, "completes": 14044, "params": [[30, 14044]] },
+            { "reply": 37614, "next": 31148, "quest": 1970, "completes": 14049, "params": [[30, 14049]] },
             { "reply": 37236, "next": 30835 }
           ]
         },
@@ -6441,7 +6433,7 @@
         },
         { "message": 30835, "choices": [] }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37237) is this class's objective (13887, effect 30), and leads to his greeting, 30836, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1970) is done, he greets the character with Archi's summons (30837) and «Ir a la Torre del Consejo» hands it over. «Iop et hop» of Dofus pour les noobs: «Noter son anxiété», the young Iops' lack of discipline (31110-31113), the Iops to find at the market, «Obéir» (31114, the line the step declares); the special training he never ordered, the injured at Nepra Lido's (31118, 31119: 14031); a doppel passing for him and the library (31138, 31139: 14042); K'Norr'Ys's notes read (31142, 31183-31185: 14044) and the way to the training ground; the disciples' future (31148: 14049)."
+      "why": "«Rok Elreuss [5,-19] : Iop class representative - Consejo de clase» (2009): «Presentarte.» (37237) is this class's objective (13887, effect 30), and leads to his greeting, 30836, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1970) is done, he greets the character with Archi's summons (30837) and «Ir a la Torre del Consejo» hands it over. «Iop et hop» of Dofus pour les noobs: «Noter son anxiété», the young Iops' lack of discipline (31110-31113), the Iops to find at the market, «Obéir» (31114, the line the step declares); the special training he never ordered, the injured at Nepra Lido's (31118, 31119: 14031); a doppel passing for him and the library (31138, 31139: 14042); K'Norr'Ys's notes read (31142, 31183-31185: 14044) and the way to the training ground; the disciples' future (31148: 14049)."
     },
     {
       "npc": 4333,
@@ -6455,8 +6447,8 @@
           "message": 30830,
           "choices": [
             { "reply": 37233, "next": 30832, "quest": 2009, "beforeObjective": 13888, "completes": 13888, "params": [[30, 13888]] },
-            { "reply": 38332, "next": 31700, "quest": 2009, "afterQuest": true, "beforeQuest": 1971 },
-            { "reply": 38091, "quest": 1971, "completes": 14175, "params": [[30, 14175]], "next": 31526, "afterObjective": 14174 },
+            { "reply": 37233, "next": 30832, "quest": 2009, "afterQuest": true, "beforeQuest": 1971 },
+            { "reply": 38091, "next": 31526, "quest": 1971, "afterObjective": 14174, "completes": 14175, "params": [[30, 14175]] },
             { "reply": 37232, "next": 30831 }
           ]
         },
@@ -6488,26 +6480,6 @@
           ]
         },
         {
-          "message": 31700,
-          "choices": [
-            { "reply": 38330, "next": 31702 },
-            { "reply": 38331, "next": 31701 }
-          ]
-        },
-        {
-          "message": 31701,
-          "choices": [
-            { "reply": 38330, "next": 31702 }
-          ]
-        },
-        {
-          "message": 31702,
-          "choices": [
-            { "reply": 38328, "startsQuest": 1971, "params": [[34, 1971]] },
-            { "reply": 38329 }
-          ]
-        },
-        {
           "message": 31526,
           "choices": [
             { "reply": 38090 }
@@ -6526,7 +6498,7 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37233) is this class's objective (13888, effect 30), and leads to his greeting, 30832, «La consejera Archi me ha hablado de ti», then to his class quest. «C'est pour ta pomme»: how he keeps fit (38063), Ocra's blessings (31504), and the apples on the heads of people one is fond of (31506, the line the catalogue names); «El entrenamiento no ha sido nada difícil.» ends it (14175, 31526). «Aquí huele a gas» (1960): once his class quest (1971) is done, he greets the character with Archi's summons (30833) and «Ir a la Torre del Consejo» hands it over."
+      "why": "«Setsinbol [2,-16] : Cra class representative - Consejo de clase» (2009): «Presentarte.» (37233) is this class's objective (13888, effect 30), and leads to his greeting, 30832, «La consejera Archi me ha hablado de ti», then to his class quest. «C'est pour ta pomme»: how he keeps fit (38063), Ocra's blessings (31504), and the apples on the heads of people one is fond of (31506, the line the catalogue names); «El entrenamiento no ha sido nada difícil.» ends it (14175, 31526). «Aquí huele a gas» (1960): once his class quest (1971) is done, he greets the character with Archi's summons (30833) and «Ir a la Torre del Consejo» hands it over."
     },
     {
       "npc": 4334,
@@ -6539,15 +6511,16 @@
         {
           "message": 30838,
           "choices": [
+            { "reply": 37241, "next": 30841, "quest": 2009, "beforeObjective": 13886, "completes": 13886, "params": [[30, 13886]] },
+            { "reply": 38347, "next": 31710, "quest": 2009, "afterQuest": true, "beforeQuest": 1969 },
+            { "reply": 38360, "next": 31726, "quest": 1969, "completes": 14239, "params": [[30, 14239]], "afterObjective": 14238 },
+            { "reply": 38361, "next": 31728, "quest": 1969, "completes": 14246, "params": [[30, 14246]] },
             { "reply": 37244, "next": 30840, "quest": 343, "beforeObjective": 1323, "afterObjectives": [1322, 10701] },
             { "reply": 37246, "next": 30842, "quest": 321, "beforeObjective": 10333, "completes": 10333, "params": [[30, 10333]], "afterObjective": 1205, "gives": 9212 },
-            { "reply": 38347, "next": 31710, "beforeQuest": 1969 },
-            { "reply": 38360, "quest": 1969, "completes": 14239, "params": [[30, 14239]], "next": 31726, "afterObjective": 14238 },
-            { "reply": 38361, "quest": 1969, "completes": 14246, "params": [[30, 14246]], "next": 31728 },
-            { "reply": 37241, "next": 30841, "completes": 13886, "params": [[30, 13886]] },
             { "reply": 37580, "next": 31123, "quest": 1970, "afterObjective": 14033, "beforeObjective": 14034 },
-            { "reply": 54278, "quest": 2149, "completes": 16315, "params": [[30, 16315]], "next": 41702, "afterObjective": 16314, "beforeObjective": 16315 },
-            { "reply": 54293, "quest": 2149, "afterObjective": 16318, "beforeObjective": 16321, "next": 41717 }
+            { "reply": 54278, "next": 41702, "quest": 2149, "completes": 16315, "params": [[30, 16315]], "afterObjective": 16314, "beforeObjective": 16315 },
+            { "reply": 54293, "next": 41717, "quest": 2149, "afterObjective": 16318, "beforeObjective": 16321 },
+            { "reply": 37240, "next": 31574 }
           ]
         },
         {
@@ -6560,9 +6533,7 @@
         {
           "message": 30839,
           "choices": [
-            { "reply": 37242, "startsQuest": 1960, "params": [[34, 1960]] },
-            { "reply": 54278, "quest": 2149, "completes": 16315, "params": [[30, 16315]], "next": 41702, "afterObjective": 16314, "beforeObjective": 16315 },
-            { "reply": 54293, "quest": 2149, "afterObjective": 16318, "beforeObjective": 16321, "next": 41717 }
+            { "reply": 37242, "startsQuest": 1960, "params": [[34, 1960]] }
           ]
         },
         {
@@ -6634,8 +6605,12 @@
           "message": 31728,
           "names": true,
           "choices": [
-            { "reply": 38363 }
+            { "reply": 38363, "next": 30839 }
           ]
+        },
+        {
+          "message": 31574,
+          "choices": []
         },
         {
           "message": 41702,
@@ -6706,7 +6681,7 @@
         {"message": 30842, "choices": []},
         {"message": 30840, "choices": [{"reply": 37245, "quest": 343, "beforeObjective": 1323, "completes": 1323, "params": [[30, 1323]], "gives": 9289, "afterObjectives": [1322, 10701]}]}
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37241) is this class's objective (13886, effect 30), and leads to his greeting, 30841, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1969) is done, he greets the character with Archi's summons (30839) and «Ir a la Torre del Consejo» hands it over. «Iop et hop»: the Iops' injuries, nobody says how (31123), rest is the cure (31124: 14034, the brash Iop comes in), an Eniripsa's calling (31125). «Piques de solution» of Dofus pour les noobs: examined, «saperlipopette» said right (31710, 31711), acute adventuritis (31712), a fascination for the Dofus is normal (31713), the syringe and four injections (31714, 31715, the line the step declares); the Cra turned bwork, enchanted verbena (31726, 31727: item 19776, then 14239 by the leaves taken); all cured (14246, 31728). «Piques de solution» of Dofus pour les noobs: examined, «saperlipopette» said right (31710, 31711), acute adventuritis (31712), a fascination for the Dofus is normal (31713), the syringe and four injections (31714, 31715, the line the step declares); the Cra turned bwork, enchanted verbena (31726, 31727: 14239, item 19776); all cured (14246, 31728). «Le réveil de Pandala» (2149): «He venido a por un suero contra la pandrista.» (54278) is 16315; she is out of serum (41705, 41706) and sends the character to Nibe Lula (41707). «He hablado con Nibe Lula.» (54293), once the serum is made (16318), leads to the injection: «Tenderle la jeringuilla.» (54292) hands the serum over and is 16321 (Dofus pour les noobs, «Le réveil de Pandala»: «retournez auprès de Nepra Lido … afin qu'elle vous vaccine»)."
+      "why": "«Ma Cleopatra [3,-21] : Eniripsa class representative - Consejo de clase» (2009): «Presentarte.» (37241) is this class's objective (13886, effect 30), and leads to his greeting, 30841, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1969) is done, he greets the character with Archi's summons (30839) and «Ir a la Torre del Consejo» hands it over. «Iop et hop»: the Iops' injuries, nobody says how (31123), rest is the cure (31124: 14034, the brash Iop comes in), an Eniripsa's calling (31125). «Piques de solution» of Dofus pour les noobs: examined, «saperlipopette» said right (31710, 31711), acute adventuritis (31712), a fascination for the Dofus is normal (31713), the syringe and four injections (31714, 31715, the line the step declares); the Cra turned bwork, enchanted verbena (31726, 31727: item 19776, then 14239 by the leaves taken); all cured (14246, 31728). «Piques de solution» of Dofus pour les noobs: examined, «saperlipopette» said right (31710, 31711), acute adventuritis (31712), a fascination for the Dofus is normal (31713), the syringe and four injections (31714, 31715, the line the step declares); the Cra turned bwork, enchanted verbena (31726, 31727: 14239, item 19776); all cured (14246, 31728). «Le réveil de Pandala» (2149): «He venido a por un suero contra la pandrista.» (54278) is 16315; she is out of serum (41705, 41706) and sends the character to Nibe Lula (41707). «He hablado con Nibe Lula.» (54293), once the serum is made (16318), leads to the injection: «Tenderle la jeringuilla.» (54292) hands the serum over and is 16321 (Dofus pour les noobs, «Le réveil de Pandala»: «retournez auprès de Nepra Lido … afin qu'elle vous vaccine»)."
     },
     {
       "npc": 4335,
@@ -6720,11 +6695,12 @@
         {
           "message": 30857,
           "choices": [
-            { "reply": 69074, "quest": 2470, "beforeObjective": 18688, "next": 51481, "afterObjective": 18687 },
+            { "reply": 37264, "next": 30859, "quest": 2009, "beforeObjective": 13883, "completes": 13883, "params": [[30, 13883]] },
+            { "reply": 37264, "next": 30859, "quest": 2009, "afterQuest": true, "beforeQuest": 1966 },
+            { "reply": 37954, "next": 31421, "quest": 1966, "afterObjectives": [14106, 14107, 14108], "beforeObjective": 14109 },
+            { "reply": 37266, "next": 30858, "quest": 1966, "afterObjective": 14125, "completes": 14126, "params": [[30, 14126]] },
+            { "reply": 69074, "next": 51481, "quest": 2470, "beforeObjective": 18688, "afterObjective": 18687 },
             { "reply": 69075, "quest": 2470, "completes": 18693, "params": [[30, 18693]] },
-            { "reply": 37923, "next": 31400, "beforeQuest": 1966 },
-            { "reply": 37954, "quest": 1966, "completes": 14109, "params": [[30, 14109]], "next": 31421, "afterObjectives": [14106, 14107, 14108] },
-            { "reply": 37264, "next": 30859, "completes": 13883, "params": [[30, 13883]] },
             { "reply": 37263, "next": 30860 }
           ]
         },
@@ -6732,19 +6708,13 @@
           "message": 30859,
           "names": true,
           "choices": [
-            { "reply": 37923, "next": 31400, "beforeQuest": 1966 }
-          ]
-        },
-        {
-          "message": 30858,
-          "choices": [
-            { "reply": 37265, "startsQuest": 1960, "params": [[34, 1960]] }
+            { "reply": 37924, "next": 31400, "beforeQuest": 1966 }
           ]
         },
         {
           "message": 31400,
           "choices": [
-            { "reply": 37924, "next": 31401 }
+            { "reply": 37923, "next": 31401 }
           ]
         },
         {
@@ -6756,7 +6726,6 @@
         {
           "message": 31402,
           "choices": [
-            { "reply": 37925, "startsQuest": 1966, "params": [[34, 1966]] },
             { "reply": 37926, "next": 31403 }
           ]
         },
@@ -6769,7 +6738,13 @@
         {
           "message": 31421,
           "choices": [
-            { "reply": 37953 }
+            { "reply": 37953, "quest": 1966, "completes": 14109, "params": [[30, 14109]] }
+          ]
+        },
+        {
+          "message": 30858,
+          "choices": [
+            { "reply": 37265, "startsQuest": 1960, "params": [[34, 1960]] }
           ]
         },
         {
@@ -6782,12 +6757,12 @@
         {
           "message": 51482,
           "choices": [
-            { "reply": 69075, "quest": 2470, "completes": 18693, "params": [[30, 18693]] }
+            { "reply": 69075, "quest": 2470, "completes": 18693, "params": [[30, 18693]], "says": 1539 }
           ]
         },
         { "message": 30860, "choices": [] }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37264) is this class's objective (13883, effect 30), and leads to his greeting, 30859, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1966) is done, he greets the character with Archi's summons (30858) and «Ir a la Torre del Consejo» hands it over. «Crime et châtiment» of Dofus pour les noobs: ready to meet his master (37923), the shadow behind all the Srams (31400), three things to steal first (31401), Ramón Santo's purse, a miliwauwau's bone and a cut diamond (31402, the line the step declares; 31403, the mastiff before Peluka's salon); the loot shown (14109, 31421) and the door. «La routine anodine du chevalier citadin»: the barrels behind him, the mercenary talked, a dagger (51481: 18688, the fight with sir André); «we give up» (51482: 18693)."
+      "why": "«Jim Fleps [3,-16] : Sram class representative - Consejo de clase» (2009): «Presentarte.» (37264) is this class's objective (13883, effect 30), and leads to his greeting, 30859, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1966) is done, he greets the character with Archi's summons (30858) and «Ir a la Torre del Consejo» hands it over. «Crime et châtiment» of Dofus pour les noobs: ready to meet his master (37923), the shadow behind all the Srams (31400), three things to steal first (31401), Ramón Santo's purse, a miliwauwau's bone and a cut diamond (31402, the line the step declares; 31403, the mastiff before Peluka's salon); the loot shown (14109, 31421) and the door. «La routine anodine du chevalier citadin»: the barrels behind him, the mercenary talked, a dagger (51481: 18688, the fight with sir André); «we give up» (51482: 18693)."
     },
     {
       "npc": 4337,
@@ -6803,9 +6778,9 @@
             { "reply": 37257, "next": 30849, "quest": 343, "beforeObjective": 1327, "afterObjectives": [1322, 10701] },
             { "reply": 37262, "next": 30850, "quest": 335, "afterObjective": 1280, "beforeObjective": 1281 },
             { "reply": 37255, "next": 30848, "quest": 321, "beforeObjective": 10334, "completes": 10334, "params": [[30, 10334]], "afterObjective": 1205, "gives": 9214 },
-            { "reply": 37875, "next": 31355, "beforeQuest": 1967 },
-            { "reply": 37902, "quest": 1967, "completes": 14105, "params": [[30, 14105]], "next": 31376, "takesAll": [19710, 19711, 19712, 19713] },
             { "reply": 37252, "next": 30856, "quest": 2009, "beforeObjective": 13884, "completes": 13884, "params": [[30, 13884]] },
+            { "reply": 37875, "next": 31355, "quest": 2009, "afterQuest": true, "beforeQuest": 1967 },
+            { "reply": 37902, "next": 31376, "quest": 1967, "completes": 14105, "params": [[30, 14105]], "takesAll": [19710, 19711, 19712, 19713] },
             { "reply": 37251, "next": 30855 }
           ]
         },
@@ -6856,35 +6831,29 @@
         {"message": 30854, "choices": []},
         {"message": 30849, "choices": [{"reply": 37256, "quest": 343, "beforeObjective": 1327, "completes": 1327, "params": [[30, 1327]], "gives": 9293, "afterObjectives": [1322, 10701]}]}
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37252) is this class's objective (13884, effect 30), and leads to his greeting, 30856, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1967) is done, he greets the character with Archi's summons (30847) and «Ir a la Torre del Consejo» hands it over. «Tarot, t'es très fort» of Dofus pour les noobs: counting her divination cards while keeping time (37875, 31355), enchanted cards scattered about the city (31356), «Se porter volontaire»: Meow Moew the collector (31357, the line the step declares); the four cards handed back, her deck complete (14105, 31376). «Tarot, t'es très fort» of Dofus pour les noobs: counting her divination cards while keeping time (37875, 31355), enchanted cards scattered about the city (31356), «Se porter volontaire»: Meow Moew the collector (31357, the line the step declares); the four cards handed back, her deck complete (14105, 31376)."
+      "why": "«Kwartzwatch [4,-19] : Xelor class representative - Consejo de clase» (2009): «Presentarte.» (37252) is this class's objective (13884, effect 30), and leads to his greeting, 30856, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1967) is done, he greets the character with Archi's summons (30847) and «Ir a la Torre del Consejo» hands it over. «Tarot, t'es très fort» of Dofus pour les noobs: counting her divination cards while keeping time (37875, 31355), enchanted cards scattered about the city (31356), «Se porter volontaire»: Meow Moew the collector (31357, the line the step declares); the four cards handed back, her deck complete (14105, 31376). «Tarot, t'es très fort» of Dofus pour les noobs: counting her divination cards while keeping time (37875, 31355), enchanted cards scattered about the city (31356), «Se porter volontaire»: Meow Moew the collector (31357, the line the step declares); the four cards handed back, her deck complete (14105, 31376)."
     },
     {
       "npc": 4338,
       "map": 0,
       "opening": 30876,
-      "openings": [
-        { "after": 1963, "before": 1960, "message": 30877 }
-      ],
       "lines": [
         {
           "message": 30876,
           "choices": [
-            { "reply": 37285, "next": 30880, "completes": 13880, "params": [[30, 13880]] },
-            { "reply": 37288, "next": 31530, "beforeQuest": 1963 },
-            { "reply": 38099, "quest": 1963, "completes": 14161, "params": [[30, 14161]], "next": 31533 },
-            {
-              "reply": 66259,
-              "next": 49640,
-              "criterion": "Qa=2420&Qo>18310&Qo<18311&Pm=188745223&PO=26069"
-            }
+            { "reply": 37285, "next": 30880, "quest": 2009, "beforeObjective": 13880, "completes": 13880, "params": [[30, 13880]] },
+            { "reply": 37285, "next": 30880, "quest": 2009, "afterQuest": true, "beforeQuest": 1963 },
+            { "reply": 38099, "next": 31533, "quest": 1963, "afterObjectives": [14149, 14150, 14151, 14152, 14160] },
+            { "reply": 38101, "next": 30877, "quest": 1963, "afterQuest": true, "beforeQuest": 1960 },
+            { "reply": 66259, "next": 49640, "criterion": "Qa=2420&Qo>18310&Qo<18311&Pm=188745223&PO=26069"},
+            { "reply": 37284, "next": 30881 }
           ]
         },
         {
           "message": 30880,
           "names": true,
           "choices": [
-            { "reply": 37288, "next": 31530, "beforeQuest": 1963 },
-            { "reply": 38098 }
+            { "reply": 38098, "next": 31530 }
           ]
         },
         {
@@ -6902,94 +6871,70 @@
         {
           "message": 31531,
           "choices": [
-            { "reply": 38095, "next": 31532 }
+            { "reply": 38095, "next": 31532 },
+            { "reply": 38096 }
           ]
         },
         {
           "message": 31532,
           "choices": [
-            { "reply": 38094, "startsQuest": 1963, "params": [[34, 1963]] },
-            { "reply": 38096 }
+            { "reply": 38094, "startsQuest": 1963, "params": [[34, 1963]] }
           ]
         },
         {
           "message": 31533,
-          "choices": []
+          "choices": [
+            { "reply": 38101, "next": 30877, "quest": 1963, "completes": 14161, "params": [[30, 14161]] }
+          ]
         },
         {
           "message": 49640,
           "choices": [
-            {
-              "reply": 66258,
-              "next": 49641
-            }
+            { "reply": 66258, "next": 49641 }
           ]
         },
         {
           "message": 49641,
           "choices": [
-            {
-              "reply": 66257,
-              "next": 49642
-            }
+            { "reply": 66257, "next": 49642 }
           ]
         },
         {
           "message": 49642,
           "choices": [
-            {
-              "reply": 66256,
-              "next": 49643
-            }
+            { "reply": 66256, "next": 49643 }
           ]
         },
         {
           "message": 49643,
           "choices": [
-            {
-              "reply": 66263,
-              "next": 49644
-            }
+            { "reply": 66263, "next": 49644 }
           ]
         },
         {
           "message": 49644,
           "choices": [
-            {
-              "reply": 66262,
-              "next": 49645
-            }
+            { "reply": 66262, "next": 49645 }
           ]
         },
         {
           "message": 49645,
           "choices": [
-            {
-              "reply": 66261,
-              "next": 49646
-            }
+            { "reply": 66261, "next": 49646 }
           ]
         },
         {
           "message": 49646,
           "choices": [
-            {
-              "reply": 66260,
-              "criterion": "Qa=2420&Qo>18310&Qo<18311&PO=26069",
-              "quest": 2420,
-              "completes": 18311,
-              "params": [
-                [
-                  30,
-                  18311
-                ]
-              ],
-              "takes": 26069
-            }
+            { "reply": 66260, "quest": 2420, "completes": 18311, "params": [[30, 18311]], "takes": 26069, "criterion": "Qa=2420&Qo>18310&Qo<18311&PO=26069"}
           ]
+        },
+        {
+          "message": 30881,
+          "choices": []
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37285) is this class's objective (13880, effect 30), and leads to his greeting, 30880, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1963) is done, he greets the character with Archi's summons (30877) and «Ir a la Torre del Consejo» hands it over. «Tournée d'inspection» of Dofus pour les noobs: news (37288), Archi praised the character's rectitude (31530), some mangy mercenaries (31531), «Proposer de faire une inspection surprise»: the places they guard (31532, the line the step declares); the round's results (14161, 31533). «Tournée d'inspection» of Dofus pour les noobs: news (37288), Archi praised the character's rectitude (31530), some mangy mercenaries (31531), «Proposer de faire une inspection surprise»: the places they guard (31532, the line the step declares); the round's results (14161, 31533). 2420, step 3077. Client templates and https://www.dofuspourlesnoobs.com/entretemps-une-renaissance.html. Bring the medallion from the chapel to Astrub. Guard the final handover against a second delivery."
+      "why": "«Allisteria [4,-15] : Feca class representative - Consejo de clase» (2009): «Presentarte.» (37285) is this class's objective (13880, effect 30), and leads to his greeting, 30880, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1963) is done, he greets the character with Archi's summons (30877) and «Ir a la Torre del Consejo» hands it over. «Tournée d'inspection» of Dofus pour les noobs: news (37288), Archi praised the character's rectitude (31530), some mangy mercenaries (31531), «Proposer de faire une inspection surprise»: the places they guard (31532, the line the step declares); the round's results (14161, 31533). «Tournée d'inspection» of Dofus pour les noobs: news (37288), Archi praised the character's rectitude (31530), some mangy mercenaries (31531), «Proposer de faire une inspection surprise»: the places they guard (31532, the line the step declares); the round's results (14161, 31533). 2420, step 3077. Client templates and https://www.dofuspourlesnoobs.com/entretemps-une-renaissance.html. Bring the medallion from the chapel to Astrub. Guard the final handover against a second delivery."
     },
     {
       "npc": 4339,
@@ -7237,24 +7182,21 @@
       "lines": [
         {"message": 30825, "choices": []},
         {
-          "message": 60865,
-          "choices": [{ "reply": 83931, "next": 60866, "quest": 2566 }]
-        },
-        {
-          "message": 60866,
-          "choices": [{ "reply": 83930, "quest": 2566, "completes": 19681, "params": [[30, 19681]] }]
-        },
-        {
           "message": 30821,
           "choices": [
-            {"reply": 37226, "quest": 474, "completes": 3277, "params": [[30, 3277]], "afterObjective": 10741, "beforeObjective": 3277, "next": 30825},
-            { "reply": 37626, "next": 31150, "beforeQuest": 1973 },
+            { "reply": 37226, "next": 30825, "quest": 474, "completes": 3277, "params": [[30, 3277]], "afterObjective": 10741, "beforeObjective": 3277},
+            { "reply": 37223, "next": 30823, "quest": 2009, "beforeObjective": 13890, "completes": 13890, "params": [[30, 13890]] },
+            { "reply": 37626, "next": 31150, "quest": 2009, "afterQuest": true, "beforeQuest": 1973 },
             { "reply": 37698, "next": 31212, "quest": 1973, "beforeObjective": 14056, "afterObjective": 14055 },
             { "reply": 37703, "next": 31218, "quest": 1973, "beforeObjective": 14058, "afterObjective": 14057 },
-            { "reply": 37724, "quest": 1973, "completes": 14067, "params": [[30, 14067]], "next": 31232 },
+            { "reply": 37724, "next": 31232, "quest": 1973, "completes": 14067, "params": [[30, 14067]] },
             { "reply": 83932, "next": 60865, "quest": 2566, "afterObjective": 19680, "beforeObjective": 19681 },
-            { "reply": 37223, "next": 30823, "quest": 2009, "beforeObjective": 13890, "completes": 13890, "params": [[30, 13890]] }
+            { "reply": 37222, "next": 30822 }
           ]
+        },
+        {
+          "message": 30822,
+          "choices": []
         },
         {
           "message": 30823,
@@ -7378,9 +7320,21 @@
           "choices": [
             { "reply": 37723 }
           ]
+        },
+        {
+          "message": 60865,
+          "choices": [
+            { "reply": 83931, "next": 60866, "quest": 2566 }
+          ]
+        },
+        {
+          "message": 60866,
+          "choices": [
+            { "reply": 83930, "quest": 2566, "completes": 19681, "params": [[30, 19681]] }
+          ]
         }
       ],
-      "why": "DPLN Gaspiller l'énergie ensemble. INFERRED routes, placements and links. Astrub uses Saketsu's current workshop. Defeat 2725 and the mercenary for follower 10408, then return Hydale. The catalyst is 510895. «Consejo de clase» (2009): «Presentarte.» (37223) is this class's objective (13890, effect 30), and leads to his greeting, 30823, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1973) is done, he greets the character with Archi's summons (30824) and «Ir a la Torre del Consejo» hands it over. «Souffre-douleur» of Dofus pour les noobs: the temple hidden from Djaul and moved (31150, 31151), the five blades of suffering stolen (31152, 31153), an honour, a ritual of suffering, a singer (31154-31157), «Confirmer» and off to Zeta Rymakón (31158, the line the step declares); a blade drawn out by a waxing (31212-31216: 14056, the flaying blade comes in); the cats of the fishers' workshop next (31218, 31219: 14058); the missing blades back (31232: 14067)."
+      "why": "Saketsu [5,-20] : Sacrier class representative - DPLN Gaspiller l'énergie ensemble. INFERRED routes, placements and links. Astrub uses Saketsu's current workshop. Defeat 2725 and the mercenary for follower 10408, then return Hydale. The catalyst is 510895. «Consejo de clase» (2009): «Presentarte.» (37223) is this class's objective (13890, effect 30), and leads to his greeting, 30823, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1973) is done, he greets the character with Archi's summons (30824) and «Ir a la Torre del Consejo» hands it over. «Souffre-douleur» of Dofus pour les noobs: the temple hidden from Djaul and moved (31150, 31151), the five blades of suffering stolen (31152, 31153), an honour, a ritual of suffering, a singer (31154-31157), «Confirmer» and off to Zeta Rymakón (31158, the line the step declares); a blade drawn out by a waxing (31212-31216: 14056, the flaying blade comes in); the cats of the fishers' workshop next (31218, 31219: 14058); the missing blades back (31232: 14067)."
     },
     {
       "npc": 4356,
@@ -8092,8 +8046,8 @@
           "message": 30748,
           "choices": [
             { "reply": 37126, "next": 30750, "quest": 2009, "beforeObjective": 13895, "completes": 13895, "params": [[30, 13895]] },
-            { "reply": 37126, "next": 30750, "beforeQuest": 1615 },
-            { "reply": 37134, "quest": 1615, "completes": 9527, "params": [[30, 9527]], "next": 30753 },
+            { "reply": 37126, "next": 30750, "quest": 2009, "afterQuest": true, "beforeQuest": 1615 },
+            { "reply": 37134, "next": 30753, "quest": 1615, "completes": 9527, "params": [[30, 9527]] },
             { "reply": 37125, "next": 30749 }
           ]
         },
@@ -8153,7 +8107,7 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37126) is this class's objective (13895). «Un rayon de soleil» (1615) of Dofus pour les noobs: welcomed (30750), help to investigate (30751), Hicha missing for four days (30752, «Ir en busca de Hicha»); Hicha freed and the ancient artefact (30753: 9527), the temple in Sufokia (30754, 30755), other favours, Archi waits (30757), «me estoy enrollando» (30756). Eliotropes in Astrub (30749)."
+      "why": "«Lester [7,-19] : Eliotrope class representative - Consejo de clase» (2009): «Presentarte.» (37126) is this class's objective (13895). «Un rayon de soleil» (1615) of Dofus pour les noobs: welcomed (30750), help to investigate (30751), Hicha missing for four days (30752, «Ir en busca de Hicha»); Hicha freed and the ancient artefact (30753: 9527), the temple in Sufokia (30754, 30755), other favours, Archi waits (30757), «me estoy enrollando» (30756). Eliotropes in Astrub (30749)."
     },
     {
       "npc": 4412,
@@ -13675,22 +13629,34 @@
     {
       "npc": 4351,
       "map": 188744197,
-      "opening": 31521,
+      "opening": 31777,
       "lines": [
         {
-          "message": 31521,
+          "message": 31777,
           "choices": [
-            { "reply": 38083, "quest": 1971, "completes": 14168, "params": [[30, 14168]], "next": 31522, "afterObjective": 14167 }
+            { "reply": 38083, "quest": 1971, "completes": 14168, "params": [[30, 14168]], "next": 31778, "afterObjective": 14167 }
           ]
         },
         {
-          "message": 31522,
+          "message": 31778,
           "choices": [
             { "reply": 38082 }
           ]
         }
       ],
-      "why": "The Astrub mercenary at [2,-17]: told where the thieves are (14168), he takes them in charge (31522), and the character follows the trail to the meadow («Voy a seguir el rastro de tomates en la pradera de nuevo.»)."
+      "why": "The Astrub mercenary at [2,-17]: told where the thieves are (14168), he takes them in charge (31778), and the character follows the trail to the meadow («Voy a seguir el rastro de tomates en la pradera de nuevo.»)."
+    },
+    {
+      "npc": 4351,
+      "map": 191104000,
+      "opening": 53185,
+      "lines": [
+        {
+          "message": 53185,
+          "choices": []
+        }
+      ],
+      "why": "The Astrub mercenary at [4,-19]: guards the Council Tower."
     },
     {
       "npc": 4472,
@@ -14608,11 +14574,10 @@
         {
           "message": 31378,
           "choices": [
-            { "reply": 38021, "quest": 1966, "completes": 14122, "params": [[30, 14122]], "next": 31471 },
-            { "reply": 38053, "quest": 1977, "completes": 14114, "params": [[30, 14114]], "next": 31495 },
-            { "reply": 38052 },
-            { "reply": 39526, "quest": 2036, "afterObjective": 14605, "beforeObjective": 14699, "next": 32550 },
-            { "reply": 37905, "quest": 1738, "next": 31379, "beforeObjective": 11048, "completes": 11048, "params": [[30, 11048]] }
+            { "reply": 38021, "next": 31471, "quest": 1966, "beforeObjective": 14122 },
+            { "reply": 38053, "next": 31495, "quest": 1977, "completes": 14114, "params": [[30, 14114]] },
+            { "reply": 39526, "next": 32550, "quest": 2036, "afterObjective": 14605, "beforeObjective": 14699 },
+            { "reply": 37905, "next": 31379, "quest": 1738, "beforeObjective": 11048, "completes": 11048, "params": [[30, 11048]] }
           ]
         },
         {
@@ -14636,7 +14601,7 @@
         {
           "message": 31473,
           "choices": [
-            { "reply": 38018 }
+            { "reply": 38018, "quest": 1966, "completes": 14122, "params": [[30, 14122]] }
           ]
         },
         {
@@ -14837,14 +14802,13 @@
         {
           "message": 30499,
           "choices": [
-            { "reply": 37777, "quest": 1841, "beforeObjective": 12185, "next": 31272, "afterObjective": 12184 },
-            { "reply": 37780, "next": 31275, "quest": 1841, "completesAll": [12186, 12187], "params": [[30, 12187]], "gives": 18635 },
+            { "reply": 37777, "quest": 1841, "beforeObjective": 12185, "afterObjective": 12184, "next": 31272 },
+            { "reply": 37780, "quest": 1841, "beforeObjective": 12187, "afterObjective": 12185, "next": 31274, "criterion": "PO>421,14&PO=306" },
             { "reply": 37891, "quest": 1967, "completes": 14100, "params": [[30, 14100]], "next": 31369 },
             { "reply": 37893, "quest": 1967, "completes": 14102, "params": [[30, 14102]], "next": 31370 },
             { "reply": 36790, "quest": 1984, "completes": 13818, "params": [[30, 13818]], "next": 30500 },
             { "reply": 36913, "quest": 1998, "completes": 13862, "params": [[30, 13862]], "next": 30585 },
             { "reply": 36924, "quest": 1998, "completes": 13869, "params": [[30, 13869]], "next": 30592, "afterObjective": 13868 },
-            { "reply": 37778 },
             { "reply": 37782, "next": 31277, "quest": 112, "afterObjective": 2951, "beforeObjective": 2952, "completes": 2952, "params": [[30, 2952]] }
           ]
         },
@@ -14897,8 +14861,16 @@
           ]
         },
         {
+          "message": 31274,
+          "choices": [
+            { "reply": 37779, "next": 31275 }
+          ]
+        },
+        {
           "message": 31275,
-          "choices": []
+          "choices": [
+            { "reply": 37778, "quest": 1841, "completesAll": [12186, 12187], "params": [[30, 12187]], "gives": 18635 }
+          ]
         },
         {
           "message": 31277,
@@ -14992,7 +14964,6 @@
             { "reply": 36922, "next": 30591, "quest": 1998, "afterObjective": 13867, "beforeObjective": 13868 },
             { "reply": 36926, "quest": 1998, "completes": 13873, "params": [[30, 13873]], "next": 30593, "afterObjective": 13872 },
             { "reply": 36755, "quest": 1999, "completes": 13805, "params": [[30, 13805]], "next": 30479 },
-            { "reply": 54280 },
             { "reply": 37899, "next": 31374, "quest": 1967, "afterObjective": 14103, "beforeObjective": 14104 },
             { "reply": 37897, "next": 31371, "quest": 1967, "afterObjective": 14102, "beforeObjective": 14103 },
             { "reply": 54279, "quest": 2149, "afterObjective": 16315, "beforeObjective": 16316, "next": 41709 }
@@ -15159,10 +15130,9 @@
         {
           "message": 2399,
           "choices": [
-            { "reply": 37534, "next": 31087, "quest": 1965, "beforeObjective": 14016 },
+            { "reply": 37534, "next": 31086, "quest": 1965, "beforeObjective": 14016 },
             { "reply": 37542, "next": 31095, "quest": 1965, "afterObjective": 14017, "beforeObjective": 14018 },
-            { "reply": 25522, "quest": 1984, "completes": 13822, "params": [[30, 13822]], "next": 21251, "afterObjective": 13821 },
-            { "reply": 37541 }
+            { "reply": 25522, "quest": 1984, "completes": 13822, "params": [[30, 13822]], "next": 21251, "afterObjective": 13821 }
           ]
         },
         {
@@ -15172,13 +15142,13 @@
           ]
         },
         {
-          "message": 31087,
+          "message": 31086,
           "choices": [
-            { "reply": 37533, "next": 31086 }
+            { "reply": 37533, "next": 31087 }
           ]
         },
         {
-          "message": 31086,
+          "message": 31087,
           "choices": [
             { "reply": 37532, "next": 31088 }
           ]
@@ -15834,7 +15804,6 @@
             { "reply": 25943, "next": 21596, "quest": 1654, "beforeObjective": 10130 },
             { "reply": 25947, "next": 21598, "quest": 1654, "afterObjective": 9972, "beforeObjective": 9973, "criterion": "PO=16946", "completes": 9973, "params": [[30, 9973]] },
             { "reply": 25950, "next": 21599, "quest": 1654, "afterObjective": 9973, "beforeObjective": 9974, "criterion": "PO=16946&PO=17000&PO=17001", "takesAll": [16946], "completesAll": [9974, 9975], "params": [[30, 9974], [30, 9975]], "gives": 16947 },
-            { "reply": 50443 },
             { "reply": 50313, "next": 38637, "criterion": "Qa=2097&Qo<15191" },
             { "reply": 17018, "next": 14548, "quest": 1317, "afterObjective": 7188, "beforeObjective": 7190 },
             { "reply": 50447, "next": 38740, "criterion": "Qa=2098&Qo=15208" },
@@ -16324,20 +16293,18 @@
       "npc": 1042,
       "map": 0,
       "opening": 5546,
+      "sulkLine": 5546,
       "lines": [
         {
           "message": 5546,
           "choices": [
             { "reply": 6109, "next": 6724, "quest": 109, "beforeObjective": 2965, "completes": 2965, "params": [[30, 2965]], "afterObjective": 2947 },
-            { "reply": 37935, "next": 31408, "quest": 1966, "beforeObjective": 14106 },
-            { "reply": 37929, "next": 31405, "quest": 1966, "beforeObjective": 14106 },
-            { "reply": 37931, "next": 31406, "quest": 1966, "beforeObjective": 14106 },
-            { "reply": 37933, "next": 31407, "quest": 1966, "beforeObjective": 14106 },
-            { "reply": 36942, "quest": 1998, "completes": 13878, "params": [[30, 13878]], "next": 30606 },
-            { "reply": 17172 },
-            { "reply": 17166, "next": 14657, "quest": 1318, "afterObjective": 7230, "beforeObjective": 7232 },
+            { "reply": 4700, "next": 5576, "quest": 112, "beforeObjective": 416 },
             { "reply": 4700, "next": 6711, "quest": 112, "afterObjective": 2952, "beforeObjective": 2949, "completes": 2949, "params": [[30, 2949]] },
-            { "reply": 4700, "quest": 112, "beforeObjective": 416, "next": 5576 }
+            { "reply": 37929, "next": 31405, "quest": 1966, "beforeObjective": 14106, "criterion": "PO!19738" },
+            { "reply": 37929, "next": 31405, "quest": 1966, "beforeObjective": 14106, "takes": 19738 },
+            { "reply": 36942, "next": 30606, "quest": 1998, "completes": 13878, "params": [[30, 13878]] },
+            { "reply": 17166, "next": 14657, "quest": 1318, "afterObjective": 7230, "beforeObjective": 7232 }
           ]
         },
         {
@@ -16359,15 +16326,12 @@
           ]
         },
         {
-          "message": 31408,
-          "choices": [
-            { "reply": 37934, "quest": 1966, "completes": 14106, "params": [[30, 14106]], "gives": 19729 }
-          ]
-        },
-        {
           "message": 31405,
           "choices": [
-            { "reply": 37930 }
+            { "reply": 37931, "next": 31406, "gives": 19738, "sulks": 3 },
+            { "reply": 37933, "next": 31407, "gives": 19738, "sulks": 3 },
+            { "reply": 37935, "next": 31408 },
+            { "reply": 37936, "teleport": 189792777, "cell": 329, "says": 935, "gives": 19738, "sulks": 3 }
           ]
         },
         {
@@ -16380,6 +16344,13 @@
           "message": 31407,
           "choices": [
             { "reply": 37930 }
+          ]
+        },
+        {
+          "message": 31408,
+          "choices": [
+            { "reply": 37934, "quest": 1966, "completes": 14106, "params": [[30, 14106]], "gives": 19729 },
+            { "reply": 37937, "teleport": 189792777, "cell": 329, "says": 935, "gives": 19738, "sulks": 3 }
           ]
         },
         {
@@ -18246,15 +18217,15 @@
       "map": 188743686,
       "opening": 31542,
       "openings": [
-        { "quest": 1963, "objective": 14149, "pending": 14161, "message": 31539 },
-        { "quest": 1963, "message": 31540 },
+        { "quest": 1963, "pending": 14149, "criterion": "Ue=-43515294", "message": 31539 },
+        { "quest": 1963, "pending": 14149, "message": 31540 },
         { "quest": 2470, "message": 31521 }
       ],
       "lines": [
         {
           "message": 31540,
           "choices": [
-            { "reply": 38109, "next": 31541, "quest": 1963 }
+            { "reply": 38109, "next": 31541 }
           ]
         },
         {
@@ -18266,7 +18237,7 @@
         {
           "message": 31539,
           "choices": [
-            { "reply": 38107 }
+            { "reply": 38107, "completes": 14149, "params": [[30, 14149]] }
           ]
         },
         {
@@ -18318,8 +18289,8 @@
       "map": 188746759,
       "opening": 31270,
       "openings": [
-        { "quest": 1963, "message": 31561 },
-        { "after": 1963, "message": 31567 }
+        { "quest": 1963, "objective": 14150, "message": 31560 },
+        { "quest": 1963, "message": 31561 }
       ],
       "lines": [
         {
@@ -18331,14 +18302,20 @@
         {
           "message": 31562,
           "choices": [
-            { "reply": 38139, "next": 31566 },
+            { "reply": 38139, "next": 31565 },
             { "reply": 38135, "next": 31563 }
+          ]
+        },
+        {
+          "message": 31565,
+          "choices": [
+            { "reply": 38138, "next": 31566 }
           ]
         },
         {
           "message": 31566,
           "choices": [
-            { "reply": 38138, "quest": 1963, "completes": 14150, "params": [[30, 14150]] }
+            { "reply": 38137, "quest": 1963, "completes": 14150, "params": [[30, 14150]] }
           ]
         },
         {
@@ -18363,16 +18340,14 @@
       "map": 191102978,
       "opening": 31270,
       "openings": [
-        { "quest": 1963, "objective": 14151, "pending": 14161, "message": 31556 },
-        { "quest": 1963, "message": 31558 },
-        { "after": 1963, "message": 31557 }
+        { "quest": 1963, "criterion": "Ue=-43525295", "message": 31556 },
+        { "quest": 1963, "message": 31558 }
       ],
       "lines": [
         {
           "message": 31558,
           "choices": [
-            { "reply": 38132, "next": 31559, "quest": 1963 },
-            { "reply": 38131 }
+            { "reply": 38132, "next": 31559 }
           ]
         },
         {
@@ -18385,13 +18360,13 @@
         {
           "message": 31556,
           "choices": [
-            { "reply": 38129, "next": 31557 }
+            { "reply": 38129, "next": 31557, "quest": 1963, "beforeObjective": 14151 }
           ]
         },
         {
           "message": 31557,
           "choices": [
-            { "reply": 38128 }
+            { "reply": 38128, "quest": 1963, "completes": 14151, "params": [[30, 14151]] }
           ]
         },
         { "message": 31270, "choices": [] }
@@ -18401,21 +18376,21 @@
     {
       "npc": 4352,
       "map": 188743681,
-      "opening": 31544,
+      "opening": 31270,
+      "openings": [
+        { "quest": 1963, "pending": 14152, "message": 31544 }
+      ],
       "lines": [
         {
           "message": 31544,
           "choices": [
-            { "reply": 38120, "next": 31548, "quest": 1963, "beforeObjective": 14152 },
-            { "reply": 38123, "next": 31545 },
-            { "reply": 38117 }
+            { "reply": 38123, "next": 31545 }
           ]
         },
         {
           "message": 31545,
           "choices": [
-            { "reply": 38122, "next": 31546 },
-            { "reply": 38124, "next": 31554 }
+            { "reply": 38122, "next": 31546 }
           ]
         },
         {
@@ -18427,27 +18402,29 @@
         {
           "message": 31547,
           "choices": [
-            { "reply": 38126, "next": 31555 }
+            { "reply": 38120, "next": 31548 },
+            { "reply": 38125, "next": 31554 }
           ]
         },
         {
           "message": 31548,
           "choices": [
-            { "reply": 38119, "next": 31549 }
+            { "reply": 38119, "next": 31549 },
+            { "reply": 38127, "next": 31555 }
           ]
         },
         {
           "message": 31549,
           "choices": [
-            { "reply": 38118, "next": 31550 },
-            { "reply": 38127 }
+            { "reply": 38118, "next": 31550 }
           ]
         },
         {
           "message": 31550,
           "choices": [
+            { "reply": 38112, "teleport": 190578688, "cell": 511, "says": 942},
             { "reply": 38116, "next": 31551 },
-            { "reply": 38125, "next": 31551 }
+            { "reply": 38117 }
           ]
         },
         {
@@ -18470,28 +18447,60 @@
         },
         {
           "message": 31554,
-          "choices": []
+          "choices": [
+            { "reply": 38124 }
+          ]
         },
         {
           "message": 31555,
+          "choices": [
+            { "reply": 38126 }
+          ]
+        },
+        {
+          "message": 31270,
           "choices": []
         }
       ],
       "why": "The patient mercenary by the pond [1,-21], by «Tournée d'inspection»: ten years of adventurers' questions (31544); a million kamas asked (31548), the deaf ear and the whining hand (31549), heavy insistence (31550), congratulated (31551-31553: 14152), as Dofus pour les noobs has it; or a market's way and the six Dofus, giving up too soon (31545-31547, 31554, 31555)."
     },
     {
+      "npc": 4352,
+      "map": 188745217,
+      "opening": 31567,
+      "openings": [
+        { "quest": 1841, "pending": 12182, "message": 31270 }
+      ],
+      "lines": [
+        {
+          "message": 31270,
+          "choices": [
+            { "reply": 37774, "next": 31271 }
+          ]
+        },
+        {
+          "message": 31271,
+          "choices": [
+            { "reply": 37773, "quest": 1841, "completes": 12182, "params": [[30, 12182]] }
+          ]
+        },
+        { "message": 31567, "choices": [] }
+      ],
+      "why": "Astrub mercenary in [4,-21] in Ouginak class quest «A Militiamutt's Life»"
+    },
+    {
       "npc": 4351,
       "map": 188746753,
-      "opening": 31535,
+      "opening": 31542,
       "openings": [
-        { "quest": 1963, "objective": 14160, "pending": 14161, "message": 31537 },
-        { "after": 1963, "message": 31538 }
+        { "quest": 1963, "message": 31535 }
       ],
       "lines": [
         {
           "message": 31535,
           "choices": [
-            { "reply": 38103, "next": 31536, "quest": 1963, "beforeObjective": 14153 }
+            { "reply": 38103, "next": 31536, "quest": 1963, "beforeObjective": 14153 },
+            { "reply": 38106, "next": 31537, "quest": 1963, "afterObjective": 14160 }
           ]
         },
         {
@@ -18511,6 +18520,10 @@
           "choices": [
             { "reply": 38104 }
           ]
+        },
+        {
+          "message": 31542,
+          "choices": []
         }
       ],
       "why": "The mercenary north of the library [7,-21], afraid of pious, by «Tournée d'inspection»: those sharp beaks (31535, 31536), pious to be fought to show him (14153); feathers everywhere, could he beat them too? (31537), heartened (31538)."
@@ -18529,13 +18542,13 @@
         {
           "message": 31080,
           "choices": [
-            { "reply": 37525, "next": 31081 }
+            { "reply": 37526, "next": 31081 }
           ]
         },
         {
           "message": 31081,
           "choices": [
-            { "reply": 37526, "next": 31082 }
+            { "reply": 37525, "next": 31082 }
           ]
         },
         {
@@ -18663,7 +18676,7 @@
         {
           "message": 31409,
           "choices": [
-            { "reply": 37938, "quest": 1966, "afterObjective": 14106, "beforeObjective": 14107 }
+            { "reply": 37938, "quest": 1966, "beforeObjective": 14107 }
           ]
         }
       ],
@@ -18677,8 +18690,8 @@
         {
           "message": 31410,
           "choices": [
-            { "reply": 37975, "quest": 1966, "completes": 14116, "params": [[30, 14116]], "next": 31433, "takesAll": [19729, 19730] },
-            { "reply": 38028, "quest": 1966, "completes": 14125, "params": [[30, 14125]], "next": 31477 },
+            { "reply": 37975, "next": 31433, "quest": 1966, "afterObjective": 14110, "beforeObjective": 14116 },
+            { "reply": 38028, "next": 31477, "quest": 1966, "afterObjective": 14124, "beforeObjective": 14125 },
             { "reply": 37976, "next": 31438 }
           ]
         },
@@ -18710,7 +18723,7 @@
         {
           "message": 31437,
           "choices": [
-            { "reply": 37970 }
+            { "reply": 37970, "quest": 1966, "completes": 14116, "params": [[30, 14116]], "takesAll": [19729, 19730] }
           ]
         },
         {
@@ -18722,7 +18735,7 @@
         {
           "message": 31478,
           "choices": [
-            { "reply": 38026 }
+            { "reply": 38026, "quest": 1966, "completes": 14125, "params": [[30, 14125]], "takes": 19731 }
           ]
         },
         {
@@ -18740,22 +18753,20 @@
         {
           "message": 31474,
           "choices": [
-            { "reply": 38023, "next": 31476, "quest": 1966, "afterObjective": 14122, "beforeObjective": 14124 },
-            { "reply": 38024, "next": 31475, "quest": 1966, "afterObjective": 14122, "beforeObjective": 14124 }
-          ]
-        },
-        {
-          "message": 31476,
-          "choices": [
-            { "reply": 38022, "quest": 1966, "completes": 14123, "params": [[30, 14123]] },
-            { "reply": 38022, "quest": 1966, "afterObjective": 14123, "beforeObjective": 14124 }
+            { "reply": 38024, "next": 31475, "quest": 1966, "afterObjective": 14122, "beforeObjective": 14123 },
+            { "reply": 38025, "quest": 1966, "afterObjective": 14123, "beforeObjective": 14124 }
           ]
         },
         {
           "message": 31475,
           "choices": [
-            { "reply": 38025, "quest": 1966, "completes": 14123, "params": [[30, 14123]] },
-            { "reply": 38025, "quest": 1966, "afterObjective": 14123, "beforeObjective": 14124 }
+            { "reply": 38023, "next": 31476, "quest": 1966, "afterObjective": 14122, "beforeObjective": 14123 }
+          ]
+        },
+        {
+          "message": 31476,
+          "choices": [
+            { "reply": 38022, "quest": 1966, "completes": 14123, "params": [[30, 14123]] }
           ]
         }
       ],
@@ -19984,7 +19995,6 @@
           "message": 26702,
           "choices": [
             { "reply": 32085, "quest": 1841, "completes": 12173, "params": [[30, 12173]], "next": 26703 },
-            { "reply": 32084, "quest": 1841, "completes": 12173, "params": [[30, 12173]], "next": 26704 },
             { "reply": 32098, "quest": 1841, "beforeObjective": 12181, "next": 26705, "afterObjective": 12173 }
           ]
         },
@@ -20075,22 +20085,21 @@
       "map": 0,
       "opening": 26726,
       "openings": [
-        { "quest": 1841, "objective": 12182, "pending": 12184, "message": 26727 },
-        { "quest": 1841, "objective": 12187, "pending": 12188, "message": 26727 },
+        { "quest": 1841, "objective": 12188, "message": 26731 },
         { "after": 1841, "message": 26731 }
       ],
       "lines": [
         {
           "message": 26726,
           "choices": [
-            { "reply": 32121, "quest": 1841, "completes": 12182, "params": [[30, 12182]] }
+            { "reply": 32120, "next": 26727, "quest": 1841, "beforeObjective": 12183 },
+            { "reply": 32122, "next": 26730, "quest": 1841, "completes": 12188, "params": [[30, 12188]] }
           ]
         },
         {
           "message": 26727,
           "choices": [
-            { "reply": 32119, "quest": 1841, "completes": 12184, "params": [[30, 12184]], "next": 26728 },
-            { "reply": 32122, "quest": 1841, "completes": 12188, "params": [[30, 12188]], "next": 26730 }
+            { "reply": 32119, "next": 26728 }
           ]
         },
         {
@@ -20102,7 +20111,7 @@
         {
           "message": 26729,
           "choices": [
-            { "reply": 32117 }
+            { "reply": 32117, "quest": 1841, "completes": 12184, "params": [[30, 12184]] }
           ]
         },
         {
@@ -20174,54 +20183,45 @@
       "why": "The ecaflip rascal leading the gang at [8,-18], by «Une vie de milichien»: «another mangy cur» (26739), «go back where you came from» (26740), «we shall see» (26741: 12190), and the scared ouginak called to help (the fight)."
     },
     {
+      "npc": 3720,
+      "map": 0,
+      "opening": 26743,
+      "lines": [
+        {
+          "message": 26743,
+          "choices": []
+        }
+      ],
+      "why": "Zurcarák agresiva, one of the three ecaflips harassing the scared ouginak [8,-18]"
+    },
+    {
+      "npc": 3719,
+      "map": 0,
+      "opening": 26742,
+      "lines": [
+        {
+          "message": 26742,
+          "choices": []
+        }
+      ],
+      "why": "Zurcarák pendenciero, the second of the three"
+    },
+    {
     "npc": 6839,
     "map": 0,
     "opening": 51452,
     "openings": [
-      {
-        "quest": 2479,
-        "objective": 18882,
-        "pending": 18883,
-        "message": 51452
-      },
-      {
-        "after": 2470,
-        "before": 1960,
-        "message": 51794
-      }
+      { "quest": 2479, "objective": 18882, "pending": 18883, "message": 51452 },
+      { "after": 2470, "before": 1960, "message": 51794 }
     ],
     "lines": [
       {
         "message": 51452,
         "choices": [
-          {
-            "reply": 69040,
-            "next": 51453,
-            "beforeQuest": 2470
-          },
-          {
-            "reply": 69080,
-            "quest": 2470,
-            "completes": 18691,
-            "params": [
-              [
-                30,
-                18691
-              ]
-            ],
-            "next": 51485
-          },
-          {
-            "reply": 69514,
-            "next": 51790
-          },
-          {
-            "reply": 69958,
-            "quest": 2479,
-            "next": 52160,
-            "afterObjective": 18882,
-            "beforeObjective": 18883
-          }
+          { "reply": 69040, "next": 51453, "quest": 2009, "afterQuest": true, "beforeQuest": 2470 },
+          { "reply": 69080, "next": 51485, "quest": 2470, "completes": 18691, "params": [[30, 18691]] },
+          { "reply": 69958, "next": 52160, "quest": 2479, "afterObjective": 18882, "beforeObjective": 18883 },
+          { "reply": 69514, "next": 51790 }
         ]
       },
       {
@@ -20352,7 +20352,7 @@
         ]
       }
     ],
-    "why": "Iván Dicta (Yvain Dykt), head of the Order of the Knights of Astrub, in the order's hall [4,-19] of the Council Tower, by «La routine anodine du chevalier citadin» (2470) of Dofus pour les noobs: the city's business going well (51452), «Demander à intégrer l'ordre», not yet (51453), a patrol with a seasoned forgelance (51454), sir André Scancio (51455); the patrol reported, counterfeit hydromel (51485: 18691), André's reward (51486), Archi first (51791, 51794). Astrub's first steps (51790)."
+    "why": "Iván Dicta (Yvain Dykt), Forgelance class representative, head of the Order of the Knights of Astrub, in the order's hall [4,-19] of the Council Tower, by «La routine anodine du chevalier citadin» (2470) of Dofus pour les noobs: the city's business going well (51452), «Demander à intégrer l'ordre», not yet (51453), a patrol with a seasoned forgelance (51454), sir André Scancio (51455); the patrol reported, counterfeit hydromel (51485: 18691), André's reward (51486), Archi first (51791, 51794). Astrub's first steps (51790)."
   },
   {
       "npc": 6840,
@@ -196931,15 +196931,16 @@
         {
           "message": 30864,
           "choices": [
-            { "criterion": "PT!18646&PO!29512", "next": 57170, "reply": 77780 },
-            { "criterion": "PT!18646&PO=24053", "passage": 77781, "reply": 77786 },
-            { "completes": 4095, "criterion": "Qa=632&Qo<4095&Qo>4094", "next": 30866, "params": [[30, 4095]], "quest": 632, "reply": 37275 },
-            { "afterObjective": 10306, "beforeObjective": 10307, "next": 30869, "quest": 1677, "reply": 37282 },
-            { "completes": 13881, "next": 30873, "params": [[30, 13881]], "reply": 37272 },
-            { "beforeQuest": 1964, "next": 31638, "reply": 38245 },
-            { "completes": 14225, "next": 31649, "params": [[30, 14225]], "quest": 1964, "reply": 38256, "takes": 19771 },
-            { "completes": 14229, "next": 31653, "params": [[30, 14229]], "quest": 1964, "reply": 38265, "takes": 19772 },
-            { "completes": 14235, "next": 31708, "params": [[30, 14235]], "quest": 1964, "reply": 38338, "takes": 19773 }
+            { "reply": 77780, "next": 57170, "criterion": "PT!18646&PO!29512" },
+            { "reply": 77786, "passage": 77781, "criterion": "PT!18646&PO=24053" },
+            { "reply": 37275, "next": 30866, "quest": 632, "completes": 4095, "params": [[30, 4095]], "criterion": "Qa=632&Qo<4095&Qo>4094" },
+            { "reply": 37282, "next": 30869, "quest": 1677, "afterObjective": 10306, "beforeObjective": 10307 },
+            { "reply": 37272, "next": 30873, "quest": 2009, "beforeObjective": 13881, "completes": 13881, "params": [[30, 13881]] },
+            { "reply": 38245, "next": 31638, "quest": 2009, "afterQuest": true, "beforeQuest": 1964 },
+            { "reply": 38256, "next": 31649, "quest": 1964, "completes": 14225, "params": [[30, 14225]], "takes": 19771 },
+            { "reply": 38265, "next": 31653, "quest": 1964, "completes": 14229, "params": [[30, 14229]], "takes": 19772 },
+            { "reply": 38338, "next": 31708, "quest": 1964, "completes": 14235, "params": [[30, 14235]], "takes": 19773 },
+            { "reply": 37271, "next": 30874 }
           ]
         },
         {
@@ -197048,6 +197049,16 @@
           "choices": []
         },
         {
+          "message": 30874,
+          "choices": [
+            { "reply": 37277, "next": 30875 }
+          ]
+        },
+        {
+          "message": 30875,
+          "choices": []
+        },
+        {
           "message": 57170,
           "choices": [
             { "next": 57171, "reply": 77785 }
@@ -197068,7 +197079,7 @@
           ]
         }
       ],
-      "why": "«Consejo de clase» (2009): «Presentarte.» (37272) is this class's objective (13881, effect 30), and leads to his greeting, 30873, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1964) is done, he greets the character with Archi's summons (30865) and «Ir a la Torre del Consejo» hands it over. «Série animalière» of Dofus pour les noobs: an Osamodas wanted for the mines (31638), the Dofus (31639), the sniffing tofus and the toxic fumes (31640), an animal to stand them (31641), a digging boar and a troglodyte gobball, «Accepter» (31642, the line the step declares), the boar first (31643); the boar too aggressive (14225, 31649), the gobball a stomach on legs (14229, 31653), Lasy Lap's wauwau (31654), and the wauwau's exemplary behaviour and Timy saved (14235, 31708). «Les paroles s'envolent, les aigris restent»: his tofus never get it wrong, the whip (30869), the battered tofu examined (30870), two conversations recorded (30871), a whisperer sowing chaos (30872: 10307)."
+      "why": "«Abrazelon Sixgriffe [2,-15] : Osamodas class representative - Consejo de clase» (2009): «Presentarte.» (37272) is this class's objective (13881, effect 30), and leads to his greeting, 30873, «La consejera Archi me ha hablado de ti», then to his class quest. «Aquí huele a gas» (1960): once his class quest (1964) is done, he greets the character with Archi's summons (30865) and «Ir a la Torre del Consejo» hands it over. «Série animalière» of Dofus pour les noobs: an Osamodas wanted for the mines (31638), the Dofus (31639), the sniffing tofus and the toxic fumes (31640), an animal to stand them (31641), a digging boar and a troglodyte gobball, «Accepter» (31642, the line the step declares), the boar first (31643); the boar too aggressive (14225, 31649), the gobball a stomach on legs (14229, 31653), Lasy Lap's wauwau (31654), and the wauwau's exemplary behaviour and Timy saved (14235, 31708). «Les paroles s'envolent, les aigris restent»: his tofus never get it wrong, the whip (30869), the battered tofu examined (30870), two conversations recorded (30871), a whisperer sowing chaos (30872: 10307)."
     },
     {
       "map": 188744198,
