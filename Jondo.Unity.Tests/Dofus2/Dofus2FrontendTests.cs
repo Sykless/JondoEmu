@@ -21,8 +21,11 @@ namespace Jondo.Unity.Tests.Dofus2;
 /// RSA, server choice, ticket, character creation and selection, entering the start map,
 /// walking and map chat. Needs the 2.07 client's map files; without them it checks nothing.
 /// </summary>
-public sealed class Dofus2FrontendTests(ITestOutputHelper output)
+public sealed class Dofus2FrontendTests(ITestOutputHelper output) : IDisposable
 {
+    /// <summary>The output of a finished test cannot be written to.</summary>
+    public void Dispose() => Dofus2Log.WarningSink = null;
+
     private static readonly SemaphoreSlim Once = new(1, 1);
     private static bool _started;
 
@@ -35,7 +38,7 @@ public sealed class Dofus2FrontendTests(ITestOutputHelper output)
         return port;
     }
 
-    private static async Task<bool> StartAsync()
+    internal static async Task<bool> StartAsync()
     {
         await Once.WaitAsync();
         try
@@ -57,7 +60,7 @@ public sealed class Dofus2FrontendTests(ITestOutputHelper output)
     }
 
     /// <summary>A minimal 2.x client: frames out, frames in, wait for a given message.</summary>
-    private sealed class Wire : IDisposable
+    internal sealed class Wire : IDisposable
     {
         private readonly TcpClient _tcp = new();
         private NetworkStream _stream = null!;
@@ -187,16 +190,18 @@ public sealed class Dofus2FrontendTests(ITestOutputHelper output)
             await game.SendAsync(new GameMapMovementConfirmMessage());
 
             await game.SendAsync(new ChatClientMultiMessage { Channel = 0, Content = "hola" });
-            var said = await game.ExpectAsync<ChatServerMessage>();
+            // Other tests' characters may be talking on the same map.
+            ChatServerMessage said;
+            do said = await game.ExpectAsync<ChatServerMessage>(); while (said.SenderName != name);
             Assert.Equal("hola", said.Content);
             Assert.Equal(name, said.SenderName);
 
             await Task.Delay(200);
-            Assert.Equal((Dofus2Maps.Start.MapId, target), DatabaseManager.PlaceOfOffline(Dofus2Ids.CharacterOf(character.Id)));
+            Assert.Equal((Dofus2Maps.Start.MapId, target), Dofus2Roster.PlaceOf(Dofus2Ids.CharacterOf(character.Id)));
         }
         finally
         {
-            DatabaseManager.DeleteCharacter(Dofus2Ids.CharacterOf(character.Id), DatabaseManager.AccountIdOf(login));
+            Dofus2Roster.Delete(Dofus2Ids.CharacterOf(character.Id), DatabaseManager.AccountIdOf(login));
         }
     }
 }

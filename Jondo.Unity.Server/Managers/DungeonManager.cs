@@ -1,4 +1,4 @@
-﻿using Jondo.Unity.Launcher;
+using Jondo.Unity.Launcher;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -176,6 +176,9 @@ namespace Jondo.Unity.Server.Managers
             /// other room counts them among clamp(fighters, 4, 8), as the jalatós capture shows.
             /// </summary>
             public Dictionary<long, int[]> Sizes { get; } = new();
+
+            /// <summary>Ordered members at explicit one-based grades. Sizes chooses a prefix of each list.</summary>
+            public Dictionary<long, List<(int Monster, int Grade)>> Lineups { get; } = new();
 
             /// <summary>
             /// Where a win in a room of a hand-written dungeon leads when it is not the next room of
@@ -489,6 +492,8 @@ namespace Jondo.Unity.Server.Managers
                 return 0;
             }
 
+            CorridorsTheWorldLacks(_byId.Values.SelectMany(d => d.Rooms), scrolls, Paths.MapNeighboursJson);
+
             var questBossRooms = BossRoomsTheQuestsName();
             QuarryTheQuestsName();
 
@@ -497,6 +502,33 @@ namespace Jondo.Unity.Server.Managers
                 changed += OrderRoom(dungeon, names, scrolls, questBossRooms);
 
             return changed;
+        }
+
+        /// <summary>
+        /// The corridors of the rooms whose row in MapScrolls names none, from the maps' own neighbours.
+        /// </summary>
+        /// <remarks>
+        /// The corridor between two rooms is a map the world does not have, and it is only read to see
+        /// that both rooms name the same one. The import of a newer client keeps no destination that is
+        /// not a map, so there all of them were lost and the rooms in no numbered order went by the
+        /// catalogue: Koutoulou waited in the Fourth Room, and Al Howin's patch began at its last ones.
+        /// </remarks>
+        internal static void CorridorsTheWorldLacks(IEnumerable<long> rooms,
+            Dictionary<long, (long Right, long Bottom, long Left, long Top)> scrolls, string neighbours)
+        {
+            var lacking = rooms.Where(r => !scrolls.TryGetValue(r, out var row) || row == default).ToHashSet();
+            if (lacking.Count == 0 || !File.Exists(neighbours)) return;
+            try
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(neighbours));
+                foreach (long room in lacking)
+                    if (document.RootElement.TryGetProperty(room.ToString(), out var row))
+                        scrolls[room] = (Long(row, "right"), Long(row, "bottom"), Long(row, "left"), Long(row, "top"));
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
+            {
+                Console.WriteLine($"[DungeonManager] Could not read the maps' neighbours to order the rooms: {ex.Message}");
+            }
         }
 
         internal static int OrderRoom(Dungeon dungeon, Dictionary<long, string> names,
@@ -537,9 +569,7 @@ namespace Jondo.Unity.Server.Managers
             long named = questBossRooms.TryGetValue(dungeon.Id, out var maps)
                 ? dungeon.Rooms.LastOrDefault(maps.Contains)
                 : 0;
-            dungeon.LastRoom = named != 0 ? named
-                             : walked != null ? LastBeforeTheExit(dungeon.Rooms, names)
-                             : PickBossRoom(dungeon.Rooms, names, byName.NumberedLast);
+            dungeon.LastRoom = ResolveBossRoom(dungeon, names, named, walked != null, byName.NumberedLast);
 
             // If there is no ordinal chain, keep the boss before any exit maps.
             if (walked == null && byName.NumberedLast == 0 && MoveBossBeforeExits(dungeon, names))
@@ -659,6 +689,18 @@ namespace Jondo.Unity.Server.Managers
                 return rooms[i];
             }
             return rooms.Count == 0 ? 0 : rooms[^1];
+        }
+
+        internal static long ResolveBossRoom(Dungeon dungeon, Dictionary<long, string> names,
+            long questRoom, bool walked, long numberedLast)
+        {
+            // Explicit post-boss content already identifies the actual boss room. December's
+            // indoor maps can omit corridor destinations, so a name heuristic alone moves
+            // Kardorim from his tomb to the fourth numbered room and skips the tomb on victory.
+            long authored = dungeon.Rooms.LastOrDefault(room => DungeonExitRooms.AfterBoss(room)?.Dungeon == dungeon.Id);
+            return authored != 0 ? authored : questRoom != 0 ? questRoom
+                : walked ? LastBeforeTheExit(dungeon.Rooms, names)
+                : PickBossRoom(dungeon.Rooms, names, numberedLast);
         }
 
         /// <summary>
@@ -1184,6 +1226,16 @@ namespace Jondo.Unity.Server.Managers
                                     && royal.Value.TryGetInt64(out long map) && map != 0)
                                     rule.Royals.Add((monster, map));
                         if (rule.Royals.Count > 0) dungeon.Colours = rule;
+                    }
+
+                    if (entry.Value.TryGetProperty("lineups", out var lineups) && lineups.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var room in lineups.EnumerateObject())
+                        {
+                            if (!long.TryParse(room.Name, out long map) || room.Value.ValueKind != JsonValueKind.Array) continue;
+                            dungeon.Lineups[map] = room.Value.EnumerateArray()
+                                .Select(member => (member[0].GetInt32(), member[1].GetInt32())).ToList();
+                        }
                     }
 
                     if (entry.Value.TryGetProperty("roster", out var roster) && roster.ValueKind == JsonValueKind.Object)

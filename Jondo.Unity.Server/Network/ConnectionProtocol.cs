@@ -46,7 +46,7 @@ namespace Jondo.Unity.Server.Network
             // Community is not a subscription marker. The unnamed settings extra is
             // omitted by policy; see docs/populated-unmapped-fields.md#welcome-settings-omission-policy.
             await session.SendAsync(new Game.ServerSettingsEvent(
-                ArenaLeaveBanTime: 30, GameType: Game.ServerType.Classical,
+                ArenaLeaveBanTime: 30, GameType: Managers.EpicMode.Enabled ? Game.ServerType.Epic : Game.ServerType.Classical,
                 HasFreeAutopilot: true, IsMonoAccount: false, Community: 0,
                 Language: session.State.Language));
             await session.SendAsync(new Game.OptionalFeaturesEvent(ActiveFeatures.Select(x => (int)x).ToArray()));
@@ -83,10 +83,12 @@ namespace Jondo.Unity.Server.Network
 
         /// <summary>
         /// List of features enabled on the server. Copied verbatim from the capture, with no
-        /// interpretation: they are opaque identifiers.
+        /// interpretation: they are opaque identifiers. But for 154, "character.card" in the
+        /// client's optional features: the 3.8 client hides its own player card (the banner button
+        /// and its shortcut) without it, and the 3.6 client has no feature of that number.
         /// </summary>
         private static readonly long[] ActiveFeatures =
-            { 3, 7, 13, 20, 23, 105, 124, 125, 126, 136, 143, 145, 150 };
+            { 3, 7, 13, 20, 23, 105, 124, 125, 126, 136, 143, 145, 150, 154 };
 
         /// <summary>The language the client is launched with.</summary>
         public const string ClientLanguage = "es";

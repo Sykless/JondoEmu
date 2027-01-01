@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Jondo.Unity.Launcher;
 using Jondo.Unity.Launcher.UI;
 using Jondo.Unity.Server.Mods;
 
@@ -20,18 +21,21 @@ namespace Jondo.Unity.Server.UI;
 /// </summary>
 internal sealed class ModSettingsDialog : Window
 {
-    internal static bool HasFields(ServerModConfiguration schema) => schema.Fields.Any(field => IsEditable(schema, field) || field.IsDisplay);
+    /// <param name="game">Whose settings they are, for a mod that has some for each of its games.</param>
+    internal static bool HasFields(ServerModConfiguration schema, GameVersion? game = null) => schema.For(game).Fields.Any(field => IsEditable(schema, field) || field.IsDisplay);
 
     internal static string? Localize(LocalizedModText? text, Language language) => language switch
     {
         Language.En => text?.En ?? text?.Es,
         Language.Fr => text?.Fr ?? text?.En ?? text?.Es,
         Language.Pt => text?.Pt ?? text?.En ?? text?.Es,
+        Language.Ru => text?.Ru ?? text?.En ?? text?.Es,
         _ => text?.Es ?? text?.En,
     };
 
     private readonly Language _language;
-    private readonly ServerModConfiguration _schema;
+    // The first is what is saved, whole; the second, what of it is shown.
+    private readonly ServerModConfiguration _schema, _shown;
     private readonly JsonObject _values;
     private readonly CultureInfo _culture;
     private readonly HashSet<string> _invalid = new(StringComparer.Ordinal);
@@ -46,15 +50,16 @@ internal sealed class ModSettingsDialog : Window
     private string _tab = "";
 
     internal ModSettingsDialog(Language language, string name, ServerModConfiguration schema, ServerSettings edited,
-        Func<ServerModLoader?>? live = null, bool saves = false)
+        Func<ServerModLoader?>? live = null, bool saves = false, GameVersion? game = null)
     {
         _language = language;
         _live = live ?? (() => null);
         _schema = schema;
-        _culture = CultureInfo.GetCultureInfo(language switch { Language.En => "en-GB", Language.Fr => "fr-FR", Language.Pt => "pt-BR", _ => "es-ES" });
+        _shown = schema.For(game);
+        _culture = CultureInfo.GetCultureInfo(language switch { Language.En => "en-GB", Language.Fr => "fr-FR", Language.Pt => "pt-BR", Language.Ru => "ru-RU", _ => "es-ES" });
         _values = ServerModConfiguration.Editable(edited, schema);
         var original = _values.DeepClone();
-        bool tabbed = schema.Tabs is { Length: > 0 };
+        bool tabbed = _shown.Tabs is { Length: > 0 };
 
         Title = name;
         ShowInTaskbar = false;
@@ -109,7 +114,7 @@ internal sealed class ModSettingsDialog : Window
             Grid.SetColumn(main, 1);
             columns.Children.Add(main);
             body = columns;
-            _tab = schema.Tabs![0].Id;
+            _tab = _shown.Tabs![0].Id;
         }
         else
         {
@@ -139,8 +144,8 @@ internal sealed class ModSettingsDialog : Window
     {
         _content.Children.Clear();
         _conditional.Clear();
-        IEnumerable<ServerModSetting> fields = _schema.Fields.Where(field => IsEditable(_schema, field) || field.IsDisplay);
-        if (_schema.Tabs is { Length: > 0 } tabs)
+        IEnumerable<ServerModSetting> fields = _shown.Fields.Where(field => IsEditable(_schema, field) || field.IsDisplay);
+        if (_shown.Tabs is { Length: > 0 } tabs)
         {
             RenderTabs(tabs);
             fields = fields.Where(field => string.Equals(field.Tab ?? tabs[0].Id, _tab, StringComparison.OrdinalIgnoreCase));
@@ -163,7 +168,7 @@ internal sealed class ModSettingsDialog : Window
                 group = title;
                 card = new StackPanel { Spacing = 14 };
                 if (title != null) card.Children.Add(ServerTheme.Heading(title));
-                _content.Children.Add(_schema.Tabs is { Length: > 0 } ? ServerTheme.Card(card) : card);
+                _content.Children.Add(_shown.Tabs is { Length: > 0 } ? ServerTheme.Card(card) : card);
             }
             var row = Field(field);
             if (field.VisibleWhen is { } condition) _conditional.Add((row, condition));
@@ -277,7 +282,7 @@ internal sealed class ModSettingsDialog : Window
         }
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         controls.Children.Add(input);
-        if (!string.IsNullOrEmpty(field.Unit)) controls.Children.Add(ServerTheme.Text(field.Unit, 12, LauncherPalette.MutedGold));
+        if (!string.IsNullOrEmpty(field.Unit)) controls.Children.Add(ServerTheme.Text(ServerSettingsTexts.Unit(_language, field.Unit), 12, LauncherPalette.MutedGold));
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,12,Auto") };
         Grid.SetColumn(controls, 2);
         row.Children.Add(labels);
@@ -534,7 +539,7 @@ internal sealed class ModSettingsDialog : Window
             for (int c = 0; c < columns.Length; c++)
             {
                 string head = L(columns[c].Label) ?? columns[c].Key;
-                if (!string.IsNullOrEmpty(columns[c].Unit)) head += $" ({columns[c].Unit})";
+                if (!string.IsNullOrEmpty(columns[c].Unit)) head += $" ({ServerSettingsTexts.Unit(_language, columns[c].Unit!)})";
                 var cell = ServerTheme.Text(head, 12, LauncherPalette.MutedGold);
                 cell.Margin = new Thickness(0, 0, 10, 6);
                 // A long title wraps above its value instead of widening the column.

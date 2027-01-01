@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -64,11 +65,13 @@ namespace Jondo.Unity.Launcher.Setup
                && File.Exists(Path.Combine(folder, "META-INF", "AIR", "application.xml"));
 
         /// <summary>The runtime from the repository's release into <see cref="Folder"/>, checked against its known hash.</summary>
-        public static async Task DownloadRuntimeAsync(SetupStep step, CancellationToken cancel)
+        public static async Task DownloadRuntimeAsync(SetupStep step, CancellationToken cancel, Action<DownloadRetry>? retrying = null)
         {
             var state = Program.Installation?.Load() ?? new InstallState();
             string repository = state.Repository.Length > 0 && ReleaseFeed.IsGitHubRepository(state.Repository)
-                ? state.Repository : ReleaseFeed.DefaultRepository;
+                ? state.Repository
+                : ReleaseFeed.IsGitHubRepository(ReleaseFeed.DefaultRepository) ? ReleaseFeed.DefaultRepository
+                : ReleaseFeed.OfficialRepository;
             string url = $"https://github.com/{repository}/releases/download/{RuntimeTag}/{RuntimeAsset}";
             string downloads = Path.Combine(Folder, ".download");
             Directory.CreateDirectory(downloads);
@@ -76,7 +79,7 @@ namespace Jondo.Unity.Launcher.Setup
             try
             {
                 await Downloader.DownloadAsync(url, zip, RuntimeSize, RuntimeSha256,
-                    new Progress<Transfer>(t => step.Report(0.9 * t.Fraction, $"{RuntimeAsset} · {Format.Bytes(t.Done)} / {Format.Bytes(t.Total)}")), cancel);
+                    new Progress<Transfer>(t => step.Report(0.9 * t.Fraction, $"{RuntimeAsset} · {Format.Bytes(t.Done)} / {Format.Bytes(t.Total)}")), cancel, retrying: retrying);
                 await Task.Run(() => ArchiveExtractor.Extract(zip, Folder, ArchiveExtractor.CommonRoot(zip), null, cancel), cancel);
             }
             finally
@@ -147,11 +150,29 @@ namespace Jondo.Unity.Launcher.Setup
             using var corrected = new MemoryStream();
             corrected.Write(packed, 0, 8);
             using (var deflate = new ZLibStream(corrected, CompressionLevel.Optimal, leaveOpen: true)) deflate.Write(program);
+            corrected.Write(Seal(corrected.ToArray()));
             byte[] made = corrected.ToArray();
             // A client already playing from there keeps its file.
             if (!File.Exists(to) || !File.ReadAllBytes(to).AsSpan().SequenceEqual(made)) File.WriteAllBytes(to, made);
             return true;
         }
+
+        /// <summary>
+        /// What the client's program ends with: the MD5 of everything before it in hexadecimal, each letter crossed
+        /// with <see cref="SealKey"/>, and its length in one byte. Once in the world the client works it out again,
+        /// and when it does not match it turns the mouse off for the whole window some seconds later.
+        /// </summary>
+        internal static byte[] Seal(ReadOnlySpan<byte> program)
+        {
+            string sum = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(program)).ToLowerInvariant();
+            var seal = new byte[sum.Length + 1];
+            // The client goes round the key without its last letter.
+            for (int i = 0; i < sum.Length; i++) seal[i] = (byte)(sum[i] ^ SealKey[i % (SealKey.Length - 1)]);
+            seal[^1] = (byte)sum.Length;
+            return seal;
+        }
+
+        private static ReadOnlySpan<byte> SealKey => "A bas les kanigrou !"u8;
 
         /// <summary><c>steps.addStep(new SetDirectionStep(TiphonSprite(_entity), _direction))</c> in <c>EntityDisplayer</c>.</summary>
         internal static ReadOnlySpan<byte> DirectionByStep =>
@@ -167,26 +188,71 @@ namespace Jondo.Unity.Launcher.Setup
         ];
 
         /// <summary>
-        /// The client's texts with the misprints it came with put right, in a copy beside the links. Only the Spanish
-        /// ones have a known misprint: the tutorial window's title says "Turorial".
+        /// The client's texts with the faults they came with put right, in a copy beside the links: the title of the
+        /// Spanish tutorial window says "Turorial", and in every language but French each text that was still to be
+        /// translated (one in eight of the Russian ones) is the English one behind a "[!]" for the translators.
         /// </summary>
         /// <returns>False when there is nothing to correct and the client reads its own.</returns>
         private static bool CorrectedTexts(string client, string folder, string language)
         {
             string name = $"i18n_{language}.d2i";
             string from = Path.Combine(client, "data", "i18n", name), list = Path.Combine(client, "data", "i18n", "data.meta");
-            if (language != "es" || !File.Exists(from) || !File.Exists(list)) return false;
+            if (!File.Exists(from) || !File.Exists(list)) return false;
             byte[] texts = File.ReadAllBytes(from);
             // Every text goes behind its length in two bytes; the same length keeps the file's index right.
             ReadOnlySpan<byte> wrong = "\0\bTurorial"u8, right = "\0\bTutorial"u8;
-            int at = texts.AsSpan().IndexOf(wrong);
-            if (at < 0) return false;
-            right.CopyTo(texts.AsSpan(at));
+            int at = language == "es" ? texts.AsSpan().IndexOf(wrong) : -1;
+            if (at >= 0) right.CopyTo(texts.AsSpan(at));
+            if (!WithoutMarks(texts) && at < 0) return false;
             string corrected = Path.Combine(folder, ".texts");
             Directory.CreateDirectory(corrected);
-            File.WriteAllBytes(Path.Combine(corrected, name), texts);
+            // A client already playing keeps its texts open: the same ones are not written again.
+            string copy = Path.Combine(corrected, name);
+            if (!File.Exists(copy) || !File.ReadAllBytes(copy).AsSpan().SequenceEqual(texts)) File.WriteAllBytes(copy, texts);
             File.Copy(list, Path.Combine(corrected, "data.meta"), overwrite: true);
             return true;
+        }
+
+        /// <summary>
+        /// Takes the "[!]" off the texts of an i18n file, in place. The file ends with an index, (number, offset) pairs
+        /// and then (key, offset) ones, and each offset is that of a text behind its length in two bytes: the new
+        /// length goes over the end of the mark, the offset moves to it, and nothing else changes place.
+        /// </summary>
+        /// <returns>False when no text had it, or that is not an i18n file.</returns>
+        internal static bool WithoutMarks(byte[] texts)
+        {
+            if (texts.Length < 8) return false;
+            int index = BinaryPrimitives.ReadInt32BigEndian(texts);
+            if (index < 4 || index > texts.Length - 4) return false;
+            int numbered = BinaryPrimitives.ReadInt32BigEndian(texts.AsSpan(index)), at = index + 4;
+            if (numbered < 0 || numbered % 8 != 0 || numbered > texts.Length - at) return false;
+            // The same text may be in the index by its number and by its key.
+            var moved = new Dictionary<int, int>();
+            void Unmark(int entry)
+            {
+                int text = BinaryPrimitives.ReadInt32BigEndian(texts.AsSpan(entry));
+                if (!moved.TryGetValue(text, out int now))
+                {
+                    if (text < 4 || text > index - 2) return;
+                    int length = BinaryPrimitives.ReadUInt16BigEndian(texts.AsSpan(text));
+                    if (text + 2 + length > index) return;
+                    var words = texts.AsSpan(text + 2, length);
+                    if (!words.StartsWith("[!]"u8)) return;
+                    int mark = words.Length > 3 && words[3] == ' ' ? 4 : 3;
+                    now = moved[text] = text + mark;
+                    BinaryPrimitives.WriteUInt16BigEndian(texts.AsSpan(now), (ushort)(length - mark));
+                }
+                BinaryPrimitives.WriteInt32BigEndian(texts.AsSpan(entry), now);
+            }
+            for (int end = at + numbered; at < end; at += 8) Unmark(at + 4);
+            while (at <= texts.Length - 2)
+            {
+                at += 2 + BinaryPrimitives.ReadUInt16BigEndian(texts.AsSpan(at));
+                if (at > texts.Length - 4) break;
+                Unmark(at);
+                at += 4;
+            }
+            return moved.Count > 0;
         }
 
         /// <summary>The client's settings with the server and language set; everything else as it came.</summary>

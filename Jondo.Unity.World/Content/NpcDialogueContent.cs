@@ -226,6 +226,12 @@ namespace Jondo.Unity.World.Content
         public int Marks { get; init; }
 
         /// <summary>
+        /// Marks the reply wipes ("unmarks"): Bonoboru shows himself on the statue's nose by one, and a
+        /// wrong answer sends him away until he is looked for again.
+        /// </summary>
+        public IReadOnlyList<int> Unmarks { get; init; } = Array.Empty<int>();
+
+        /// <summary>
         /// A range of marks and a count («marksBelow»: lowest, highest, count): the reply is offered
         /// while fewer than that many of the character's marks fall in the range. The bounty hunter
         /// of Amakna's militia hands over a primaton for each criminal brought to justice, nine at
@@ -443,6 +449,12 @@ namespace Jondo.Unity.World.Content
 
         /// <summary>The NPC's offered food restores life outside combat ("restoresLife").</summary>
         public bool RestoresLife { get; init; }
+
+        /// <summary>What the reply gives has its effects rolled anew each time ("rolls"), as a thing just made.</summary>
+        public bool RollsGift { get; init; }
+
+        /// <summary>The energy this reply costs ("spendsEnergy"), no more than is left; at none, the character dies.</summary>
+        public int SpendsEnergy { get; init; }
 
         /// <summary>
         /// With <see cref="CompletesAll"/>: the reply hands over whatever of its objectives' items is
@@ -1219,15 +1231,16 @@ namespace Jondo.Unity.World.Content
         /// <summary>Whether a reply of this tree does that objective (<see cref="DialogueChoice.Completes"/>).</summary>
         public bool HasReplyFor(int objectiveId)
         {
-            foreach (var line in Lines)
-            {
-                foreach (var choice in line.Choices)
-                {
-                    if (choice.Does(objectiveId)) return true;
-                }
-            }
-            return false;
+            // Asked of every NPC of a subarea for every objective under way. Kept with the lines it was read
+            // from: a copy with others (WithLines) works out its own.
+            var known = _does;
+            if (known == null || !ReferenceEquals(known.Lines, _lines))
+                _does = known = new(_lines, _lines.SelectMany(line => line.Choices).SelectMany(choice => choice.Objectives()).ToHashSet());
+            return known.Objectives.Contains(objectiveId);
         }
+
+        private sealed record WhatItDoes(IReadOnlyList<DialogueLine> Lines, HashSet<int> Objectives);
+        private WhatItDoes? _does;
 
         /// <summary>Whether a line of this tree offers that reply.</summary>
         public bool Offers(long reply)
@@ -1405,7 +1418,7 @@ namespace Jondo.Unity.World.Content
 
             return new DialogueOpening
             {
-                Raw = entry.Clone(),
+                Raw = entry,
                 ExtensionFields = ReadExtensions(entry, push ? KnownPushFields : KnownOpeningFields),
                 Message = Number(entry, "message"),
                 ByBreed = byBreed,
@@ -1507,7 +1520,7 @@ namespace Jondo.Unity.World.Content
 
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(authoredPath));
+                using var doc = ReadAuthoredFile(authoredPath);
                 ReadDocument(doc.RootElement, store, authoredPath, report);
             }
             catch (Exception ex)
@@ -1516,6 +1529,18 @@ namespace Jondo.Unity.World.Content
             }
 
             return store;
+        }
+
+        private static JsonDocument ReadAuthoredFile(string path)
+        {
+            // Avoid transcoding the entire catalogue to UTF-16 and back. Keep the text
+            // reader's BOM detection and replacement behavior for other encodings.
+            byte[] bytes = File.ReadAllBytes(path);
+            if (System.Text.Unicode.Utf8.IsValid(bytes))
+                return JsonDocument.Parse(ContentJsonFormatting.WithoutBom(bytes));
+
+            using var reader = new StreamReader(new MemoryStream(bytes));
+            return JsonDocument.Parse(reader.ReadToEnd());
         }
 
         /// <summary>Reads one exact JSON image, rejecting data the editor cannot safely round-trip.</summary>
@@ -1533,20 +1558,23 @@ namespace Jondo.Unity.World.Content
         {
             var from = Origin.Authored(Path.GetFileName(source));
             if (!root.TryGetProperty("dialogues", out var list)) return;
-            foreach (var entry in list.EnumerateArray())
+            foreach (var item in list.EnumerateArray())
             {
-                int npcId = (int)Number(entry, "npc");
+                int npcId = (int)Number(item, "npc");
                 if (npcId == 0) continue;
-                long mapId = Number(entry, "map");
+                long mapId = Number(item, "map");
                 var key = new NpcDialogueKey(npcId, mapId);
-                if (entry.TryGetProperty("remove", out var gone) && gone.ValueKind == JsonValueKind.True)
+                if (item.TryGetProperty("remove", out var gone) && gone.ValueKind == JsonValueKind.True)
                 {
                     store.Erase(key, from);
                     continue;
                 }
+                // Own one tree after the source document is disposed. Its openings, lines,
+                // choices and extension values can all keep views into that same copy.
+                var entry = item.Clone();
                 store.Put(key, new NpcDialogue
                 {
-                    Raw = entry.Clone(),
+                    Raw = entry,
                     NpcId = npcId,
                     ExtensionFields = ReadExtensions(entry, KnownTreeFields),
                     MapId = mapId,
@@ -1730,6 +1758,33 @@ namespace Jondo.Unity.World.Content
             }
         }
 
+        // Most replies only navigate or advance a quest. Avoid looking up every possible
+        // effect on those. Explicit nulls and any other fields need the full reader below.
+        private static DialogueChoice? ReadBranch(JsonElement choice, long reply)
+        {
+            foreach (var field in choice.EnumerateObject())
+                if (field.Value.ValueKind == JsonValueKind.Null ||
+                    field.Name is not ("reply" or "next" or "quest" or "criterion" or "afterObjective"
+                        or "beforeObjective" or "completes" or "params" or "startsQuest" or "beforeQuest"))
+                    return null;
+
+            return new DialogueChoice
+            {
+                Raw = choice,
+                Reply = reply,
+                Next = Number(choice, "next"),
+                Quest = (int)Number(choice, "quest"),
+                Criterion = Text(choice, "criterion"),
+                AfterObjective = (int)Number(choice, "afterObjective"),
+                BeforeObjective = (int)Number(choice, "beforeObjective"),
+                Completes = (int)Number(choice, "completes"),
+                Parameters = Numbers(choice, "params"),
+                ParameterArgs = ParameterArguments(choice),
+                StartsQuest = (int)Number(choice, "startsQuest"),
+                BeforeQuest = (int)Number(choice, "beforeQuest"),
+            };
+        }
+
         private static DialogueLine[] ReadLines(JsonElement entry, Action<string>? report, int npcId)
         {
             if (!entry.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
@@ -1737,7 +1792,7 @@ namespace Jondo.Unity.World.Content
                 return Array.Empty<DialogueLine>();
             }
 
-            var read = new List<DialogueLine>();
+            var read = new List<DialogueLine>(lines.GetArrayLength());
             foreach (var line in lines.EnumerateArray())
             {
                 long message = Number(line, "message");
@@ -1750,13 +1805,14 @@ namespace Jondo.Unity.World.Content
                 var choices = new List<DialogueChoice>();
                 if (line.TryGetProperty("choices", out var list) && list.ValueKind == JsonValueKind.Array)
                 {
+                    choices.EnsureCapacity(list.GetArrayLength());
                     foreach (var choice in list.EnumerateArray())
                     {
                         long reply = Number(choice, "reply");
                         if (reply == 0) continue;
-                        choices.Add(new DialogueChoice
+                        choices.Add(ReadBranch(choice, reply) ?? new DialogueChoice
                         {
-                            Raw = choice.Clone(),
+                            Raw = choice,
                             Reply = reply,
                             Next = Number(choice, "next"),
                             Quest = (int)Number(choice, "quest"),
@@ -1779,6 +1835,7 @@ namespace Jondo.Unity.World.Content
                             AfterElement = (int)Number(choice, "afterElement"),
                             BeforeElement = (int)Number(choice, "beforeElement"),
                             Marks = (int)Number(choice, "marks"),
+                            Unmarks = Numbers(choice, "unmarks").Select(o => (int)o).ToArray(),
                             MarksBelow = Numbers(choice, "marksBelow").Select(o => (int)o).ToArray(),
                             MarksReached = Numbers(choice, "marksReached").Select(o => (int)o).ToArray(),
                             BuysItem = (int)Number(choice, "buyItem"),
@@ -1848,9 +1905,11 @@ namespace Jondo.Unity.World.Content
                             PhantomPhoenix = Number(choice, "phantom"),
                             Dies = choice.TryGetProperty("dies", out var dies) && dies.ValueKind == JsonValueKind.True,
                             RestoresLife = choice.TryGetProperty("restoresLife", out var restoresLife) && restoresLife.ValueKind == JsonValueKind.True,
+                            RollsGift = choice.TryGetProperty("rolls", out var rolls) && rolls.ValueKind == JsonValueKind.True,
                             Partial = choice.TryGetProperty("partial", out var partial)
                                       && partial.ValueKind == JsonValueKind.True,
                             Forfeits = (int)Number(choice, "forfeits"),
+                            SpendsEnergy = (int)Number(choice, "spendsEnergy"),
                             AlsoGives = Numbers(choice, "alsoGives").Select(o => (int)o).ToArray(),
                             GiftStacks = ReadGiftStacks(choice),
                             AuthoredTrade = ReadQualityTrade(choice),
@@ -1870,7 +1929,7 @@ namespace Jondo.Unity.World.Content
 
                 read.Add(new DialogueLine
                 {
-                    Raw = line.Clone(),
+                    Raw = line,
                     Message = message,
                     ExtensionFields = ReadExtensions(line, KnownLineFields),
                     Choices = choices.ToArray(),
@@ -2199,8 +2258,10 @@ namespace Jondo.Unity.World.Content
                             if (choice.PhantomPhoenix != 0) writer.WriteNumber("phantom", choice.PhantomPhoenix);
                             if (choice.Dies) writer.WriteBoolean("dies", true);
                             if (choice.RestoresLife) writer.WriteBoolean("restoresLife", true);
+                            if (choice.RollsGift) writer.WriteBoolean("rolls", true);
                             if (choice.Partial) writer.WriteBoolean("partial", true);
                             if (choice.Forfeits != 0) writer.WriteNumber("forfeits", choice.Forfeits);
+                            if (choice.SpendsEnergy != 0) writer.WriteNumber("spendsEnergy", choice.SpendsEnergy);
                             if (choice.AlsoGives.Count > 0)
                             {
                                 writer.WriteStartArray("alsoGives");
@@ -2240,6 +2301,7 @@ namespace Jondo.Unity.World.Content
                             if (choice.Dungeon != 0) writer.WriteNumber("dungeon", choice.Dungeon);
                             WriteIds(writer, "stagings", choice.Stagings);
                             WriteIds(writer, "cells", choice.Cells);
+                            WriteIds(writer, "unmarks", choice.Unmarks);
                             writer.WriteEndObject();
                         }
 
@@ -2459,9 +2521,9 @@ namespace Jondo.Unity.World.Content
             "dreamFavor", "dreamPointsPercent", "duel", "endsMutation", "forfeits", "gives", "givesAlteration",
             "qualityTrade", "giftStacks", "givesCount", "givesKamas", "givesOneOf", "giftWeights", "hand", "hidesNpcs", "holds", "holdsCount", "kothRole", "leaves", "marks",
             "marksBelow", "marksReached", "minLevel", "mutation", "next", "otherwise", "params", "partial",
-            "passage", "phantom", "quest", "random", "rearms", "refused", "reply", "restoresLife", "says", "shop", "showsNpc", "sizeOnMap", "stagings", "walksOff",
+            "passage", "phantom", "quest", "random", "rearms", "refused", "reply", "restoresLife", "rolls", "says", "shop", "showsNpc", "sizeOnMap", "spendsEnergy", "stagings", "walksOff",
             "startsQuest", "startsQuestOneOf", "step", "stillWaiting", "sulks", "swears", "takes", "takesAll", "takesAlterations", "takesCount", "takesStack", "teaches",
-            "teachesEmote", "teachesEmotes", "teleport", "teleportBack", "thenLine", "thenNpc", "title", "trade", "tradeCount", "verdict",
+            "teachesEmote", "teachesEmotes", "teleport", "teleportBack", "thenLine", "thenNpc", "title", "trade", "tradeCount", "unmarks", "verdict",
             "waited"
         };
 
@@ -2500,23 +2562,27 @@ namespace Jondo.Unity.World.Content
         {
             "params", "afterObjectives", "waited", "stillWaiting", "marksBelow", "marksReached", "hand",
             "givesOneOf", "giftWeights", "takesAlterations", "alsoShows", "alsoLeaves", "completesAll", "takesAll",
-            "alsoGives", "giftStacks", "compass", "stagings", "cells", "startsQuestOneOf", "alsoStartsQuests", "teachesEmotes", "hidesNpcs",
+            "alsoGives", "giftStacks", "compass", "stagings", "cells", "unmarks", "startsQuestOneOf", "alsoStartsQuests", "teachesEmotes", "hidesNpcs",
         };
         private static readonly HashSet<string> ChoiceStrings = new(StringComparer.Ordinal) { "criterion", "door" };
         private static readonly HashSet<string> ChoiceBooleans = new(StringComparer.Ordinal)
         {
             "afterQuest", "dreamFavor", "leaves", "shop", "teleportBack", "duel", "verdict",
-            "endsMutation", "dies", "partial", "restoresLife", "walksOff", "takesStack",
+            "endsMutation", "dies", "partial", "restoresLife", "rolls", "walksOff", "takesStack",
         };
         private static readonly HashSet<string> ChoiceNullable = new(StringComparer.Ordinal) { "next", "afterObjective" };
 
         private static IReadOnlyDictionary<string, JsonElement> ReadExtensions(JsonElement entry, HashSet<string> known)
         {
-            var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            Dictionary<string, JsonElement>? result = null;
             foreach (var field in entry.EnumerateObject())
-                if (!known.Contains(field.Name) || field.Value.ValueKind == JsonValueKind.Null)
-                    result.Add(field.Name, field.Value.Clone());
-            return result;
+            {
+                string name = field.Name;
+                if (known.Contains(name) && field.Value.ValueKind != JsonValueKind.Null) continue;
+                result ??= new(StringComparer.Ordinal);
+                result.Add(name, field.Value);
+            }
+            return result is null ? System.Collections.ObjectModel.ReadOnlyDictionary<string, JsonElement>.Empty : result;
         }
 
         private static void WriteExtensions(Utf8JsonWriter writer, IReadOnlyDictionary<string, JsonElement> fields,

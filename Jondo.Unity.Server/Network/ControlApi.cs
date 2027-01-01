@@ -83,6 +83,9 @@ namespace Jondo.Unity.Server.Network
                     // ─── With a session ─────────────────────────────────────────────────────
                     // A token the base recognises is needed. The role does not matter: they are things
                     // any player does with his own account.
+                    case Prefijo + "mobedex":
+                        return metodo.Equals("POST",StringComparison.OrdinalIgnoreCase)
+                            ? ConSesion(cuerpo,account=>Mobedex(account,cuerpo)) : Mal(405,"metodo");
                     case Prefijo + "activos": return ConSesion(cuerpo, _ => Activos());
                     case Prefijo + "personajes": return ConSesion(cuerpo, Personajes);
                     case Prefijo + "recordar-token": return RecordarToken(cuerpo);
@@ -111,6 +114,7 @@ namespace Jondo.Unity.Server.Network
                     case Prefijo + "rol": return ConRol(cuerpo, Roles.Administrador,
                         cuenta => CambiarRol(cuerpo, cuenta));
                     case Prefijo + "conectados": return ConRol(cuerpo, Roles.Administrador, Conectados);
+                    case Prefijo + "diagnostic/scenario": return ConRol(cuerpo, Roles.Administrador, _ => DiagnosticScenario(cuerpo));
                     // The administrator's window: his map, what he puts on it and takes off it,
                     // and the jail. See ControlApiWorld.cs.
                     case Prefijo + "mapa": return ConRol(cuerpo, Roles.Administrador, Mapa);
@@ -188,7 +192,11 @@ namespace Jondo.Unity.Server.Network
 
         private static Respuesta ConRol(string cuerpo, int haceFalta, Func<long, Respuesta> hacer)
         {
-            long cuenta = ClientLaunchRegistry.ResolveToken(Texto(cuerpo, "token"));
+            // An administrator's website session opens these too; never the account's own routes, which start clients.
+            string token = Texto(cuerpo, "token");
+            long cuenta = Managers.WebSessionStore.IsWebToken(token)
+                ? Managers.WebSessionStore.Current.Resolve(token, DateTimeOffset.UtcNow)
+                : ClientLaunchRegistry.ResolveToken(token);
             if (cuenta <= 0) return Mal(401, "sesion");
 
             int rol = DatabaseManager.GetAccountRole(cuenta);
@@ -415,6 +423,34 @@ namespace Jondo.Unity.Server.Network
         /// Who is in the world, for whoever is about to give something to one of them: the name
         /// /api/personaje takes, the level, and which of them is the caller's own.
         /// </summary>
+        private static Respuesta Mobedex(long account,string body)
+        {
+            var session=InTheWorld(account);
+            if (session==null || !Managers.OsatopiaDeck.Active) return Mal(404,"offline");
+            // Its bag is read and its team written from this listener thread: take the character's turn.
+            if (!session.UnoCadaVez.Wait(PlazoDelTurno)) return Mal(409,"personaje-ocupado");
+            try { return MobedexOf(session,body); }
+            finally { session.UnoCadaVez.Release(); }
+        }
+
+        private static Respuesta MobedexOf(GameSession session,string body)
+        {
+            using var json=JsonDocument.Parse(body);
+            if (json.RootElement.TryGetProperty("team",out var team))
+            {
+                if (team.ValueKind!=JsonValueKind.Array || team.GetArrayLength()>6 ||
+                    Numero(body,"character")!=session.CharacterId ||
+                    team.EnumerateArray().Any(id=>id.ValueKind!=JsonValueKind.Number || !id.TryGetInt32(out _)))
+                    return Mal(400,"team");
+                if (!Managers.OsatopiaDeck.Select(session,team.EnumerateArray().Select(i=>i.GetInt32()).ToArray()))
+                    return Mal(409,"locked");
+            }
+            return Bien(new { character=session.CharacterId, owned=Managers.OsatopiaDeck.Inventory(session),
+                team=Managers.OsatopiaDeck.Team(session).Select(f=>f.Item).ToArray(),
+                earned=session.State.Achievements?.Earned.ToArray() ?? Array.Empty<int>(),
+                bonus=Managers.OsatopiaSeason.DailyReward() });
+        }
+
         private static Respuesta Conectados(long administrador)
         {
             var conectados = new List<object>();
@@ -432,6 +468,18 @@ namespace Jondo.Unity.Server.Network
                 });
             }
             return Bien(new { conectados });
+        }
+
+        private static Respuesta DiagnosticScenario(string body)
+        {
+            string name = Texto(body, "personaje"), action = Texto(body, "action").Trim();
+            if (action.Length > 160 || action.Any(char.IsControl)) return Mal(400, "action");
+            var session = SessionRegistry.InWorld().FirstOrDefault(candidate =>
+                string.Equals(candidate.State.CharacterName, name, StringComparison.OrdinalIgnoreCase));
+            if (session == null) return Mal(404, "personaje-desconectado");
+            session.DiagnosticAction = action;
+            ActivityJournal.Current.Write("packet.scenario", session.AccountId, session.CharacterId, new { action, session.Id });
+            return Bien(new { action });
         }
 
         /// <summary>How long to wait for the session's turn before giving up on it.</summary>
@@ -465,8 +513,25 @@ namespace Jondo.Unity.Server.Network
             version = Contract.Version,
             // Which client it speaks to: the launcher offers more than one version of the game.
             protocolo = Jondo.Unity.Protocol.Game.Wire.GameCodec.JondoVersion,
+            // Which edition this is, and which ones it has open: the launcher beside it offers them.
+            temporis = TemporisHost.Season,
+            ediciones = TemporisHost.Running,
             proceso = Environment.ProcessId,
+            mods = ActiveMods(),
+            // The games it plays with the data of their own client, and whether it has it.
+            datos = new Dictionary<string, string>
+            {
+                [Launcher.GameVersion.Wakfu.Key] = Wakfu.WakfuFrontend.Worlds,
+                [Launcher.GameVersion.Flash.Key] = Dofus2.Dofus2Frontend.Data,
+            },
         });
+
+        private static Dictionary<string, bool> ActiveMods()
+        {
+            var active = ServerModLoader.Running?.ActiveMods() ?? new(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in ServerSettings.Current.ServedClientMods()) active.TryAdd(name, true);
+            return active;
+        }
 
         private static bool BaseEnPie() => File.Exists(Paths.AuthDb) && File.Exists(Paths.WorldDb);
 
@@ -482,6 +547,8 @@ namespace Jondo.Unity.Server.Network
                 capacidad = SessionRegistry.Capacity,
                 cuantos = cuentas.Count,
                 cuentas,
+                // Those of the 2.07 client, which starts with no launch of ours: whoever is to close the server has to know of them.
+                clasicos = Dofus2.Dofus2World.People.Select(player => player.Connection.AccountId).Distinct().ToArray(),
             });
         }
 
@@ -502,7 +569,9 @@ namespace Jondo.Unity.Server.Network
         private static Respuesta Personajes(long cuenta)
         {
             var suyos = new List<object>();
-            foreach (var personaje in DatabaseManager.GetCharactersByAccountId(cuenta))
+            // Those of the 2.07 client too, which are kept in a database of their own.
+            var antiguos = Dofus2.Dofus2Frontend.Running ? Dofus2.Dofus2Roster.Of(cuenta) : [];
+            foreach (var personaje in DatabaseManager.GetCharactersByAccountId(cuenta).Concat(antiguos))
             {
                 suyos.Add(new
                 {
@@ -546,6 +615,8 @@ namespace Jondo.Unity.Server.Network
             {
                 return Bien(new { bien = false, motivo = fallo });
             }
+            if (!DatabaseManager.IsAccountActive(cuenta.Id))
+                return Bien(new { bien = false, motivo = "This account is not active yet: an administrator has to activate it." });
 
             string token = Guid.NewGuid().ToString("N");
             DatabaseManager.SetGameToken(cuenta.Id, token);
@@ -574,8 +645,9 @@ namespace Jondo.Unity.Server.Network
             string apodo = Texto(cuerpo, "apodo");
             if (ip.Length == 0) ip = Contract.LocalIp;
 
-            bool bien = DatabaseManager.RegisterNewAccount(usuario, clave, apodo, ip, out string fallo);
-            return Bien(new { bien, motivo = fallo });
+            bool activo = ServerSettings.Current.NewAccountsActive;
+            bool bien = DatabaseManager.RegisterNewAccount(usuario, clave, apodo, ip, out string fallo, active: activo);
+            return Bien(new { bien, motivo = fallo, activo });
         }
 
         /// <summary>
@@ -617,11 +689,13 @@ namespace Jondo.Unity.Server.Network
 
             try
             {
-                var lanzamiento = ClientLaunchRegistry.Register(cuenta, token, Guid.NewGuid().ToString("N"), idioma, ip);
+                var lanzamiento = ClientLaunchRegistry.Register(cuenta, token, Guid.NewGuid().ToString("N"), idioma, ip,
+                                                                 TemporisHost.PortsForClient(Numero(cuerpo, "portOffset")));
                 return Bien(new
                 {
                     bien = true,
                     instancia = lanzamiento.InstanceId,
+                    temporis = TemporisHost.Season,
                     hash = lanzamiento.Hash,
                     cuenta,
                     rol = DatabaseManager.GetAccountRole(cuenta),

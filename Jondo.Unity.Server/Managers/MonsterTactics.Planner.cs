@@ -825,6 +825,11 @@ namespace Jondo.Unity.Server.Managers
                 // Aimed at a portal, it goes through the network: cast from the way out, landing
                 // beyond it, grown by the network's bonus, the masks' «R» told so.
                 var through = step.Spell.HasRows ? ThroughPortals(Board, step.Spell, bot, step.From, step.TargetCell) : null;
+                if (through is { Landing: < 0 })
+                {
+                    rows = Array.Empty<SpellEffect>();
+                    through = null;
+                }
                 if (through != null)
                 {
                     _boost = (100 + through.Value.Bonus) / 100.0;
@@ -1183,15 +1188,14 @@ namespace Jondo.Unity.Server.Managers
                                 foreach (var trigger in waits) Arm(who, caster, trigger, row);
                         continue;
                     }
-                    if (row.Probabilidad > 0 && row.Probabilidad < 50) continue;
+                    // The three 33% seed rows vary the grade. All of them replace the zombie.
+                    if (row.Probabilidad > 0 && row.Probabilidad < 50 && !IsDremoanSeed(row)) continue;
                     int id = row.EffectId;
 
                     if (id is KillsAndReplaces or KillsAndReplacesBySummon)
                     {
-                        // A creature of its own side turned into another: the tree goes, the doll
-                        // comes out on its cell (EffectEngine, MataYReemplaza).
                         if (summoned || row.DiceNum <= 0) continue;
-                        var replaced = Reached(row, caster, from, aim).FirstOrDefault(w => w.TeamId == caster.TeamId && w.EsInvocado);
+                        var replaced = Reached(row, caster, from, aim).FirstOrDefault(w => CanReplace(caster, row, w));
                         if (replaced == null) continue;
                         int where = replaced.CellId;
                         Set(replaced, f => f.CurrentHP, (f, v) => f.CurrentHP = v, 0);
@@ -1352,7 +1356,8 @@ namespace Jondo.Unity.Server.Managers
                         var element = ElementOf(id, caster);
                         foreach (var who in reached)
                         {
-                            double blow = Shielded(caster, from, who) ? 0 : Blow(dice, element, caster, who) * _boost;
+                            double blow = Shielded(caster, from, who) ? 0
+                                : (_network >= 0 ? Blow(dice, element, _monster, who, _network) : Blow(dice, element, caster, who)) * _boost;
                             if (who.TeamId != _monster.TeamId) Hurt(who, blow);
                             else
                             {
@@ -1366,11 +1371,18 @@ namespace Jondo.Unity.Server.Managers
                         continue;
                     }
 
-                    if (id == EffectSupport.FireHeal || id == EffectSupport.HealPercent)
+                    if (id is EffectSupport.FireHeal or EffectSupport.HealPercent or EffectSupport.FlatHeal)
                     {
                         foreach (var who in reached)
-                            Heal(who, _boost * (id == EffectSupport.HealPercent ? who.MaxHP * Average(row) / 100.0
-                                                                              : Average(row) * (100 + Math.Max(0, caster.Intelligence)) / 100.0));
+                        {
+                            double healed = id switch
+                            {
+                                EffectSupport.HealPercent => who.MaxHP * Average(row) / 100.0,
+                                EffectSupport.FlatHeal => Average(row),
+                                _ => Average(row) * (100 + Math.Max(0, caster.Intelligence)) / 100.0,
+                            };
+                            Heal(who, _boost * healed);
+                        }
                         continue;
                     }
 
@@ -1398,11 +1410,14 @@ namespace Jondo.Unity.Server.Managers
                     {
                         // Each bomb reached casts its own explosion (EffectEngine, ActivarBomba).
                         if (depth >= SubCastDepth) continue;
-                        foreach (var bomb in BombChain(Board.Fighters.Concat(_summoned).Distinct(), reached))
+                        foreach (var (bomb, combo) in BombChain(Board.Fighters.Concat(_summoned).Distinct(), reached))
                         {
                             int explosion = Bombs.Explosion(bomb.MonsterId);
                             if (explosion == 0 || !bomb.IsAlive) continue;
+                            int before = _network;
+                            _network = combo;
                             Rows(explosion, SpellEffects.De(explosion, Math.Max(1, bomb.GradeIndex)), bomb, bomb.CellId, bomb.CellId, depth + 1);
+                            _network = before;
                         }
                         continue;
                     }
@@ -1425,6 +1440,9 @@ namespace Jondo.Unity.Server.Managers
                     }
                 }
             }
+
+            /// <summary>The combos of the network whose explosions are being played, in percent; -1 outside one.</summary>
+            private int _network = -1;
 
             // ─── The bot's bomb walls ───────────────────────────────────────────────────
 
@@ -1490,16 +1508,14 @@ namespace Jondo.Unity.Server.Managers
 
             /// <summary>
             /// A wall's blow on one standing in it, cast in the bot's name at the wall's grade, and
-            /// grown by half the combo of the bombs holding it up -- «los muros se benefician de la
-            /// mitad del combo», the highest of them (FightHandler, THE COMBO).
+            /// grown by half the combos of the bombs holding it up, added up (Combo.PercentOfWall).
             /// </summary>
             private void WallHits(Fighter who, int spell)
             {
                 double before = Foes(Board, _monster).Sum(e => e.CurrentHP);
                 int life = who.CurrentHP;
                 Rows(spell, SpellEffects.De(spell, WallGrade), _monster, _monster.CellId, who.CellId, 1, immediate: true);
-                var wall = BombWalls.Covering(Board.Fighters.Concat(_summoned).Distinct().ToList(), _monster, who.CellId);
-                int combo = wall == null ? 0 : wall.Bombs.Max(Combo.PercentOf) / 2;
+                double combo = Combo.PercentOfWall(Board.Fighters.Concat(_summoned).Distinct().ToList(), _monster, who.CellId);
                 if (combo > 0 && who.CurrentHP < life) Hurt(who, (life - who.CurrentHP) * combo / 100.0);
                 double after = Foes(Board, _monster).Sum(e => e.CurrentHP);
                 double was = HookDamage;

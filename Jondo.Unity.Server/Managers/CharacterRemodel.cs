@@ -1,4 +1,5 @@
 using Jondo.Unity.Protocol.Game;
+using Jondo.Unity.Server.Database;
 using Microsoft.Data.Sqlite;
 
 namespace Jondo.Unity.Server.Managers;
@@ -149,12 +150,12 @@ public static class CharacterRemodel
             if (PendingOf(connection, transaction, characterId) != change) return false;
             using var update = connection.CreateCommand();
             update.Transaction = transaction;
-            update.CommandText = """
+            update.CommandText = $"""
                 UPDATE Characters SET Name=$name, Breed=$breed, Sex=$sex, HeadId=$head,
                     Color1=$c1, Color2=$c2, Color3=$c3, Color4=$c4, Color5=$c5, Color6=$c6
                 WHERE Id=$id AND AccountId=$account AND ServerId=$server
                     AND Breed=$oldBreed AND Sex=$oldSex AND Level=$oldLevel
-                    AND NOT EXISTS (SELECT 1 FROM Characters WHERE Name=$name COLLATE NOCASE AND Id<>$id);
+                    AND NOT EXISTS (SELECT 1 FROM Characters WHERE {NameFunctions.Alike} AND Id<>$id);
                 """;
             update.Parameters.AddWithValue("$id", characterId);
             update.Parameters.AddWithValue("$account", accountId);
@@ -181,8 +182,24 @@ public static class CharacterRemodel
                 stats.Parameters.AddWithValue("$id", characterId);
                 stats.Parameters.AddWithValue("$points", CharacteristicRules.TotalCapitalForLevel(character.Level));
                 stats.ExecuteNonQuery();
-                foreach (string table in new[] { "CharacterSpellChoices", "CharacterSpellBar", "CharacterSpellBarLevel", "KoliseoRatings" })
+                foreach (string table in new[] { "CharacterSpellChoices", "CharacterSpellBar", "CharacterSpellBarLevel" })
                     DeleteIfPresent(connection, transaction, table, characterId);
+                // The new class starts placement again in every mode. BestLeague, the
+                // season identifier and the win counters belong to the character.
+                if (HasTable(connection, transaction, "KoliseoRatings"))
+                {
+                    using var placement = connection.CreateCommand();
+                    placement.Transaction = transaction;
+                    placement.CommandText = """
+                        UPDATE KoliseoRatings SET Rating=$rating, League=$none, PlacementLeft=$placements
+                        WHERE CharacterId=$id;
+                        """;
+                    placement.Parameters.AddWithValue("$rating", KoliseoLadder.StartingRating(character.Level));
+                    placement.Parameters.AddWithValue("$none", KoliseoLeagues.None);
+                    placement.Parameters.AddWithValue("$placements", KoliseoLadder.PlacementFights);
+                    placement.Parameters.AddWithValue("$id", characterId);
+                    placement.ExecuteNonQuery();
+                }
                 // Keep saved builds and their equipment; a former class's spell layout is obsolete.
                 if (HasTable(connection, transaction, "CharacterPresets"))
                 {
@@ -234,10 +251,10 @@ public static class CharacterRemodel
             update.Transaction = transaction;
             // Unallowed model fields are deliberately ignored. Even a forged remodel mask
             // cannot change this character's appearance, class, progression or saved builds.
-            update.CommandText = """
+            update.CommandText = $"""
                 UPDATE Characters SET Name=$name
                 WHERE Id=$id AND AccountId=$account AND ServerId=$server AND Name=$oldName
-                    AND NOT EXISTS (SELECT 1 FROM Characters WHERE Name=$name COLLATE NOCASE AND Id<>$id);
+                    AND NOT EXISTS (SELECT 1 FROM Characters WHERE {NameFunctions.Alike} AND Id<>$id);
                 """;
             update.Parameters.AddWithValue("$id", character.Id);
             update.Parameters.AddWithValue("$account", accountId);
@@ -304,7 +321,7 @@ public static class CharacterRemodel
 
     private static SqliteConnection Open()
     {
-        var connection = new SqliteConnection(DatabaseManager.WorldConnectionString);
+        var connection = new SqliteConnection(DatabaseManager.WorldConnectionString).WithNames();
         connection.Open();
         return connection;
     }

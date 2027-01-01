@@ -3,6 +3,7 @@
        out only while its owner turns «Open world (experimental)» on in Settings; Ctrl+F9 in game. -->
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
+    <JondoClientMod>true</JondoClientMod>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -19,6 +20,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="**/*.cs" Condition="'$(JondoProtocolTarget)' == '3.8.2.5'" />
+    <Compile Include="December/**/*.cs" Condition="'$(JondoProtocolTarget)' == '3.8.2.5'" />
+    <Compile Remove="December/**/*.cs" Condition="'$(JondoProtocolTarget)' != '3.8.2.5'" />
     <Reference Include="$(DofusClientDir)\MelonLoader\net6\*.dll">
       <Private>false</Private>
     </Reference>
@@ -30,6 +34,12 @@
   <!-- Stage the DLL for release packaging (it goes to the server's mods folder). -->
   <Target Name="StageClientDll" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="StageClientMod" AfterTargets="Build" Condition="'$(StageClientMod)' == 'true'">
+    <Copy SourceFiles="$(TargetPath);$(MSBuildProjectDirectory)\manifest.json"
+          DestinationFiles="$(MSBuildProjectDirectory)\..\mods\JondoOpenWorld.dll;$(MSBuildProjectDirectory)\..\mods\JondoOpenWorld.manifest.json"
+          SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="DesplegarMod" AfterTargets="Build"

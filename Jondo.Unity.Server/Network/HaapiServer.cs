@@ -79,7 +79,7 @@ namespace Jondo.Unity.Server.Network
         /// exactly the same; they are simply not logged.
         /// </summary>
         private static bool EsLatido(string path)
-            => path == Contract.Prefijo + "estado" || path == Contract.Prefijo + "activos"
+            => WebApi.Handles(path) || path == Contract.Prefijo + "estado" || path == Contract.Prefijo + "activos"
                // Reading the log, or a headless client's frames, writes nothing to it: a tool that
                // polls them would otherwise read mostly its own polling.
                || path == Contract.Prefijo + "test/logs" || path == Contract.Prefijo + "test/headless/frames";
@@ -155,7 +155,18 @@ namespace Jondo.Unity.Server.Network
             var req = ctx.Request;
             var resp = ctx.Response;
             string path = req.Url?.AbsolutePath ?? "/";
-            string clientIp = req.RemoteEndPoint.Address.ToString();
+            string clientIp = TrustedProxies.Current.ClientOf(req.RemoteEndPoint.Address, req.Headers["X-Forwarded-For"]);
+            if (req.HttpMethod == "GET" && path.StartsWith("/ascension/seed.", StringComparison.Ordinal)
+                && path.EndsWith(".png", StringComparison.Ordinal) && Mods.AscensionMod.Enabled)
+            {
+                using var icon = typeof(Mods.AscensionMod).Assembly.GetManifestResourceStream("Jondo.Ascension.png")!;
+                resp.ContentType = "image/png";
+                resp.ContentLength64 = icon.Length;
+                resp.Headers["Cache-Control"] = "public, max-age=86400";
+                await icon.CopyToAsync(resp.OutputStream);
+                resp.Close();
+                return;
+            }
             bool latido = EsLatido(path);
             if (path != "/" && !latido)
             {
@@ -212,6 +223,20 @@ namespace Jondo.Unity.Server.Network
                 return;
             }
 
+            if (WebApi.Handles(path))
+            {
+                var web = await WebApi.RespondAsync(WebApi.Read(req.HttpMethod, path, req.QueryString,
+                    req.Headers["Authorization"], body, clientIp));
+                byte[] webBody = System.Text.Encoding.UTF8.GetBytes(web.Json);
+                resp.StatusCode = web.Status;
+                resp.ContentType = "application/json; charset=utf-8";
+                resp.Headers["Cache-Control"] = "no-store";
+                resp.ContentLength64 = webBody.Length;
+                await resp.OutputStream.WriteAsync(webBody);
+                resp.Close();
+                return;
+            }
+
             var deControl = ControlApi.Responder(path, req.HttpMethod, body, clientIp, clientMods, modRoutes);
             if (deControl != null)
             {
@@ -262,7 +287,7 @@ namespace Jondo.Unity.Server.Network
                     return;
                 }
                 long accountId = ResolveRequestAccount(req, body);
-                string json = RouteHaapi(path, req.HttpMethod, body, accountId);
+                string json = RouteHaapi(path, req.HttpMethod, body, accountId, req.QueryString[Launcher.LaunchPorts.OffsetQuery]);
                 byte[] buf = System.Text.Encoding.UTF8.GetBytes(json);
                 resp.StatusCode = 200;
                 resp.ContentType = "application/json; charset=utf-8";
@@ -368,12 +393,12 @@ namespace Jondo.Unity.Server.Network
             resp.OutputStream.Close();
         }
 
-        private static string RouteHaapi(string path, string method, string body, long accountId)
+        internal static string RouteHaapi(string path, string method, string body, long accountId, string? portOffset = null)
         {
             if (method == "OPTIONS") return "{}";
 
             if (method == "GET" && path == "/config/dofus3.json")
-                return Dofus3ConfigResponse();
+                return Dofus3ConfigResponse(TemporisHost.PortsForClient(Launcher.LaunchPorts.ReadOffset(portOffset)));
 
             if (method == "POST" && (path == "/json/Ankama/v5/Api/Connect" || path == "/json/Ankama/v5/Account/ApiKey" || path == "/json/Ankama/v5/Account/CreateApiKey"))
                 return TokenResponse(accountId);
@@ -389,6 +414,11 @@ namespace Jondo.Unity.Server.Network
 
             if (method == "POST" && path == "/json/Ankama/v5/Game/SelectServer")
                 return SelectServerResponse(accountId);
+
+            // The polls and the news of the game are lists: with an object in their place the client
+            // logs an error for each on every login. There are none here.
+            if (method == "GET" && (path == "/json/Ankama/v5/Cms/PollInGame/Get" || path == "/json/Ankama/v5/Cms/Items/GetFeeds"))
+                return "[]";
 
             // Return a tolerant empty JSON response for any other unhandled endpoint
             // (e.g. telemetries like SendEvent) to prevent client-side promise rejection crashes.
@@ -429,20 +459,21 @@ namespace Jondo.Unity.Server.Network
         /// that in every real capture carries character records and nothing else. The real account
         /// holds ten characters across six servers with the button ACTIVE.
         /// </remarks>
-        internal static string Dofus3ConfigResponse() => $$"""
+        /// <param name="ports">The loopback ports of the client that asks (<see cref="TemporisHost.PortsForClient(long)"/>).</param>
+        internal static string Dofus3ConfigResponse(Launcher.LaunchPorts ports) => $$"""
         {
             "gameAppId": 1,
             "connectionHosts": [
-                "JMBouftou:127.0.0.1:{{Launcher.ClientPorts.Game}}"
+                "JMBouftou:127.0.0.1:{{ports.Game}}"
             ],
             "buildType": "release",
             "chatAppId": 99,
             "chatServerHost": "127.0.0.1",
-            "chatServerPort": {{Launcher.ClientPorts.Chat}},
+            "chatServerPort": {{ports.Chat}},
             "versionFileUrl": "",
-            "haapiAnkamaUrl": "{{Launcher.ClientPorts.HaapiUrl}}/json/Ankama/v5/",
-            "haapiDofusUrl": "{{Launcher.ClientPorts.HaapiUrl}}/json/Dofus/v3/",
-            "shopiDofusUrl": "{{Launcher.ClientPorts.HaapiUrl}}/json/Shop/v1",
+            "haapiAnkamaUrl": "{{ports.HaapiUrl}}/json/Ankama/v5/",
+            "haapiDofusUrl": "{{ports.HaapiUrl}}/json/Dofus/v3/",
+            "shopiDofusUrl": "{{ports.HaapiUrl}}/json/Shop/v1",
             "webShopDofusUrl": "https://store.ankama.com/",
             "gamesActivityDescriptorUrl": "https://launcher.cdn.ankama.com/configs/useractivities.json",
             "avatarUrlFormat": "https://avatar.ankama.lan/users/{0}.png",
@@ -453,7 +484,7 @@ namespace Jondo.Unity.Server.Network
                 "client_override": "es"
             },
             "login": {
-                "ports": [{{Launcher.ClientPorts.Game}}],
+                "ports": [{{ports.Game}}],
                 "hosts": ["127.0.0.1"]
             }
         }
@@ -511,7 +542,7 @@ namespace Jondo.Unity.Server.Network
             var characters = DatabaseManager.GetCharactersByAccountId(accountId);
 
             var servers = new List<object>();
-            foreach (var server in DatabaseManager.GetServers())
+            foreach (var server in DatabaseManager.ServersShownTo(DatabaseManager.GetServers(), characters))
             {
                 int charactersOnServer = 0;
                 foreach (var c in characters)
@@ -545,7 +576,7 @@ namespace Jondo.Unity.Server.Network
             return System.Text.Json.JsonSerializer.Serialize(new
             {
                 token = token,
-                server = new { host = "127.0.0.1", port = Launcher.ClientPorts.Game }
+                server = new { host = "127.0.0.1", port = ClientLaunchRegistry.PortsOf(accountId).Game }
             });
         }
 
@@ -584,7 +615,7 @@ namespace Jondo.Unity.Server.Network
             return System.Text.Json.JsonSerializer.Serialize(new
             {
                 token,
-                server = new { host = "127.0.0.1", port = Launcher.ClientPorts.Game }
+                server = new { host = "127.0.0.1", port = ClientLaunchRegistry.PortsOf(accountId).Game }
             });
         }
 

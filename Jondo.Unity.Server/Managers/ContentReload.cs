@@ -17,20 +17,24 @@ namespace Jondo.Unity.Server.Managers
         public static long Run()
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            Managers.MonsterCatalogue.Forget();
             Managers.NpcDialogues.Reload();
             Managers.Npcs.Initialize();
-            Managers.DungeonDoor.Initialize();
+            var replyTexts = Managers.NpcReplyTexts.Load();
+            Managers.DungeonDoor.Initialize(replyTexts);
             Managers.Expeditions.Initialize();
-            Managers.Bankers.Initialize();
+            Managers.Bankers.Initialize(replyTexts);
             Managers.Quests.ReloadContent();
             Managers.NpcFights.Forget();
             Managers.ScriptedElementHarvests.ForgetDefinitions();
             Managers.NpcHarvests.ForgetContent();
             Managers.FollowerLifetimes.Forget();
             Managers.ItemLifetimes.Forget();
+            Managers.BoundItems.Forget();
             Managers.BlessingRule.Forget();
             Handlers.NpcBarterHandler.Forget();
             Managers.MapStagings.Forget();
+            Managers.SourceMemoryFlames.Forget();
             Managers.PlateGates.Forget();
             Managers.InteractiveTriggers.Forget();
             Managers.DimensionDungeons.Forget();
@@ -63,7 +67,10 @@ namespace Jondo.Unity.Server.Managers
             Managers.RecurringCurses.Reload();
             Managers.ItemGains.Reload();
             Managers.ItemUses.Reload();
+            Managers.TiredItems.Reload();
+            Managers.NpcWanderers.Reload();
             Managers.AlterationSpells.Reload();
+            Managers.OpeningSpells.Reload();
             Managers.MapPlacements.Reload();
             Managers.MonsterPartyGrades.Reload();
             Managers.Cosmetics.ReloadLostAppearances();

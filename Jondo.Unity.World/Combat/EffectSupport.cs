@@ -81,6 +81,12 @@ namespace Jondo.Unity.World.Combat
         public const int Throw = 51;
 
         /// <summary>
+        /// The one carried set down without a throw: "jwe 52" with him and the cell, behind the death of
+        /// the bamboo that carried the Pandawa in «resto hechizos pandawa-variantes».
+        /// </summary>
+        public const int Drop = 52;
+
+        /// <summary>
         /// The two states of a carry: 3 on the one carrying, 8 on the one carried. Read off
         /// Pinzas, whose cast condition is "HS=3|HS!8" -- may throw while carrying, may pick up
         /// while not carried -- and whose pick-up carries "*e3" (the caster is not carrying) and
@@ -251,9 +257,19 @@ namespace Jondo.Unity.World.Combat
         /// 2844, "#1% vitalidad" on characteristic 130: the Gigalodón's Pensamientos Oscuros, +20 %
         /// to +200 %. Applied as 1078, a percentage of the maximum life, but it raises the life the
         /// monster has as well: it is cast on a monster at full life, and the guides' "+200 %
-        /// vitality" is a monster with three times the life, not one at a third of it.
+        /// vitality" is a monster with three times the life, not one at a third of it. Cast again,
+        /// each one counts from the life without the others, as 1078's do.
         /// </summary>
         public const int VitalityPercentBoost = 2844;
+
+        /// <summary>
+        /// 2845, "-#1% vitalidad" on the same characteristic: 2844 the other way. Each one is worth
+        /// its share of the life without the others, so five of 20 % are the whole of it -- and that
+        /// kills: Uwabami (6335) wears the invulnerable state for good, and the 20 % he loses for
+        /// each of his bottles the character breaks (17205) is the only way the data gives to beat
+        /// him, as each bottle he eats costs the character the same.
+        /// </summary>
+        public const int VitalityPercentLoss = 2845;
         public const int VitalityFlatMalus = 153;
 
         /// <summary>
@@ -349,6 +365,9 @@ namespace Jondo.Unity.World.Combat
         /// </remarks>
         public const int FireHeal = 108;
 
+        /// <summary>407, an amount of HP independent of the caster's characteristics and +heals.</summary>
+        public const int FlatHeal = 407;
+
         /// <summary>Heal a percentage of maximum life.</summary>
         public const int HealPercent = 1109;
 
@@ -392,7 +411,7 @@ namespace Jondo.Unity.World.Combat
                 AddState, RemoveState,
                 CastSpell, TriggerSpell, NearestTargetExecuteSpell,
                 RemoveSpellEffects, ChangeLook, ChangeAppearance, ProposesChoice,
-                Summon, FireHeal, HealPercent, HealsTheAttacker, Kill,
+                Summon, FireHeal, FlatHeal, HealPercent, HealsTheAttacker, Kill,
                 DisableState,
                 PrisonGlyph, PreviewMark, DispelPreviewMarks, DispelGlyphsOnCell, CasterFollowsTarget,
                 TeleportFacing, EnableCell, DisableCell, SpellImmunity,

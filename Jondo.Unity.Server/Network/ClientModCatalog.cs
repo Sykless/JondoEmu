@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Jondo.Unity.Launcher;
 using Jondo.Unity.Server.Mods;
 
@@ -9,11 +10,15 @@ internal sealed class ClientModCatalog
     internal sealed record Asset(string Directory, string RelativePath)
     {
         public string Name => Path.GetFileName(RelativePath);
+        public string? Id { get; init; }
+        public Dictionary<string, string>? Description { get; init; }
+        public Dictionary<string, string>? Title { get; init; }
     }
 
     private readonly List<Asset> _ordered = [];
     private readonly Dictionary<string, Asset> _downloads = new(StringComparer.Ordinal);
     private readonly string? _orderError;
+    private readonly HashSet<string> _told = new(StringComparer.OrdinalIgnoreCase);
 
     public ClientModCatalog(string directory, IReadOnlyList<string> names, IReadOnlyList<Asset>? packageAssets = null)
     {
@@ -77,15 +82,68 @@ internal sealed class ClientModCatalog
         foreach (Asset asset in _ordered)
         {
             using FileStream? file = OpenFile(asset);
-            if (file == null) continue;
+            if (file == null || !Fits(asset, file)) continue;
 
             if (entries.Count == ClientModManifest.MaxEntries)
                 throw new InvalidDataException($"Client mod order exceeds {ClientModManifest.MaxEntries} available DLLs.");
 
-            entries.Add(new ClientModEntry(asset.Name, file.Length, Convert.ToHexStringLower(SHA256.HashData(file))));
+            Asset metadata = ReadStandaloneMetadata(asset);
+            entries.Add(new ClientModEntry(asset.Name, file.Length, Convert.ToHexStringLower(SHA256.HashData(file)),
+                metadata.Id, metadata.Description, metadata.Title));
         }
 
         return new ClientModManifest(entries.ToArray());
+    }
+
+    /// <summary>The client a mod's DLL was built for when it is not the one this server speaks to; null when it serves or is not there.</summary>
+    /// <param name="server">The version of that server, when it is not this one.</param>
+    internal static string? OtherClientOf(string path, GameVersion? server = null)
+    {
+        try
+        {
+            return File.Exists(path) && ClientModTarget.Of(path) is { } client && !(server ?? GameVersion.Compiled).Supports(client) ? client : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // The game's names are others in every client: a mod built for another one only breaks there.
+    private bool Fits(Asset asset, FileStream file)
+    {
+        if (ClientModTarget.Of(file) is not { } client || GameVersion.Compiled.Supports(client)) return true;
+        lock (_told)
+            if (_told.Add(asset.Name))
+                Console.WriteLine($"[Control] {asset.Name} was built for the client {client}: it is not given to {GameVersion.Compiled.Client}.");
+        return false;
+    }
+
+    private static Asset ReadStandaloneMetadata(Asset asset)
+    {
+        if (asset.Id != null || asset.RelativePath != asset.Name) return asset;
+        string path = Path.Combine(asset.Directory, Path.ChangeExtension(asset.RelativePath, ".manifest.json"));
+        if (!File.Exists(path)) return asset;
+        try
+        {
+            if (IsLink(path) || new FileInfo(path).Length > ClientModManifest.MaxManifestBytes)
+                throw new InvalidDataException("Invalid standalone client mod manifest.");
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            var manifest = document.RootElement;
+            if (!string.Equals(manifest.GetProperty("id").GetString(), asset.Name, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("A standalone client mod id must match its DLL filename.");
+            return asset with
+            {
+                Id = asset.Name,
+                Description = manifest.TryGetProperty("description", out var description)
+                    ? description.Deserialize<Dictionary<string, string>>() : null,
+                Title = manifest.TryGetProperty("settings", out var settings) && settings.ValueKind == JsonValueKind.Object
+                    && settings.TryGetProperty("title", out var title) ? title.Deserialize<Dictionary<string, string>>() : null,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+            or InvalidOperationException or KeyNotFoundException)
+        {
+            Console.WriteLine($"[Control] Could not read client mod metadata '{path}': {ex.Message}");
+            return asset;
+        }
     }
 
     public FileStream? OpenDownload(string? name)

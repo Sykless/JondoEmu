@@ -88,7 +88,7 @@ namespace Jondo.Unity.Tests.Quests
         }
 
         [Fact]
-        public void Only_calendar_activities_Vulkania_clan_tasks_and_documented_Kwismas_exceptions_override_repetition()
+        public void Only_documented_seasonal_and_calendar_exceptions_override_repetition()
         {
             if (!File.Exists(Paths.QuestsJson)) return;
             var book = new QuestCatalogue();
@@ -101,9 +101,17 @@ namespace Jondo.Unity.Tests.Quests
                 int type = row.TryGetProperty("repeatType", out var rt) ? rt.GetInt32() : 0;
                 int limit = row.TryGetProperty("repeatLimit", out var rl) ? rl.GetInt32() : 0;
                 // 496 follows the daily orders, 712 waits 24 hours and 857 is a repeatable race.
+                // Edgar uses the weekly guild mission instead of a daily reset. Anniversary missions and the
+                // Kolossium captures also allow a new run during their event.
                 Assert.Equal(quest.Id == 496 ? 1 : type, quest.RepeatType);
+                if (quest.Id == 2546)
+                {
+                    Assert.Equal(0, quest.RepeatType);
+                    Assert.Contains("Nf!508", quest.Criterion);
+                }
+                bool eventTask = quest.Id is 2096 or 2100 or 2102 or 2103 or 2104 or 2105 or 2501 or 2514 or 2546;
                 bool clanTask = quest.Id is 926 or 927 or 928 or 929 or 930 or 931 or 932 or 933 or 937;
-                Assert.Equal(type > 0 || limit > 1 || activities.Contains(quest.Id) || clanTask
+                Assert.Equal(type > 0 || limit > 1 || activities.Contains(quest.Id) || clanTask || eventTask
                     || quest.Id is 496 or 712 or 857, quest.Repeatable);
             }
             foreach (int id in activities)

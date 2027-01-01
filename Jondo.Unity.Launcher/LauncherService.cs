@@ -52,6 +52,10 @@ namespace Jondo.Unity.Launcher
 
             /// <summary>The protocol it speaks; a server from before it said so speaks the usual one.</summary>
             public string Protocol { get; set; } = GameVersion.Stable.Protocol;
+
+            /// <summary>The Temporis editions this machine's own server says it has open.</summary>
+            public int[] Editions { get; set; } = [];
+            public Dictionary<string, bool>? Mods { get; set; }
         }
 
         // ─── Operations ─────────────────────────────────────────────────────────
@@ -357,7 +361,9 @@ namespace Jondo.Unity.Launcher
                     };
                 }
                 var game = UI.LauncherPreferences.GameVersion;
+                var ports = LaunchPorts.At(TemporisEditions.OffsetOf(UI.LauncherPreferences.ServerForRun.Edition));
                 if (game.IsFlash) return LaunchFlash(clientPath, token);
+                if (game.IsWakfu) return LaunchWakfu(clientPath, token ?? "");
                 var installation = new ClientInstallation(clientPath);
                 // Without mods to send it here, the client's own settings do.
                 if (!game.UsesClientMods && installation.Setting("ConfigUrl") != ClientInstallation.ConfigUrl) installation.Configure();
@@ -380,13 +386,14 @@ namespace Jondo.Unity.Launcher
                     };
                 }
 
-                var modPlan = game.UsesClientMods
+                // A version played without the emulator's mods may have come with its own, built for its client.
+                string? ownMod = installation.IsWindows && installation.HasMelonLoader ? Setup.VersionSetup.OwnModRoot(game) : null;
+                string modRoot = ownMod ?? Paths.Root;
+                var modPlan = Setup.VersionSetup.UsesBundledMods(game) || (ownMod != null && Setup.VersionSetup.HasModLoader(ownMod))
                     ? ClientModSync.Prepare(UI.LauncherPreferences.ServerAddress, installation,
-                        UI.LauncherPreferences.NativeClientModsEnabled, approveMods)
+                        ownMod == null && UI.LauncherPreferences.NativeClientModsEnabled, approveMods, game, modRoot)
                     : null;
                 bool preloadNativeMods = modPlan != null && !installation.IsWindows;
-                // A version played without the emulator's mods may have come with one of its own.
-                string? ownMod = installation.IsWindows && installation.HasMelonLoader ? Setup.VersionSetup.OwnModRoot(game) : null;
 
                 // The game's language, which may be one the launcher has no texts for: the server
                 // keeps it for the Zaap's "language" setting and answers its own messages in the
@@ -398,7 +405,7 @@ namespace Jondo.Unity.Launcher
                 // check them when the client presents itself to the Zaap. Before, the launcher invented them
                 // and recorded them in a dictionary in its own memory; that was the knot
                 // that made separating the processes impossible.
-                var respuesta = ControlClient.Pedir("lanzamiento", new { token = token ?? "", idioma = language });
+                var respuesta = ControlClient.Pedir("lanzamiento", new { token = token ?? "", idioma = language, portOffset = ports.Offset });
                 var cuerpo = respuesta.Cuerpo();
                 if (cuerpo == null) return new Result { Success = false, Message = MensajeDeSilencio(respuesta) };
 
@@ -433,21 +440,23 @@ namespace Jondo.Unity.Launcher
 
                     var startInfo = ClientStartInfo(clientPath, area.Width, area.Height, instanceId,
                         hash, language, packFlags, UI.LauncherPreferences.ClientConfigDirectory, Paths.LogsDir,
-                        preloadNativeMods);
+                        preloadNativeMods, ports);
+                    if (cuerpo.Value.TryGetProperty("temporis", out var season) && season.TryGetInt32(out int edition)
+                        && TemporisEditions.All.Contains(edition))
+                        SetEditionEnvironment(startInfo, Paths.Root, edition);
+                    if (ownMod != null) startInfo.Environment["JONDO_EMULATOR_ROOT"] = ownMod;
                     if (modPlan != null)
                     {
-                        if (!modPlan.UsesManifest) InstallMod(clientPath);
+                        if (!modPlan.UsesManifest && ownMod == null) InstallMod(clientPath);
                         if (preloadNativeMods) installation.LinkDataFolderForMelonLoader();
-                        ClientModSync.Activate(installation, modPlan, startInfo);
+                        ClientModSync.Activate(installation, modPlan, startInfo, game, modRoot);
                         SetClientAccountEnvironment(startInfo, modPlan, accountRole, token);
                         if (!modPlan.BundledOnly)
                             Console.WriteLine("[Launcher] Server mod contents differ from the installed bundle; session-backed features such as Heroes and Headhunters stay disabled. Install the matching server release kit.");
                     }
-
-                    if (ownMod != null)
+                    else if (ownMod != null)
                     {
                         BundledClientMods.InstallRequiredClientDll(ownMod, installation.Root);
-                        startInfo.Environment["JONDO_EMULATOR_ROOT"] = ownMod;
                         SetClientAccountEnvironment(startInfo, bundledOnly: true, accountRole, token);
                     }
 
@@ -504,19 +513,38 @@ namespace Jondo.Unity.Launcher
             start.Environment["JONDO_PLAYER_TOKEN"] = token;
         }
 
+        private static readonly string[] EditionAssets = ["icons", "bones", "frames"];
+        private const string EditionVariable = "JONDO_OSATOPIA_";
+
+        /// <summary>What JondoFix shows of an edition, from the files the player prepared for it (AssetImport/Osatopia).</summary>
+        internal static void SetEditionEnvironment(System.Diagnostics.ProcessStartInfo start, string root, int season)
+        {
+            string folder = TemporisEditions.HomeOf(root, season);
+            string catalogue = Path.Combine(folder, "catalogue.json");
+            if (!File.Exists(catalogue)) throw new FileNotFoundException($"Missing local Temporis {season} catalogue.", catalogue);
+            start.Environment[EditionVariable + "CATALOGUE"] = catalogue;
+            foreach (string asset in EditionAssets)
+            {
+                string path = Path.Combine(folder, asset);
+                if (Directory.Exists(path)) start.Environment[EditionVariable + asset.ToUpperInvariant()] = path;
+            }
+        }
+
         /// <summary>The Dofus client's process settings and platform-specific arguments.</summary>
         /// <param name="packFlags">From <see cref="Packs.TexturePackService.LaunchFlags"/>; may be empty.</param>
+        /// <param name="ports">The loopback ports it talks to; the classic ones when not given.</param>
         internal static System.Diagnostics.ProcessStartInfo ClientStartInfo(string executable, int width,
             int height, int instanceId, string hash, string language, string packFlags,
-            string configDirectory, string logRoot, bool preloadNativeMods = false)
+            string configDirectory, string logRoot, bool preloadNativeMods = false, LaunchPorts? ports = null)
         {
+            ports ??= LaunchPorts.Classic;
             var installation = new ClientInstallation(executable);
             var start = new System.Diagnostics.ProcessStartInfo(installation.Executable)
             {
                 WorkingDirectory = installation.Root,
                 UseShellExecute = false,
             };
-            start.Environment["ZAAP_PORT"] = ClientPorts.Zaap.ToString();
+            start.Environment["ZAAP_PORT"] = ports.Zaap.ToString();
             start.Environment["ZAAP_HASH"] = hash;
             start.Environment["ZAAP_GAME"] = "dofus";
             start.Environment["ZAAP_RELEASE"] = "dofus3";
@@ -526,9 +554,16 @@ namespace Jondo.Unity.Launcher
             start.Environment.Remove("JONDO_ACCOUNT_ROLE");
             start.Environment.Remove("JONDO_PLAYER_TOKEN");
             start.Environment.Remove(ClientModManifest.LaunchManifestEnvironmentVariable);
+            // What only an edition's client gets, in case this launcher was started with it set.
+            foreach (string name in EditionAssets.Append("catalogue")) start.Environment.Remove(EditionVariable + name.ToUpperInvariant());
+            start.Environment.Remove(LaunchPorts.OffsetVariable);
+            if (ports.Offset != 0)
+                start.Environment[LaunchPorts.OffsetVariable] = ports.Offset.ToString(System.Globalization.CultureInfo.InvariantCulture);
             // The mods find the emulator's data here: an installed client is not beside the
             // emulator's folder, where JondoFix used to look for it.
             start.Environment["JONDO_EMULATOR_ROOT"] = Paths.Root;
+            language = Setup.GameTextTable.Prepare(start, UI.GameLanguages.PacksFolder(installation.Executable), language,
+                Path.Combine(UserDirectories.Data, "Jondo", "texts"));
             if (installation.IsWindows) start.ArgumentList.Add("-force-d3d11");
             foreach (string argument in new[] { "-screen-fullscreen", "0", "-screen-width",
                 width.ToString(System.Globalization.CultureInfo.InvariantCulture), "-screen-height",
@@ -546,9 +581,9 @@ namespace Jondo.Unity.Launcher
                 string preloaded = start.Environment.TryGetValue("LD_PRELOAD", out string? other) ? other ?? "" : "";
                 start.Environment["LD_PRELOAD"] = ("./" + ClientInstallation.LinuxMelonLoader + " " + preloaded).Trim();
             }
-            foreach (string argument in new[] { "--port", ClientPorts.Zaap.ToString(), "--gameName", "dofus", "--gameRelease", "dofus3",
+            foreach (string argument in new[] { "--port", ports.Zaap.ToString(), "--gameName", "dofus", "--gameRelease", "dofus3",
                 "--instanceId", instanceId.ToString(System.Globalization.CultureInfo.InvariantCulture), "--hash", hash,
-                "--canLogin", "true", "--langCode", language, "--autoConnectType", "1", "--connectionPort", ClientPorts.Game.ToString() })
+                "--canLogin", "true", "--langCode", language, "--autoConnectType", "1", "--connectionPort", ports.Game.ToString() })
                 start.ArgumentList.Add(argument);
             foreach (string flag in packFlags.Split(' ', StringSplitOptions.RemoveEmptyEntries)) start.ArgumentList.Add(flag);
             if (WineClient.Runs(installation))
@@ -604,6 +639,31 @@ namespace Jondo.Unity.Launcher
         /// The 2.07 Flash client: its folder made ready with the server and the language, and started. It asks for the
         /// account and password itself, so it takes no launch from the server.
         /// </summary>
+        /// <summary>
+        /// Why the server cannot have anybody play a game it reads from the client's files; null when it can. It is told
+        /// where the client is and given time to read it, which it needs when it has just been opened.
+        /// </summary>
+        private static string? WhyNotYet(GameVersion game, string clientPath)
+        {
+            string State() => GameData.Of(ControlClient.Pedir("estado").Cuerpo(), game);
+            bool local = UI.LauncherPreferences.ServerIsLocal;
+            // A server of this machine looks for the client where the launcher says it is.
+            if (local && State() is GameData.Missing && UI.LauncherPreferences.ClientExecutableRaw(game) != clientPath)
+                UI.LauncherPreferences.SetClientExecutable(clientPath, game);
+            string state = GameData.WaitFor(State, System.Threading.Thread.Sleep,
+                missing: local ? TimeSpan.FromSeconds(15) : TimeSpan.Zero, loading: TimeSpan.FromMinutes(1));
+            var language = UI.LauncherPreferences.Language;
+            string name = game.IsWakfu ? "Wakfu" : "Dofus " + game.Client;
+            return state switch
+            {
+                GameData.Missing or GameData.Failed when !local => GameDataTexts.NotHere(language, name),
+                GameData.Missing => GameDataTexts.Missing(language, name),
+                GameData.Failed => GameDataTexts.Failed(language, name, ""),
+                GameData.Loading => GameDataTexts.Loading(language, name),
+                _ => null,
+            };
+        }
+
         private static Result LaunchFlash(string clientPath, string? token)
         {
             if (!Setup.FlashClient.RunsHere)
@@ -612,6 +672,7 @@ namespace Jondo.Unity.Launcher
                 return new Result { Success = false, Message = UI.VersionTexts.FlashRuntimeMissing(UI.LauncherPreferences.Language) };
             if (UI.LauncherPreferences.ServerIsLocal && !ControlClient.ServidorVivo())
                 return new Result { Success = false, Message = UI.LauncherPreferences.Textos.ServidorSinResponder };
+            if (WhyNotYet(GameVersion.Flash, clientPath) is { } notYet) return new Result { Success = false, Message = notYet };
             string language = UI.GameLanguages.ForLaunch(UI.LauncherPreferences.Language, UI.LauncherPreferences.GameLanguage, clientPath);
             string host = UI.LauncherPreferences.ServerIsLocal ? "127.0.0.1" : UI.LauncherPreferences.ServerHost;
             string executable = Setup.FlashClient.Prepare(clientPath, language, host);
@@ -620,6 +681,46 @@ namespace Jondo.Unity.Launcher
             if (client == null) return new Result { Success = false, Message = UI.LauncherPreferences.Textos.ClientStartFailed };
             Console.WriteLine($"[Launcher] 2.07 client started ({language}, {host}).");
             return new Result { Success = true };
+        }
+
+        /// <summary>The Wakfu client, with a launch of the server's: it takes the session from it and asks for no account.</summary>
+        private static Result LaunchWakfu(string clientPath, string token)
+        {
+            if (!ControlClient.ServidorVivo())
+                return new Result { Success = false, Message = UI.LauncherPreferences.Textos.ServidorSinResponder };
+            if (WhyNotYet(GameVersion.Wakfu, clientPath) is { } notYet) return new Result { Success = false, Message = notYet };
+            string language = UI.GameLanguages.ForLaunch(UI.LauncherPreferences.Language, UI.LauncherPreferences.GameLanguage, clientPath);
+            var answer = ControlClient.Pedir("lanzamiento", new { token, idioma = language });
+            if (answer.Cuerpo() is not { } launch) return new Result { Success = false, Message = MensajeDeSilencio(answer) };
+            if (!launch.GetProperty("bien").GetBoolean())
+                return new Result { Success = false, Message = EnCristiano(launch.TryGetProperty("motivo", out var why) ? why.GetString() ?? "" : "") };
+
+            long accountId = launch.GetProperty("cuenta").GetInt64();
+            int instanceId = launch.GetProperty("instancia").GetInt32();
+            string hash = launch.GetProperty("hash").GetString() ?? "";
+            Action release = LaunchCleanup(accountId, instanceId, token, hash, Devolver);
+            try
+            {
+                string host = UI.LauncherPreferences.ServerIsLocal ? "127.0.0.1" : UI.LauncherPreferences.ServerHost;
+                var client = System.Diagnostics.Process.Start(Setup.WakfuClient.StartInfo(
+                    System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(clientPath))!, host, language, instanceId, hash));
+                if (client == null)
+                {
+                    release();
+                    return new Result { Success = false, Message = UI.LauncherPreferences.Textos.ClientStartFailed };
+                }
+                _arrancadosAqui[accountId] = hash;
+                client.Exited += (s, e) => release();
+                client.EnableRaisingEvents = true;
+                MaximizeWhenReady(client);
+                Console.WriteLine($"[Launcher] Wakfu client {instanceId} started ({language}, {host}).");
+                return new Result { Success = true };
+            }
+            catch
+            {
+                release();
+                throw;
+            }
         }
 
         public static string ResolveClient(GameVersion? game = null)
@@ -749,8 +850,15 @@ namespace Jondo.Unity.Launcher
             }
         }
 
-        private static void RefrescarQuienJuega(JsonElement? cuerpo)
+        /// <summary>How many would be thrown out if the server were closed: also those who play the 2.07 client, which counts apart.</summary>
+        public static int PlayingCount => new System.Collections.Generic.HashSet<long>([.. _jugando, .. _arrancadosAqui.Keys, .. _clasicos]).Count;
+
+        private static System.Collections.Generic.HashSet<long> _clasicos = new();
+
+        internal static void RefrescarQuienJuega(JsonElement? cuerpo)
         {
+            _clasicos = cuerpo is { } answer && answer.TryGetProperty("clasicos", out var classic)
+                ? [.. classic.EnumerateArray().Select(account => account.GetInt64())] : [];
             if (cuerpo == null)
             {
                 // Without a server nobody is playing, and above all: not keeping the previous list, which
@@ -777,8 +885,17 @@ namespace Jondo.Unity.Launcher
         /// </summary>
         public static ServicesStatus GetStatus() => GetStatusAsync().GetAwaiter().GetResult();
 
-        public static Task<ServicesStatus> GetStatusAsync(CancellationToken cancel = default)
-            => GetStatusAsync((verb, stop) => ControlClient.PedirAsync(verb, cancel: stop), cancel);
+        public static async Task<ServicesStatus> GetStatusAsync(CancellationToken cancel = default)
+        {
+            var server = UI.LauncherPreferences.ServerForRun;
+            var status = await GetStatusAsync((verb, stop) => ControlClient.PedirAsync(verb, cancel: stop), cancel).ConfigureAwait(false);
+            // An edition knows nothing of the other one: the classic server that opened both is asked. And the
+            // editions of a server on another machine, or in a container, are not on this one's ports.
+            bool here = server.IsLocal || (UI.LauncherPreferences.IsThisMachine(server.Host) && server.Ports == PublicServerPorts.Default);
+            if (server.Edition != 0) status.Editions = await ControlClient.EditionsHereAsync(cancel).ConfigureAwait(false);
+            else if (!here) status.Editions = [];
+            return status;
+        }
 
         internal static async Task<ServicesStatus> GetStatusAsync(
             Func<string, CancellationToken, Task<ControlClient.Respuesta>> request, CancellationToken cancel)
@@ -802,6 +919,9 @@ namespace Jondo.Unity.Launcher
                 ServicesListening = cuerpo.Value.GetProperty("servicios").GetBoolean(),
                 Version = cuerpo.Value.TryGetProperty("version", out var v) ? (v.GetString() ?? Version) : Version,
                 Protocol = cuerpo.Value.TryGetProperty("protocolo", out var p) ? (p.GetString() ?? "") : GameVersion.Stable.Protocol,
+                Editions = ControlClient.EditionsIn(cuerpo),
+                Mods = cuerpo.Value.TryGetProperty("mods", out var mods) && mods.ValueKind == JsonValueKind.Object
+                    ? mods.Deserialize<Dictionary<string, bool>>() : null,
             };
         }
 

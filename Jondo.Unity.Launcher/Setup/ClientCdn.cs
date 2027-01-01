@@ -44,7 +44,7 @@ namespace Jondo.Unity.Launcher.Setup
     internal static class ClientCdn
     {
         /// <summary>Inside the client's folder while it downloads: journals and finished-part markers.</summary>
-        public const string WorkFolder = ".jondo-setup";
+        public const string WorkFolder = ClientInstallation.SetupFolder;
 
         /// <summary>The CDN's name for the Windows client.</summary>
         public const string Windows = "windows";
@@ -72,9 +72,18 @@ namespace Jondo.Unity.Launcher.Setup
         /// </summary>
         public static string ExecutableFor(string platform) => platform == Windows ? "Dofus.exe" : "Dofus.x64";
 
+        /// <summary>The file a client of that version is known and started by.</summary>
+        public static string ExecutableFor(string platform, string version)
+            => IsWakfu(version) ? GameVersion.WakfuContent : ExecutableFor(platform);
+
+        private static bool IsWakfu(string version) => GameVersion.ByClient(version) is { IsWakfu: true };
+
         /// <summary>The platform of a client's executable, by its name.</summary>
         public static string PlatformOf(string executable)
-            => executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Windows : Linux;
+            => executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+               // Wakfu's is the same file on both; the Java it brings tells them apart.
+               || (Path.GetFileName(executable) == GameVersion.WakfuContent
+                   && File.Exists(Path.Combine(Path.GetDirectoryName(executable) ?? "", "jre", "bin", "javaw.exe"))) ? Windows : Linux;
 
         /// <summary>
         /// The executable the player meant when choosing a file of a client: Linux clients start
@@ -96,7 +105,7 @@ namespace Jondo.Unity.Launcher.Setup
         /// was, and «Cliente 3.6.10.11 Linux» for Linux, so that both can sit side by side.
         /// </summary>
         public static string FolderName(string version, string platform)
-            => platform == Windows ? $"Cliente {version}" : $"Cliente {version} Linux";
+            => (GameVersion.ByClient(version) ?? GameVersion.Stable).FolderPrefix + version + (platform == Windows ? "" : " Linux");
 
         /// <summary>The platform whose client is in <paramref name="folder"/>, by its executable; null when none is.</summary>
         public static string? PlatformIn(string folder)
@@ -118,18 +127,19 @@ namespace Jondo.Unity.Launcher.Setup
         /// </remarks>
         public static async Task<string> FetchAsync(HttpClient http, string version, string platform, string folder,
                                                     IProgress<PackProgress>? reading, IProgress<ClientCdnProgress>? progress,
-                                                    CancellationToken cancel)
+                                                    CancellationToken cancel, Action<DownloadRetry>? retrying = null)
         {
             string target = Path.GetFullPath(folder);
-            string executable = Path.Combine(target, ExecutableFor(platform));
+            string executable = Path.Combine(target, ExecutableFor(platform, version));
             string other = platform == Windows ? Linux : Windows;
-            if (File.Exists(Path.Combine(target, ExecutableFor(other))))
+            if (!IsWakfu(version) && File.Exists(Path.Combine(target, ExecutableFor(other))))
                 throw new SetupException($"«{target}» holds the {other} client; each platform's client needs a folder of its own.");
 
             bool pointed = PointsAtTheEmulator(target);
-            var manifest = await ManifestAsync(http, version, platform, reading, cancel);
-            await DownloadAsync(http, Fragments(manifest), target, progress, cancel);
-            if (!File.Exists(executable)) throw new SetupException("The CDN's files did not make a Dofus client.");
+            var manifest = await ManifestAsync(http, version, platform, reading, cancel, retrying);
+            await DownloadAsync(http, Fragments(manifest), target, progress, cancel, ManifestStore.SourceOf(version).Game, retrying);
+            if (!File.Exists(executable)) throw new SetupException("The CDN's files did not make a client.");
+            if (IsWakfu(version)) return executable;
 
             if (RunsHere(platform) && (!OperatingSystem.IsWindows() || pointed))
                 new ClientInstallation(executable).Configure();
@@ -152,7 +162,18 @@ namespace Jondo.Unity.Launcher.Setup
 
         /// <summary>Whether a fragment of the manifest is part of a playable client: all but the texture packs.</summary>
         public static bool IsPartOfTheClient(string fragment)
-            => !TexturePack.All.Any(p => p.Fragment.Equals(fragment, StringComparison.Ordinal));
+            => IsPartOfTheClient(fragment, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
+
+        /// <param name="memory">Of the machine, in bytes.</param>
+        internal static bool IsPartOfTheClient(string fragment, long memory)
+            => fragment != (memory >= WakfuHdMemory ? "texturesSD" : "texturesHD")
+               && !TexturePack.All.Any(p => p.Fragment.Equals(fragment, StringComparison.Ordinal));
+
+        /// <summary>
+        /// Wakfu's textures come in two sizes, one in place of the other. Its own <c>zaap.yml</c> takes the
+        /// finer ones on a machine of 4 GB, counted to the nearest one; the others look blurred.
+        /// </summary>
+        private const long WakfuHdMemory = 7L << 29;
 
         public static IReadOnlyList<CytrusFragment> Fragments(CytrusManifest manifest)
             => manifest.Fragments().Where(f => IsPartOfTheClient(f.Name)).ToList();
@@ -165,17 +186,35 @@ namespace Jondo.Unity.Launcher.Setup
         /// </summary>
         public static long SpaceNeeded(long size) => size + (1L << 30);
 
+        /// <summary>The bytes a folder already holds, whole files and halves.</summary>
+        internal static long SizeThere(string folder)
+            => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
+
         /// <summary>
         /// Whether the CDN serves that version for that platform: sixteen bytes of its manifest, not its 50 MB. A
-        /// refusal (403, 404) is a no; the network failing throws.
+        /// refusal (403, 404) is a no; the network failing throws, once it has failed a few times.
         /// </summary>
-        public static async Task<bool> IsServedAsync(HttpClient http, string version, string platform, CancellationToken cancel)
+        public static async Task<bool> IsServedAsync(HttpClient http, string version, string platform, CancellationToken cancel,
+                                                     Action<DownloadRetry>? retrying = null, Func<int, TimeSpan>? backoff = null)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, ManifestStore.UrlFor(version, platform));
-            request.Headers.Range = new RangeHeaderValue(0, 15);
-            using var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
-            if ((int)answer.StatusCode >= 500) answer.EnsureSuccessStatusCode();
-            return answer.IsSuccessStatusCode;
+            const int attempts = 3;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, ManifestStore.UrlFor(version, platform));
+                    request.Headers.Range = new RangeHeaderValue(0, 15);
+                    using var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+                    if (DownloadFailure.IsBusy(answer.StatusCode) || answer.StatusCode == System.Net.HttpStatusCode.ProxyAuthenticationRequired)
+                        answer.EnsureSuccessStatusCode();
+                    return answer.IsSuccessStatusCode;
+                }
+                catch (Exception ex) when (attempt < attempts && !cancel.IsCancellationRequested && DownloadFailure.IsTransient(ex))
+                {
+                    retrying?.Invoke(new DownloadRetry("served", attempt, attempts, ex));
+                    await Task.Delay(backoff?.Invoke(attempt) ?? TimeSpan.FromSeconds(1 << attempt), cancel);
+                }
+            }
         }
 
         /// <summary>
@@ -183,15 +222,17 @@ namespace Jondo.Unity.Launcher.Setup
         /// same one later, so it is fetched once.
         /// </summary>
         public static Task<CytrusManifest> ManifestAsync(HttpClient http, string version, string platform,
-                                                        IProgress<PackProgress>? progress, CancellationToken cancel)
-            => new ManifestStore(http, ManifestStore.DefaultFolder, platform).GetAsync(version, new ProgressMeter(progress), cancel);
+                                                        IProgress<PackProgress>? progress, CancellationToken cancel,
+                                                        Action<DownloadRetry>? retrying = null)
+            => new ManifestStore(http, ManifestStore.DefaultFolder, platform) { Retrying = retrying }.GetAsync(version, new ProgressMeter(progress), cancel);
 
         /// <summary>
         /// Puts every file of <paramref name="fragments"/> under <paramref name="folder"/>, one
         /// fragment after the other; a fragment already finished is not looked at again.
         /// </summary>
         public static async Task DownloadAsync(HttpClient http, IReadOnlyList<CytrusFragment> fragments, string folder,
-                                               IProgress<ClientCdnProgress>? progress, CancellationToken cancel)
+                                               IProgress<ClientCdnProgress>? progress, CancellationToken cancel,
+                                               string game = ManifestStore.Game, Action<DownloadRetry>? retrying = null)
         {
             string target = Path.GetFullPath(folder);
             string prefix = target + Path.DirectorySeparatorChar;
@@ -207,7 +248,7 @@ namespace Jondo.Unity.Launcher.Setup
             Directory.CreateDirectory(work);
             long total = fragments.Sum(f => f.Size);
             long before = 0;
-            var downloader = new PackDownloader(http);
+            var downloader = new PackDownloader(http) { Game = game, Retrying = retrying };
 
             foreach (var fragment in fragments)
             {

@@ -28,6 +28,7 @@ public sealed class ServerWindowPagesTests
         internal readonly List<ServerControl.Player> Players = new();
         internal readonly List<Guid> Kicked = new();
         internal readonly List<string> Announced = new();
+        internal readonly List<string> Gifts = new();
         internal int Listeners = 3;
         internal EventSettings Events = new();
         internal int EventApplies;
@@ -49,7 +50,11 @@ public sealed class ServerWindowPagesTests
             () => Now,
             () => Saved,
             () => Saved,
-            Languages.Add);
+            Languages.Add, SendGift: (to, item, quantity, language) =>
+            {
+                Gifts.Add($"{to}|{item}|{quantity}|{language}");
+                return Task.FromResult(item == "ring" ? new Wakfu.GiftSent("GiftSeveral", "1 Ring · 2 Ring") : new Wakfu.GiftSent("GiftSent", $"{quantity} × Tear (24029)", to));
+            });
 
         internal ServerWindow Window(Language language = Language.En) =>
             new(() => Stopped, () => Stopped = true, new ServerLog(), language, Services) { Width = 1280, Height = 760 };
@@ -90,6 +95,7 @@ public sealed class ServerWindowPagesTests
     [InlineData(Language.En)]
     [InlineData(Language.Fr)]
     [InlineData(Language.Pt)]
+    [InlineData(Language.Ru)]
     public void Every_page_renders_in_every_language(Language language)
     {
         var server = new FakeServer { Ready = true };
@@ -111,7 +117,7 @@ public sealed class ServerWindowPagesTests
             var position = stop.TranslatePoint(default, window)!.Value;
             Assert.True(position.Y >= 0 && position.Y + stop.Bounds.Height <= window.ClientSize.Height);
             // The languages stand above it, none wider than the column.
-            foreach (var code in new[] { "es", "en", "fr", "pt" })
+            foreach (var code in new[] { "es", "en", "fr", "pt", "ru" })
             {
                 var button = Find<Button>(window, "Lang." + code);
                 var corner = button.TranslatePoint(default, window)!.Value;
@@ -125,6 +131,8 @@ public sealed class ServerWindowPagesTests
     [Theory]
     [InlineData("pt", Language.Pt)]
     [InlineData("pt-BR", Language.Pt)]
+    [InlineData("ru", Language.Ru)]
+    [InlineData("ru-RU", Language.Ru)]
     [InlineData("EN", Language.En)]
     [InlineData("es", Language.Es)]
     [InlineData("xx", Language.Es)]
@@ -138,6 +146,8 @@ public sealed class ServerWindowPagesTests
         {
             System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
             Assert.Equal(Language.Pt, ServerPreferences.Of(new ServerSettings().WindowLanguage));
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+            Assert.Equal(Language.Ru, ServerPreferences.Of(new ServerSettings().WindowLanguage));
             System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
             Assert.Equal(Language.Es, ServerPreferences.Of(""));
         }
@@ -152,6 +162,7 @@ public sealed class ServerWindowPagesTests
     [InlineData(Language.En)]
     [InlineData(Language.Es)]
     [InlineData(Language.Pt)]
+    [InlineData(Language.Ru)]
     public void A_photo_of_every_page(Language language)
     {
         var server = new FakeServer { Ready = true };
@@ -350,6 +361,37 @@ public sealed class ServerWindowPagesTests
             Click(window, $"Mode.{SeasonalEvents.KeyOf(SeasonalEvents.Pwak)}.On");
             Assert.Equal("disk full", window.Events.Status.Text);
             Assert.Equal(EventMode.Auto, server.Events.Pwak);
+        }
+        finally { server.Stopped = true; window.Close(); }
+    }
+
+    /// <summary>An item for an account of Wakfu: what was written, and what came of it in the language of the window.</summary>
+    [AvaloniaFact]
+    public async Task Players_page_sends_an_item_of_wakfu()
+    {
+        var server = new FakeServer { Ready = true };
+        var window = server.Window();
+        try
+        {
+            window.Show();
+            Click(window, "Nav.Players");
+            var page = window.Players;
+            Assert.False(page.GiftSend.IsEnabled);
+            page.GiftTo.Text = "someone";
+            Assert.False(page.GiftSend.IsEnabled);
+            page.GiftItem.Text = "ring";
+            Assert.True(page.GiftSend.IsEnabled);
+            await page.SendGift();
+            Assert.Equal(string.Format(T(Language.En, "GiftSeveral"), "1 Ring · 2 Ring"), page.GiftStatus.Text);
+            Assert.Equal("ring", page.GiftItem.Text);                                      // to be written better
+            page.GiftItem.Text = "24029";
+            page.GiftQuantity.Value = 3;
+            await page.SendGift();
+            Assert.Equal(["someone|ring|1|en", "someone|24029|3|en"], server.Gifts);
+            Assert.Equal("Sent: 3 × Tear (24029), to the account someone.", page.GiftStatus.Text);
+            Assert.Equal("", page.GiftItem.Text);
+            page.ApplyLanguage(Language.Es);
+            Assert.StartsWith("Enviado: 3", page.GiftStatus.Text);
         }
         finally { server.Stopped = true; window.Close(); }
     }

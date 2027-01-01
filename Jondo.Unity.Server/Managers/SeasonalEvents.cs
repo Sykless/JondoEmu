@@ -103,6 +103,8 @@ namespace Jondo.Unity.Server.Managers
         public static bool IsOn(int criterion, DateTime now)
         {
             criterion = Canonical(criterion);
+            if (criterion == IvoryColumns.Season) return IvoryColumns.Active(DateTimeOffset.UtcNow);
+            if (criterion == AerafalAuspices.Season) return AerafalAuspices.Active(DateTimeOffset.UtcNow);
             if (ForcedOn.ContainsKey(criterion)) return true;
             if (!Windows.ContainsKey(criterion)) return true;
             switch (EventSettings.Current.ModeOf(criterion))
@@ -156,7 +158,8 @@ namespace Jondo.Unity.Server.Managers
         /// values only it carries (the bosses' shields' 3000 to 3069, the kings' cake's 947, 629)
         /// are nobody's to guess.
         /// </summary>
-        public static bool IsKnown(int criterion) => IsEvent(criterion) || QuestSwitches().Contains(criterion);
+        public static bool IsKnown(int criterion) => criterion == IvoryColumns.Season || criterion == AerafalAuspices.Season
+            || IsEvent(criterion) || QuestSwitches().Contains(criterion);
 
         private static HashSet<int>? _questSwitches;
 

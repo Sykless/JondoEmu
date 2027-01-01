@@ -207,6 +207,80 @@ public class FlashVersionTests
         }
     }
 
+    [Fact]
+    public void Its_languages_are_the_packs_it_has_and_Russian_starts_it_in_Russian()
+    {
+        string client = Directory.CreateTempSubdirectory("jondo-flash-").FullName;
+        try
+        {
+            string game = Path.Combine(client, GameVersion.FlashContent), packs = Path.Combine(client, "data", "i18n");
+            Directory.CreateDirectory(packs);
+            foreach (string code in new[] { "es", "en", "ru" }) File.WriteAllText(Path.Combine(packs, $"i18n_{code}.d2i"), "");
+            Assert.Contains("ru", Jondo.Unity.Launcher.UI.GameLanguages.Available(game));
+            Assert.Equal("ru", Jondo.Unity.Launcher.UI.GameLanguages.ForLaunch(Jondo.Unity.Launcher.UI.Language.En, "ru", game));
+        }
+        finally { Directory.Delete(client, recursive: true); }
+    }
+
+    /// <summary>
+    /// The texts Ankama left in English are read without the mark they carry, and all the others as they came. It needs
+    /// the client's files (JONDO_FLASH_CLIENT) and checks nothing without them.
+    /// </summary>
+    [Theory]
+    [InlineData("ru")]
+    [InlineData("pt")]
+    [InlineData("fr")]
+    public void Its_untranslated_texts_lose_the_translators_mark(string code)
+    {
+        string pack = Path.Combine(Environment.GetEnvironmentVariable("JONDO_FLASH_CLIENT") ?? "", "data", "i18n", $"i18n_{code}.d2i");
+        if (!File.Exists(pack)) return;
+        byte[] texts = File.ReadAllBytes(pack);
+        var before = Jondo.Dofus2.Data.D2iFile.Parse((byte[])texts.Clone());
+        bool marked = FlashClient.WithoutMarks(texts);
+        Assert.Equal(code != "fr", marked);
+        Assert.False(FlashClient.WithoutMarks(texts));
+        var after = Jondo.Dofus2.Data.D2iFile.Parse(texts);
+        static string? Clean(string? text) => text is null || !text.StartsWith("[!]") ? text : text.StartsWith("[!] ") ? text[4..] : text[3..];
+        Assert.Equal(before.TextIds.Count, after.TextIds.Count);
+        Assert.Equal(before.Keys.Count, after.Keys.Count);
+        foreach (int id in before.TextIds) if (Clean(before.GetText(id)) != after.GetText(id)) Assert.Fail($"text {id}");
+        foreach (string key in before.Keys) if (Clean(before.GetNamedText(key)) != after.GetNamedText(key)) Assert.Fail($"text {key}");
+    }
+
+    [Fact]
+    public void A_file_that_is_no_text_pack_is_left_alone()
+    {
+        foreach (byte[] file in new[] { [], "texts"u8.ToArray(), "xx\0\bTurorial\0\u0004Util"u8.ToArray(), new byte[64] })
+        {
+            byte[] same = (byte[])file.Clone();
+            Assert.False(FlashClient.WithoutMarks(same));
+            Assert.Equal(file, same);
+        }
+    }
+
+    /// <summary>
+    /// The seal is the one Ankama's program came with, and the program corrected from it has its own. It needs the
+    /// client's files (JONDO_FLASH_CLIENT) and checks nothing without them.
+    /// </summary>
+    [Fact]
+    public void The_seal_is_the_clients_own()
+    {
+        string client = Path.Combine(Environment.GetEnvironmentVariable("JONDO_FLASH_CLIENT") ?? "", GameVersion.FlashContent);
+        if (!File.Exists(client)) return;
+        byte[] program = File.ReadAllBytes(client);
+        Assert.Equal(program[^33..], FlashClient.Seal(program[..^33]));
+
+        string to = Path.GetTempFileName();
+        try
+        {
+            Assert.True(FlashClient.CorrectedProgram(client, to));
+            byte[] made = File.ReadAllBytes(to);
+            Assert.NotEqual(program, made);
+            Assert.Equal(made[^33..], FlashClient.Seal(made[..^33]));
+        }
+        finally { File.Delete(to); }
+    }
+
     /// <summary>The level-up window's portrait: the program's one call is changed in place and the rest stays; another program goes as it came.</summary>
     [Fact]
     public void The_clients_program_draws_a_posed_character()
@@ -224,6 +298,13 @@ public class FlashVersionTests
             using (var inflate = new ZLibStream(new MemoryStream(made, 8, made.Length - 8), CompressionMode.Decompress)) inflate.CopyTo(body);
             int left = FlashClient.DirectionByStep.Length - FlashClient.DirectionAtOnce.Length;
             Assert.Equal([1, 2, 3, .. FlashClient.DirectionAtOnce, .. Enumerable.Repeat((byte)2, left), 4, 5], body.ToArray());
+
+            // It ends sealed over what it now is, read as the client reads it: with another sum it turns the mouse off.
+            int length = made[^1];
+            Assert.Equal(32, length);
+            byte[] key = "A bas les kanigrou "u8.ToArray();
+            string sum = string.Concat(made[^(length + 1)..^1].Select((letter, i) => (char)(letter ^ key[i % key.Length])));
+            Assert.Equal(Convert.ToHexString(System.Security.Cryptography.MD5.HashData(made[..^(length + 1)])).ToLowerInvariant(), sum);
 
             File.Delete(to);
             File.WriteAllBytes(from, Swf([1, 2, 3]));

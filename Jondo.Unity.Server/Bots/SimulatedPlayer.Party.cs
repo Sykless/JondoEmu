@@ -64,14 +64,15 @@ internal sealed partial class SimulatedPlayer
         && session.State.OpenNpcShopId == 0 && session.State.OpenDialogueNpcId == 0
         && Matchmaking.BanLeft(_characterId, DateTime.UtcNow) <= TimeSpan.Zero;
 
-    internal bool HasDungeonAdmission(DungeonManager.Dungeon dungeon)
+    internal bool HasDungeonAdmission(DungeonManager.Dungeon dungeon, bool random = false)
     {
         var session = Session;
         if (session == null || !session.IsInWorld || session.State.IsInFight) return false;
         return MapManager.GetMapInfo(dungeon.FirstRoom) != null
             && Jail.HoldNotice(session) == null
             && GuildRaidManager.ClosedFloorNotice(_characterId, dungeon.FirstRoom, session.State.Language) == null
-            && DungeonHandler.CanEnterByMatch(session, dungeon);
+            && (random ? dungeon.FirstRoom != 0 && session.State.CharacterLevel >= dungeon.MinLevel
+                       : DungeonHandler.CanEnterByMatch(session, dungeon));
     }
 
     internal bool ReserveDungeon(PlayerbotDungeonReserve.Assignment assignment)
@@ -200,7 +201,7 @@ internal sealed partial class SimulatedPlayer
                     PlayerbotPartyComposition.IsHealer(SessionRegistry.FindByCharacter(id)?.State.Breed ?? 0)))
                 || !PlayerbotPartyRules.DungeonLevelFits(session.State.CharacterLevel,
                     humans.Min(other => other!.State.CharacterLevel), dungeon.MinLevel)
-                || !HasDungeonAdmission(dungeon))
+                || !HasDungeonAdmission(dungeon, offer.RandomFor(_characterId)))
             {
                 await SendAsync(new Game.DungeonMatchmakingRefuseRequest());
                 return;
@@ -218,12 +219,19 @@ internal sealed partial class SimulatedPlayer
         finally { Interlocked.Exchange(ref _readyCheckWorker, 0); }
     }
 
+    /// <summary>
+    /// Whether the person it is with has signed the party up for the Koliseo: it did not go in by itself, and it
+    /// waits and fights at his side. Signing itself off took him out of the queue too, for a party waits as one.
+    /// </summary>
+    internal bool FightsKoliseoWithItsParty => _queuedSince == null && Parties.IsInParty(_characterId)
+        && Parties.Of(_characterId) is { } party && PlayerbotDungeonReserve.HasHuman(Parties.MembersOf(party));
+
     /// <summary>True while group/reserve work owns this action turn.</summary>
     internal async Task<bool> TryPartyAsync(GameSession session, CancellationToken stop)
     {
         if (!IsPlayerbotManaged) return false;
         var now = DateTime.UtcNow;
-        if (IsReservedForParty)
+        if (IsReservedForParty && !FightsKoliseoWithItsParty)
         {
             // Close a simultaneous autonomous registration/reservation race through the
             // ordinary cancellation packets before attempting the party's activity.
@@ -320,6 +328,15 @@ internal sealed partial class SimulatedPlayer
                 return true;
             }
 
+            if (Interlocked.Exchange(ref _calledToDoor, 0) is not 0 and var door && await DungeonCompany.ComeToDoorAsync(session, leader, door)) return true;
+
+            // Where the leader is in a dungeon, or has just come out of one, it is at his side at once.
+            if (PlayerbotDungeonReserve.IsHuman(leader) && await DungeonCompany.FollowAsync(session, leader))
+            {
+                PartyActivity = DungeonManager.OfRoom(session.State.MapId) != null ? "In the dungeon with the party" : "Kept out of the party's dungeon";
+                return true;
+            }
+
             if (!allowed || !following) return true;
             if (leader.State.MapId == session.State.MapId)
             {
@@ -377,7 +394,8 @@ internal sealed partial class SimulatedPlayer
             if (now < _dungeonFormingUntil || now < _nextDungeonSearch) return true;
             var dungeon = DungeonManager.Get(assignment.DungeonId);
             if (dungeon == null) { await CancelDungeonReservationAsync(); return true; }
-            if (!HasDungeonAdmission(dungeon))
+            bool random = Matchmaking.SeekerOf(assignment.HumanLeaderId)?.RandomSearch == true;
+            if (!random && !HasDungeonAdmission(dungeon))
             {
                 var key = dungeon.Required.OrderBy(required => required.Count).FirstOrDefault();
                 if (key.Item != 0)
@@ -396,7 +414,8 @@ internal sealed partial class SimulatedPlayer
             if (!ReferenceEquals(DungeonAssignment, assignment)
                 || !PlayerbotDungeonReserve.SearchStillNeeds(assignment)) return true;
             _nextDungeonSearch = DateTime.UtcNow.AddSeconds(15);
-            var search = new Game.DungeonMatchmakingSearchRequest(new Game.DungeonMatchmakingSearchRequestCaseClassic(new([dungeon.Id])));
+            var search = MatchmakingHandler.ReservedSearch(dungeon, random);
+            if (search == null) { await CancelDungeonReservationAsync(); return true; }
             await SendAsync(search);
             PartyActivity = $"Searching dungeon {dungeon.Id}";
             return true;
@@ -411,6 +430,34 @@ internal sealed partial class SimulatedPlayer
             await WanderAsync(session, stop);
         }
         return true;
+    }
+
+    /// <summary>The dungeon door its party's leader has called it to while it was fighting; zero when none has.</summary>
+    private long _calledToDoor;
+
+    /// <summary>It leaves the fight it is in with nobody but bots and goes to the leader's door; false when people fight beside it.</summary>
+    internal bool ComeToDoor(long door)
+    {
+        if (!FightsAmongBots()) return false;
+        Volatile.Write(ref _calledToDoor, door);
+        _nextPartyRoute = default;
+        return true;
+    }
+
+    private bool FightsAmongBots() => FightHandler.FightOf(_characterId) is { } fight && fight.Reglas.EnfrenteHayMonstruos
+        && SimulatedPlayers.OnlyBots(fight.Azul.Where(f => !f.IsMonster && !f.EsInvocado && f.Id > 0).Select(f => f.Id));
+
+    /// <summary>A fight against monsters it was in by itself is given up when the party's leader is in a dungeon without it, or calls it to the door.</summary>
+    private async Task QuitForThePartyAsync(GameSession session)
+    {
+        if (!IsPlayerbotManaged || DateTime.UtcNow < _nextPartyRoute || Parties.Of(_characterId) is not { } party
+            || !Parties.IsInParty(_characterId)) return;
+        var leader = SessionRegistry.FindByCharacter(party.LeaderId);
+        if (!PlayerbotDungeonReserve.IsHuman(leader) || Volatile.Read(ref _calledToDoor) == 0 && !DungeonCompany.IsMissed(session, leader!)) return;
+        if (!FightsAmongBots()) return;
+        _nextPartyRoute = DateTime.UtcNow.AddSeconds(5);
+        PartyActivity = "Leaving its fight for the party's dungeon";
+        await SendAsync(new Game.ContextQuitRequest());
     }
 
     private async Task FollowOneMapAsync(GameSession session, long destination, CancellationToken stop)

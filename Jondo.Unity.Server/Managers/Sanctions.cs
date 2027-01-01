@@ -28,23 +28,20 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The longest a mute may last, in minutes: three weeks.</summary>
         public const int MaxMuteMinutes = 60 * 24 * 21;
 
-        private static readonly ConcurrentDictionary<long, DateTime> _mutes = new();
         private static readonly ConcurrentDictionary<long, Ban> _bans = new();
 
         // ─── Mutes ──────────────────────────────────────────────────────────────────
 
-        public static void Mute(long characterId, TimeSpan time) => _mutes[characterId] = DateTime.UtcNow + time;
+        private static readonly MuteBook Muted = new();
 
-        public static bool Unmute(long characterId) => _mutes.TryRemove(characterId, out _);
+        public static void Mute(long characterId, TimeSpan time) => Muted.Mute(characterId, time);
 
-        public static bool IsMuted(long characterId)
-            => characterId > 0 && _mutes.TryGetValue(characterId, out var until) && until > DateTime.UtcNow;
+        public static bool Unmute(long characterId) => Muted.Unmute(characterId);
+
+        public static bool IsMuted(long characterId) => Muted.IsMuted(characterId);
 
         /// <summary>The minutes a mute has left, rounded up; zero when there is none.</summary>
-        public static int MinutesLeft(long characterId)
-            => _mutes.TryGetValue(characterId, out var until) && until > DateTime.UtcNow
-                ? (int)Math.Ceiling((until - DateTime.UtcNow).TotalMinutes)
-                : 0;
+        public static int MinutesLeft(long characterId) => Muted.MinutesLeft(characterId);
 
         // ─── Bans ───────────────────────────────────────────────────────────────────
 
@@ -86,6 +83,10 @@ namespace Jondo.Unity.Server.Managers
         public static bool IsBanned(long accountId)
             => accountId > 0 && _bans.TryGetValue(accountId, out var ban) && ban.Holds(DateTime.UtcNow);
 
+        /// <summary>The ban in force on an account, or null.</summary>
+        public static Ban? Of(long accountId)
+            => _bans.TryGetValue(accountId, out var ban) && ban.Holds(DateTime.UtcNow) ? ban : null;
+
         /// <summary>The bans in force, the ones that end first earliest, the permanent ones last.</summary>
         public static IReadOnlyList<Ban> Bans()
             => _bans.Values.Where(b => b.Holds(DateTime.UtcNow))
@@ -122,8 +123,14 @@ namespace Jondo.Unity.Server.Managers
         {
             var ban = _bans.Values.FirstOrDefault(b => b.Holds(DateTime.UtcNow)
                 && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (ban == null) return false;
-            _bans.TryRemove(ban.AccountId, out _);
+            return ban != null && Lift(ban.AccountId);
+        }
+
+        /// <summary>Lifts the ban of an account. False when none holds.</summary>
+        public static bool Lift(long accountId)
+        {
+            if (Of(accountId) is not { } ban) return false;
+            _bans.TryRemove(accountId, out _);
             try
             {
                 using var connection = new SqliteConnection(DatabaseManager.WorldConnectionString);
@@ -135,7 +142,7 @@ namespace Jondo.Unity.Server.Managers
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Sanctions] Could not delete the ban of {name}: {ex.Message}");
+                Console.WriteLine($"[Sanctions] Could not delete the ban of {ban.Name}: {ex.Message}");
             }
             return true;
         }
@@ -168,5 +175,27 @@ namespace Jondo.Unity.Server.Managers
             time = TimeSpan.FromMinutes(minutes);
             return true;
         }
+    }
+
+    /// <summary>
+    /// Who may not speak, and until when. This world's characters and the 2.x ones have one each: the same number may
+    /// be somebody in both.
+    /// </summary>
+    public sealed class MuteBook
+    {
+        private readonly ConcurrentDictionary<long, DateTime> _until = new();
+
+        public void Mute(long characterId, TimeSpan time) => _until[characterId] = DateTime.UtcNow + time;
+
+        public bool Unmute(long characterId) => _until.TryRemove(characterId, out _);
+
+        public bool IsMuted(long characterId)
+            => characterId > 0 && _until.TryGetValue(characterId, out var until) && until > DateTime.UtcNow;
+
+        /// <summary>The minutes a mute has left, rounded up; zero when there is none.</summary>
+        public int MinutesLeft(long characterId)
+            => _until.TryGetValue(characterId, out var until) && until > DateTime.UtcNow
+                ? (int)Math.Ceiling((until - DateTime.UtcNow).TotalMinutes)
+                : 0;
     }
 }

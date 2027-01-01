@@ -8,6 +8,7 @@
     "huele a gas» (1960) gives each class in its own criterion, (Qf=<class quest>&PG=<class>&Pm=<map>)."
   ],
   "criteria": [
+    {"quest": 2546, "criterion": "PL>29&Sc=979&Nf!508", "why": "DPLN «Chasse à l'ambre fossile» and «Saison Ocre», guild mission 508 (objective 512). Weekly progress belongs to the guild and character."},
     {
       "quest": 1632,
       "criterion": "Qf=1631",
@@ -151,6 +152,10 @@
     {
       "objective": 18751,
       "criterion": "PG=20"
+    },
+    {
+      "objective": 19769,
+      "criterion": "PG=21"
     },
     {
       "objective": 5688,

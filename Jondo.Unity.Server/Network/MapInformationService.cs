@@ -6,7 +6,7 @@ namespace Jondo.Unity.Server.Network;
 
 internal interface IMapInformationBackend
 {
-    void ForgetInteractions(GameSession session);
+    Task CloseWindowsLeftBehindAsync(GameSession session);
     Task RestoreDreamAsync(GameSession session);
     void PrepareAnomaly(long mapId);
     Task SendMarksAsync(GameSession session);
@@ -42,7 +42,7 @@ internal sealed class MapInformationService(IMapInformationBackend backend)
     internal async Task SendAsync(GameSession session, DbCharacter character)
     {
         using var context = SessionContext.Push(session);
-        backend.ForgetInteractions(session);
+        await backend.CloseWindowsLeftBehindAsync(session);
         await backend.RestoreDreamAsync(session);
         backend.PrepareAnomaly(session.MapId);
 
@@ -92,6 +92,7 @@ internal sealed class MapInformationService(IMapInformationBackend backend)
         await backend.RestorePhantomAsync(session);
         await backend.ShowMapStagingAsync(session);
         await backend.PlacePendingBonusItemsAsync(session);
+        Managers.MonsterAggression.Arrived(session);
         Console.WriteLine($"[Entry] Actors of map {session.MapId} sent: {character.Name} on cell {session.State.CellId}.");
     }
 
@@ -108,18 +109,16 @@ internal sealed class MapInformationService(IMapInformationBackend backend)
 
     private sealed class LiveBackend : IMapInformationBackend
     {
-        public void ForgetInteractions(GameSession session)
+        public async Task CloseWindowsLeftBehindAsync(GameSession session)
         {
             _ = StreamOf(session);
-            NpcHandler.Forget();
-            WorkshopHandler.Forget();
-            MarketplaceHandler.Forget();
+            await OpenWindows.CloseLeftBehindAsync(session);
             Managers.CharacterSize.OnMapLoading(session.State.CharacterId, session.MapId);
         }
 
         public Task RestoreDreamAsync(GameSession session) => DreamHandler.OnMapLoadedAsync(session);
         public void PrepareAnomaly(long mapId) => AnomalyHandler.BeforeMapLoaded(mapId);
-        public Task SendMarksAsync(GameSession session) => Managers.Quests.SendMarksAsync(session, session.MapId);
+        public Task SendMarksAsync(GameSession session) => QuestStateService.Live.SendMarksAsync(session, session.MapId, arriving: true);
 
         public Task SendActorsAsync(GameSession session, DbCharacter character)
             => MapInformationMessages.Live.SendAsync(session, character);
@@ -165,6 +164,8 @@ internal sealed class MapInformationService(IMapInformationBackend backend)
             // then sees the character as he arrives.
             using (SessionContext.Push(session))
                 await Managers.FightWinAlterations.OnSubAreaEnteredAsync(session, subAreaId);
+            if (Managers.OsatopiaSeason.RefreshOnArrival(session.CharacterId))
+                await CharacteristicsMessages.Live.SendAsync(session);
             await Managers.Quests.OnMapEnteredAsync(session, enteredMap, subAreaId);
             if (!conditional || session.MapId != enteredMap || session.State.IsInFight)
                 return false;
@@ -172,12 +173,19 @@ internal sealed class MapInformationService(IMapInformationBackend backend)
                 .Select(npc => (npc.ContextualId, npc.NpcId, npc.Cell)).ToHashSet();
             return !previouslyVisible!.SetEquals(nowVisible);
         }
-        public Task EnterAchievementMapAsync(GameSession session, int subAreaId)
-            => Managers.Achievements.OnMapEnteredAsync(session, session.MapId, subAreaId);
+        public async Task EnterAchievementMapAsync(GameSession session, int subAreaId)
+        {
+            Managers.PlayTime.OnMap(session.Id, session.MapId);
+            await AlterationHandler.RefreshMercenaryAsync(session);
+            await Managers.Achievements.OnMapEnteredAsync(session, session.MapId, subAreaId);
+        }
         public Task EnterConquestMapAsync(GameSession session, int subAreaId)
             => ConquestHandler.OnMapEnteredAsync(session, subAreaId);
-        public Task EnterLingeringRoomAsync(GameSession session)
-            => Managers.LingeringRooms.OnMapEnteredAsync(StreamOf(session), session.CharacterId, session.MapId);
+        public async Task EnterLingeringRoomAsync(GameSession session)
+        {
+            await Managers.LingeringRooms.OnMapEnteredAsync(StreamOf(session), session.CharacterId, session.MapId);
+            await DungeonHandler.TellTheWayOutAsync(session);
+        }
         public Task RestorePhantomAsync(GameSession session) => PhantomHandler.OnMapLoadedAsync(session);
         public Task ShowMapStagingAsync(GameSession session)
             => Managers.MapStagings.ShowAsync(session, Managers.MapStagings.OnArrival(session.MapId));

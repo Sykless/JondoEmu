@@ -75,7 +75,7 @@ namespace Jondo.Unity.Launcher.UI
         /// screen to show was decided with an «I have logged in or not» boolean. That leaves the
         /// settings —things touched once— competing for space with the play button.
         /// </remarks>
-        private enum Seccion { Jugar, Noticias, Cuentas, Ajustes }
+        private enum Seccion { Jugar, Noticias, Mods, Cuentas, Ajustes }
 
         private Seccion _seccion = Seccion.Jugar;
         private bool _servidorEnLinea;
@@ -97,7 +97,7 @@ namespace Jondo.Unity.Launcher.UI
         private bool _rellenandoIdiomas;
 
         /// <summary>The languages the launcher itself speaks, in the order its dropdown lists them.</summary>
-        private static readonly Language[] IdiomasDelLanzador = { Language.Es, Language.En, Language.Fr, Language.Pt };
+        private static readonly Language[] IdiomasDelLanzador = { Language.Es, Language.En, Language.Fr, Language.Pt, Language.Ru };
 
         /// <summary>Whoever draws the portraits, taking them from the Dofus client's bones.</summary>
         /// <remarks>
@@ -150,7 +150,7 @@ namespace Jondo.Unity.Launcher.UI
 
             PrepararSelectorDeVersion();
 
-            Fondo.Source = LauncherSkin.LoadImage("dofus_bg_upscaled.jpg");
+            ShowBackground();
             _reloj.Tick += (_, _) => MirarElEstado();
         }
 
@@ -403,9 +403,11 @@ namespace Jondo.Unity.Launcher.UI
             PanelCuentas.IsVisible = _seccion == Seccion.Cuentas;
             PanelAjustes.IsVisible = _seccion == Seccion.Ajustes;
             PanelNoticias.IsVisible = _seccion == Seccion.Noticias;
+            PanelMods.IsVisible = _seccion == Seccion.Mods;
 
             SeccionJugar.Classes.Set("on", _seccion == Seccion.Jugar);
             SeccionNoticias.Classes.Set("on", _seccion == Seccion.Noticias);
+            SeccionMods.Classes.Set("on", _seccion == Seccion.Mods);
             SeccionCuentas.Classes.Set("on", _seccion == Seccion.Cuentas);
             SeccionAjustes.Classes.Set("on", _seccion == Seccion.Ajustes);
 
@@ -439,6 +441,7 @@ namespace Jondo.Unity.Launcher.UI
             _seccion = ((remitente as Button)?.Tag as string) switch
             {
                 "noticias" => Seccion.Noticias,
+                "mods" => Seccion.Mods,
                 "cuentas" => Seccion.Cuentas,
                 "ajustes" => Seccion.Ajustes,
                 _ => Seccion.Jugar,
@@ -447,6 +450,7 @@ namespace Jondo.Unity.Launcher.UI
             // The packs can change behind the launcher's back (a client update, a folder
             // deleted by hand), so their rows are read again each time the settings open.
             if (_seccion == Seccion.Ajustes) RefrescarPacks();
+            if (_seccion == Seccion.Mods) ReadDownloadedMods();
             Recolocar();
         }
 
@@ -469,6 +473,7 @@ namespace Jondo.Unity.Launcher.UI
             TextoSeccionAjustes.Text = Textos.Frase(Textos.Ajustes(_idioma));
             TextoSeccionNoticias.Text = Textos.Frase(Textos.Noticias(_idioma));
             AplicarIdiomaANoticias();
+            RenderMods();
 
             // Accounts: the heading, the two tabs, the fields.
             TituloCuentas.Text = Textos.TituloCuentas(_idioma);
@@ -497,6 +502,7 @@ namespace Jondo.Unity.Launcher.UI
             DescGeneral.Text = Textos.DescGeneral(_idioma);
             RotuloIdioma.Text = Textos.Idioma(_idioma);
             RotuloIdiomaJuego.Text = Textos.IdiomaDelJuego(_idioma);
+            ShowBackground();
             RotuloCliente.Text = Textos.Cliente(_idioma);
             DescCliente.Text = Textos.DescCliente(_idioma);
             DescServidor.Text = Textos.DescServidor(_idioma);
@@ -768,7 +774,7 @@ namespace Jondo.Unity.Launcher.UI
             string serverName = server.Name;
             CurrentServerName.Text = serverName;
             // The server's name only tells something to whoever has several or plays on another machine.
-            FitTheBar(juego, _savedServers?.Servers.Count > 1 || !server.IsLocal);
+            FitTheBar(juego, _savedServers?.Servers.Count > 1 || _editionsUp.Length > 0 || !server.IsLocal);
             TextoEstado.Foreground = new SolidColorBrush(_servidorEnLinea ? LauncherSkin.CardText : Color.FromRgb(0xF2, 0xA4, 0x96));
             PildoraEstado.BorderBrush = new SolidColorBrush(_servidorEnLinea ? LauncherSkin.OnlineGreen : LauncherSkin.Danger, 0.35);
             ToolTip.SetTip(PildoraEstado, serverName + (juego.Length > 0 ? " · " + juego : "")
@@ -897,6 +903,8 @@ namespace Jondo.Unity.Launcher.UI
                 }
                 if (source.IsCancellationRequested || !ReferenceEquals(source, _statusStop) || _windowClosed) return;
                 bool enLinea = servidor.Online;
+                _activeMods = enLinea ? servidor.Mods : null;
+                if (_seccion == Seccion.Mods) RenderMods();
                 if (enLinea) _protocoloDelServidor = servidor.Protocol;
 
                 if (enLinea != _servidorEnLinea)
@@ -923,7 +931,9 @@ namespace Jondo.Unity.Launcher.UI
                     RefrescarResumen();
                     if (FirmaDeActivas() != _firmaDeActivas) RefrescarFilasDeCuentas();
                 }
+                await RefreshEditionsAsync(servidor.Editions, Network.ControlClient.IsEditionAsync, source.Token);
             }
+            catch (OperationCanceledException) when (source.IsCancellationRequested) { }
             finally { if (ReferenceEquals(source, _statusStop)) _statusPolling = false; }
         }
 
@@ -997,6 +1007,33 @@ namespace Jondo.Unity.Launcher.UI
             {
                 _rellenandoIdiomas = false;
             }
+        }
+
+        /// <summary>The picture chosen, its name in the language of the launcher and who made it.</summary>
+        private void ShowBackground()
+        {
+            var chosen = LauncherBackground.Of(LauncherPreferences.Background);
+            Fondo.Source = LauncherSkin.LoadImage(chosen.File) ?? LauncherSkin.LoadImage(LauncherBackground.All[0].File);
+            BackgroundLabel.Text = LauncherBackground.Title(_idioma);
+            _fillingBackgrounds = true;
+            try
+            {
+                BackgroundSelector.ItemsSource = LauncherBackground.All.Select(each => each.Label(_idioma)).ToList();
+                BackgroundSelector.SelectedIndex = LauncherBackground.All.ToList().IndexOf(chosen);
+            }
+            finally
+            {
+                _fillingBackgrounds = false;
+            }
+        }
+
+        private bool _fillingBackgrounds;
+
+        private void OnBackgroundChosen(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_fillingBackgrounds || BackgroundSelector.SelectedIndex is not (>= 0 and var which)) return;
+            LauncherPreferences.Background = LauncherBackground.All[which].Key;
+            ShowBackground();
         }
 
         private void AlElegirIdiomaDelJuego(object? remitente, SelectionChangedEventArgs e)
@@ -1077,7 +1114,7 @@ namespace Jondo.Unity.Launcher.UI
             {
                 Title = Textos.WhereIsTheClient(_idioma),
                 AllowMultiple = false,
-                FileTypeFilter = juego.IsFlash ? TiposDeClienteFlash() : TiposDeCliente(),
+                FileTypeFilter = juego.IsFlash ? TiposDeClienteFlash() : juego.IsWakfu ? TiposDeClienteWakfu() : TiposDeCliente(),
             };
 
             string actual = LauncherService.ResolveClient();
@@ -1114,6 +1151,13 @@ namespace Jondo.Unity.Launcher.UI
                 string swf = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ruta))!, GameVersion.FlashContent);
                 if (!File.Exists(swf)) { Avisar(VersionTexts.FlashClientHow(_idioma)); return; }
                 ruta = swf;
+            }
+            else if (juego.IsWakfu)
+            {
+                // Any file of its folder will do here too.
+                if (ClientInstallation.InDirectory(Path.GetDirectoryName(Path.GetFullPath(ruta))!, juego) is not { } wakfu)
+                { Avisar(VersionTexts.NoClient(_idioma, juego.Client)); return; }
+                ruta = wakfu.Executable;
             }
             else if (!Setup.ClientCdn.RunsHere(Setup.ClientCdn.PlatformOf(ruta))) { Avisar(SetupTexts.ClientCannotRunHere(_idioma)); return; }
 
@@ -1377,6 +1421,7 @@ namespace Jondo.Unity.Launcher.UI
                     Language.En => "The server mods differ from your installed kit. Heroes and other session-backed features are disabled. Update to the matching kit from the server operator, then relaunch.",
                     Language.Fr => "Les mods du serveur diffèrent de votre kit installé. Le mode Héros et les autres fonctions liées à la session sont désactivés. Installez le kit correspondant fourni par le serveur, puis relancez le jeu.",
                     Language.Pt => "Os mods do servidor diferem do kit instalado. Heróis e outros recursos de sessão estão desativados. Atualize para o kit correspondente do servidor e reinicie o jogo.",
+                    Language.Ru => "Моды сервера отличаются от установленного набора. Герои и другие функции, связанные с сеансом, отключены. Установите набор, который предлагает владелец сервера, и запустите игру снова.",
                     _ => "Los mods del servidor no coinciden con el kit instalado. Héroes y otras funciones de sesión están desactivados. Instala el kit correspondiente del servidor y vuelve a iniciar el juego."
                 }, Tono.Atencion);
 
@@ -1411,6 +1456,10 @@ namespace Jondo.Unity.Launcher.UI
                     Title: "Aprovar mods do servidor",
                     Description: "Ao aprovar estes mods, você permite que o servidor {0} execute código no seu computador com as permissões da sua conta no sistema operacional, incluindo ler as sessões salvas por este inicializador. Enquanto eles rodam, a sessão de jogo não é passada aos mods do cliente. Confira a impressão digital com o responsável pelo servidor antes de aprovar.",
                     Fingerprint: "Impressão digital do manifesto", Approve: "Confiar e jogar", Cancel: "Cancelar"),
+                Language.Ru => (
+                    Title: "Разрешить моды сервера",
+                    Description: "Разрешив эти моды, вы позволяете серверу {0} выполнять код на вашем компьютере с правами вашей учетной записи в системе, в том числе читать сеансы, сохраненные этим лаунчером. Пока они работают, игровой сеанс не передается модам клиента. Прежде чем разрешить, сверьте отпечаток с владельцем сервера.",
+                    Fingerprint: "Отпечаток манифеста", Approve: "Доверять и играть", Cancel: "Отмена"),
                 _ => (
                     Title: "Aprobar mods del servidor",
                     Description: "Al aprobar estos mods, permites que el servidor {0} ejecute código en tu ordenador con los permisos de tu cuenta del sistema operativo, incluida la lectura de las sesiones que guarda este lanzador. Mientras se ejecutan, la sesión de juego no se entrega a los mods del cliente. Verifica la huella con el responsable del servidor antes de aprobar.",

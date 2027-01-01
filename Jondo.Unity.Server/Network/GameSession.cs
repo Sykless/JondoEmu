@@ -9,7 +9,7 @@ using Jondo.Unity.ServerMods;
 namespace Jondo.Unity.Server.Network
 {
     /// <summary>One connected game client and all state that belongs exclusively to it.</summary>
-    public sealed class GameSession : ICharacterSession
+    public sealed partial class GameSession : ICharacterSession
     {
         private static readonly IGameCodec DefaultCodec = new GameCodec();
         private static long _nextHaapiSessionUid;
@@ -81,6 +81,7 @@ namespace Jondo.Unity.Server.Network
         }
 
         public Guid Id { get; } = Guid.NewGuid();
+        internal string DiagnosticAction { get; set; } = "";
         // The client parses the HAAPI identity as Int64. Keep this process-local
         // connection identity across character changes, independently of the registry GUID.
         internal long HaapiSessionUid { get; } = Interlocked.Increment(ref _nextHaapiSessionUid);
@@ -141,11 +142,32 @@ namespace Jondo.Unity.Server.Network
         /// <summary>Captures this session's current map instance. Safe to retain across an await or map change.</summary>
         public GameMapAudience Map => new(MapAudienceScope.Capture(State), _codec);
 
+        /// <summary>
+        /// Whether his bag changed since he was last told what he carries. A reward, a drop, a
+        /// conversation: each hands items over its own way, and the ones that forgot the weight left
+        /// it as it was until he connected again. It is settled once the request is served.
+        /// </summary>
+        internal bool OwesWeight { get; private set; }
+
+        /// <summary>
+        /// Whether something the NPCs' quest marks hang on changed since they were last told: an item, a level, an
+        /// oath, a quest given up. Settled as the weight is (<see cref="QuestStateService.MarkOwedAsync"/>).
+        /// </summary>
+        internal bool OwesMarks { get; set; }
+
+        /// <summary>Whether the bag alone changed since: looked at with the changes that follow it, not one by one.</summary>
+        internal bool OwesMarksForItems { get; set; }
+
         public async Task SendAsync(GameEvent message)
         {
             ArgumentNullException.ThrowIfNull(message);
             if (Managers.InvisibleItems.Hides(message)) return;
 
+            if (message is InventoryWeightEvent) OwesWeight = false;
+            else if (InventoryMessages.ChangesWeight(message)) OwesWeight = true;
+            if (QuestStateService.ChangesMarks(message)) OwesMarks = true;
+            else if (InventoryMessages.ChangesWeight(message)) OwesMarksForItems = true;
+            if (await HoldsSequenceAsync(message)) return;
             await SendAsync(_codec.Encode(new GameFrame(message)));
 
             if (message is InventoryWeightEvent)
@@ -157,7 +179,12 @@ namespace Jondo.Unity.Server.Network
         public Task SendAsync(GameResponse message, int uid)
             => SendAsync(_codec.Encode(new GameFrame(message ?? throw new ArgumentNullException(nameof(message)), uid)));
 
+        /// <summary>Answers a request only when this client version has the message: older ones expect none.</summary>
+        internal Task SendIfCarriedAsync(GameResponse message, int uid)
+            => GameBindings.Carries(message) ? SendAsync(message, uid) : Task.CompletedTask;
+
         internal GameFrame Decode(ReadOnlySpan<byte> payload) => _codec.Decode(payload);
+        internal byte[] Encode(GameEvent message) => _codec.Encode(new GameFrame(message));
 
         /// <summary>
         /// Sends a packet to this client. If the session has no socket —the fallback one— it does
@@ -186,6 +213,7 @@ namespace Jondo.Unity.Server.Network
             if (!IsAuthenticated || !HasCharacter)
                 throw new InvalidOperationException("A session needs an account and character before entering the world.");
             IsInWorld = true;
+            Managers.PlayTime.Entered(Id, CharacterId);
         }
 
         public void LeaveWorld()
@@ -194,6 +222,7 @@ namespace Jondo.Unity.Server.Network
             QuestStateService.ClearProgress(this);
             State.LeaveMap();
             IsInWorld = false;
+            Managers.PlayTime.Left(Id);
         }
     }
 

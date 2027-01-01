@@ -34,10 +34,9 @@ namespace Jondo.Unity.Server.Managers
     /// A group that would jump attacks after its aggressiveAttackDelay -- 3 s for the abyss's --
     /// if the player is still within its zone then.
     ///
-    /// Only inside the guild raids for now: there it is the darkness of the Gigalodón's floors,
+    /// Inside guild raids this includes the darkness of the Gigalodón's floors,
     /// whose monsters carry <c>(PB=1131&amp;RV!7,n1_worldlight,0)|…</c> -- immune while the floor has
-    /// light -- and Willorque, whose zone is 50 cells and has no immunity at all. The rest of
-    /// the world keeps its peaceful monsters until that is wanted: it is <see cref="Applies"/>.
+    /// light -- and Willorque, whose zone is 50 cells and has no immunity at all.
     /// </remarks>
     public static class MonsterAggression
     {
@@ -59,38 +58,46 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>A group that would jump: its zone, its aggression level, its leader's immunity and delay.</summary>
         public sealed record Threat(MobSpawnManager.MobGroup Group, int Zone, int Level, string Immunity, int DelayMs);
 
-        private static readonly ConcurrentDictionary<int, Profile> _profiles = new();
         private static readonly ConcurrentDictionary<long, bool> _maps = new();
-        private static readonly ConcurrentDictionary<long, long> _pending = new();
+        // The same group may be met twice. A timer from the first exposure must
+        // neither attack on the second nor remove the new timer in its finally.
+        internal sealed class RaidWatches
+        {
+            internal sealed class Exposure(long map, long group)
+            {
+                internal long Map { get; } = map;
+                internal long Group { get; } = group;
+            }
+
+            private readonly ConcurrentDictionary<long, Exposure> _active = new();
+
+            internal Exposure Begin(long character, long map, long group)
+            {
+                var next = new Exposure(map, group);
+                while (_active.TryGetValue(character, out var previous))
+                {
+                    if (previous.Map == map && previous.Group == group) return null;
+                    if (_active.TryUpdate(character, next, previous)) return next;
+                }
+                return _active.TryAdd(character, next) ? next : null;
+            }
+
+            internal bool Current(long character, Exposure timer)
+                => _active.TryGetValue(character, out var active) && active == timer;
+
+            internal void End(long character, Exposure timer)
+                => _active.TryRemove(new KeyValuePair<long, Exposure>(character, timer));
+
+            internal void Leave(long character) => _active.TryRemove(character, out _);
+        }
+
+        private static readonly RaidWatches Watches = new();
         private static int _sweeping;
 
         // ─── The data ───────────────────────────────────────────────────────────────────────
 
         /// <summary>A monster's aggression, from its template, read once.</summary>
-        public static Profile ProfileOf(int template) => _profiles.GetOrAdd(template, ReadProfile);
-
-        private static Profile ReadProfile(int template)
-        {
-            try
-            {
-                using var connection = new SqliteConnection(DatabaseManager.WorldConnectionString);
-                connection.Open();
-                using var command = connection.CreateCommand();
-                command.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $id;";
-                command.Parameters.AddWithValue("$id", template);
-                if (command.ExecuteScalar() is not string data) return default;
-                using var doc = JsonDocument.Parse(data);
-                var root = doc.RootElement;
-                int Int(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
-                string immunity = root.TryGetProperty("aggressiveImmunityCriterion", out var c) ? c.GetString() ?? "" : "";
-                return new Profile(Int("aggressiveZoneSize"), Int("aggressiveLevelDiff"), immunity, Int("aggressiveAttackDelay"));
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug($"[Aggression] Could not read monster {template}: {ex.Message}");
-                return default;
-            }
-        }
+        public static Profile ProfileOf(int template) => MonsterCatalogue.Current.Find(template)?.Aggression ?? default;
 
         /// <summary>Whether a map lets its monsters aggress, by its flags in the client's data.</summary>
         public static bool MapAllows(long mapId) => _maps.GetOrAdd(mapId, ReadMap);
@@ -116,8 +123,68 @@ namespace Jondo.Unity.Server.Managers
             }
         }
 
-        /// <summary>Where monsters aggress at all: for now, the guild raids' floors.</summary>
-        public static bool Applies(long mapId) => GuildRaidManager.IsRaidMap(mapId);
+        /// <summary>Use the client map capability both in raids and in the open world.</summary>
+        public static bool Applies(long mapId) => mapId > 0 && MapAllows(mapId);
+
+        // Every new map invalidates the previous timer, even on a quick return to the same map.
+        private static readonly ConcurrentDictionary<GameSession, object> Arrivals = new();
+
+        internal static void Arrived(GameSession session)
+        {
+            Watches.Leave(session.CharacterId);
+            Arrivals.TryRemove(session, out _);
+            if (session.Stream == null || !session.IsInWorld || !session.HasCharacter
+                || SessionRegistry.IsManagedSocket(session) || !Applies(session.MapId)
+                || GuildRaidManager.IsRaidMap(session.MapId)) return;
+            var ticket = new object();
+            Arrivals[session] = ticket;
+            _ = ObserveAsync(session, ticket, session.CharacterId, session.MapId);
+        }
+
+        internal static bool SameExposure(long firstGroup, int firstCell, long group, int cell)
+            => firstGroup == group && firstCell == cell;
+
+        private static async Task ObserveAsync(GameSession session, object ticket, long id, long map)
+        {
+            bool Current() => Arrivals.TryGetValue(session, out var latest) && latest == ticket
+                && session.IsInWorld && session.CharacterId == id && session.MapId == map
+                && SessionRegistry.FindByCharacter(id) == session;
+            Threat previous = null;
+            int cell = -1;
+            long since = 0;
+            try
+            {
+                while (Current())
+                {
+                    await Task.Delay(SweepEvery);
+                    if (!await session.UnoCadaVez.WaitAsync(TimeSpan.Zero)) { previous = null; continue; }
+                    try
+                    {
+                        if (!Current()) break;
+                        using var scope = SessionContext.Push(session);
+                        var state = session.State;
+                        if (state.IsInFight || state.SpectatingFightId != 0 || state.PendingMovementCellId >= 0
+                            || state.OpenDialogueNpcId > 0) { previous = null; continue; }
+                        var next = Find(id, state.CharacterLevel, map, state.CellId);
+                        if (next == null) { previous = null; continue; }
+                        if (previous == null || !SameExposure(previous.Group.MobId, cell, next.Group.MobId, state.CellId))
+                        {
+                            since = Environment.TickCount64;
+                            previous = next;
+                            cell = state.CellId;
+                        }
+                        if (Environment.TickCount64 - since < next.DelayMs) continue;
+                        previous = null;
+                        if (PhantomHandler.CannotFight(id) || !Current()) continue;
+                        Program.LogDebug($"[Aggression] Group {next.Group.MobId} jumps on {id} at cell {cell} of map {map}.");
+                        await FightHandler.InitiateFightFromMobCollision(session.Stream, next.Group, map);
+                    }
+                    finally { session.UnoCadaVez.Release(); }
+                }
+            }
+            catch (Exception ex) { Program.LogDebug($"[Aggression] World watch: {ex.Message}"); }
+            finally { Arrivals.TryRemove(new KeyValuePair<GameSession, object>(session, ticket)); }
+        }
 
         // ─── The rule ───────────────────────────────────────────────────────────────────────
 
@@ -155,7 +222,7 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The nearest group that would jump on this character where he stands, or null.</summary>
         public static Threat Find(long characterId, int playerLevel, long mapId, int cell)
         {
-            if (!Applies(mapId) || !MapAllows(mapId)) return null;
+            if (!Applies(mapId)) return null;
             // Nor on a hunt's prey: no fight but against his hunter while it lasts.
             if (PlayerPolicies.BlocksAutomaticEncounter(characterId, AutomaticEncounter.MonsterAggression)) return null;
             var groups = MobSpawnManager.GetMobsForMap(mapId).Where(g => !FightHandler.IsGroupFighting(g.MobId));
@@ -165,7 +232,12 @@ namespace Jondo.Unity.Server.Managers
                 var session = SessionRegistry.FindByCharacter(characterId);
                 groups = groups.Where(g => MobSpawnManager.SeenBy(session, g, mapId)).ToList();
             }
-            return Nearest(groups, GuildRaidManager.ResolverFor(characterId), playerLevel, cell);
+            if (GuildRaidManager.IsRaidMap(mapId))
+                return Nearest(groups, GuildRaidManager.ResolverFor(characterId), playerLevel, cell);
+            // Only load inventory and player facts for a group actually within reach.
+            Criterion.Resolver resolver = null;
+            return Nearest(groups, condition => (resolver ??= PlayerCriteria.ResolverFor(mapId))(condition),
+                playerLevel, cell);
         }
 
         /// <summary>
@@ -190,11 +262,18 @@ namespace Jondo.Unity.Server.Managers
         public static void Watch(GameSession session)
         {
             var state = session?.State;
-            if (state == null || session.Stream == null || state.CharacterId == 0 || state.IsInFight) return;
-            var threat = Find(state.CharacterId, state.CharacterLevel, state.MapId, state.CellId);
-            if (threat == null || !_pending.TryAdd(state.CharacterId, threat.Group.MobId)) return;
-
+            if (state == null || state.CharacterId == 0) return;
             long characterId = state.CharacterId;
+            long map = state.MapId;
+            var threat = session.Stream == null || state.IsInFight ? null
+                : Find(characterId, state.CharacterLevel, map, state.CellId);
+            if (threat == null)
+            {
+                Watches.Leave(characterId);
+                return;
+            }
+            var timer = Watches.Begin(characterId, map, threat.Group.MobId);
+            if (timer == null) return;
             _ = Task.Run(async () =>
             {
                 try
@@ -206,9 +285,10 @@ namespace Jondo.Unity.Server.Managers
                         using (SessionContext.Push(session))
                         {
                             var now = session.State;
-                            if (now.IsInFight || SessionRegistry.FindByCharacter(characterId) != session) return;
+                            if (now.IsInFight || now.MapId != map || !Watches.Current(characterId, timer)
+                                || SessionRegistry.FindByCharacter(characterId) != session) return;
                             var still = Find(characterId, now.CharacterLevel, now.MapId, now.CellId);
-                            if (still == null) return;
+                            if (still == null || still.Group.MobId != threat.Group.MobId) return;
                             Program.LogDebug($"[Aggression] Group {still.Group.MobId} jumps on {characterId} " +
                                              $"at cell {now.CellId} of map {now.MapId}.");
                             await FightHandler.InitiateFightFromMobCollision(session.Stream, still.Group, now.MapId);
@@ -225,7 +305,7 @@ namespace Jondo.Unity.Server.Managers
                 }
                 finally
                 {
-                    _pending.TryRemove(characterId, out _);
+                    Watches.End(characterId, timer);
                 }
             });
         }
@@ -246,7 +326,7 @@ namespace Jondo.Unity.Server.Managers
                     {
                         foreach (var session in SessionRegistry.All())
                         {
-                            if (!session.HasCharacter || !Applies(session.State.MapId)) continue;
+                            if (!session.HasCharacter || !GuildRaidManager.IsRaidMap(session.State.MapId)) continue;
                             try { Watch(session); }
                             catch (Exception ex) { Program.LogDebug($"[Aggression] Sweep: {ex.Message}"); }
                         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Jondo.Unity.World.Content;
@@ -55,6 +56,46 @@ namespace Jondo.Unity.Tests.Content
             Assert.False(store.Contains(new NpcSpawnKey(1, 9, 218)));   // hand-placed cell, superseded
 
             Assert.True(store.Contains(new NpcSpawnKey(2, 8, 50)));     // an unlisted map is untouched
+        }
+
+        [Fact]
+        public void An_npc_with_a_newer_id_takes_the_place_of_the_old_one_where_the_world_has_him()
+        {
+            string authored = Write("authored.json", "{\"spawns\":[{\"map\":2,\"npc\":9,\"replacedBy\":90,\"cell\":50}]}");
+            string official = Write("official.json",
+                "{\"maps\":[{\"map\":1,\"spawns\":[{\"npc\":9,\"replacedBy\":90,\"cell\":330},{\"npc\":10,\"cell\":343}]}]}");
+
+            var store = NpcSpawnContent.Load(null, authored, null, null, official);
+
+            foreach (var key in new[] { new NpcSpawnKey(1, 9, 330), new NpcSpawnKey(2, 9, 50) })
+            {
+                Assert.True(store.TryGet(key, out var row));
+                Assert.Equal(90, row.Value.NpcIn(new HashSet<long> { 9, 10, 90 }));
+                Assert.Equal(9, row.Value.NpcIn(new HashSet<long> { 9, 10 }));
+            }
+            Assert.True(store.TryGet(new NpcSpawnKey(1, 10, 343), out var other));
+            Assert.Equal(10, other.Value.NpcIn(new HashSet<long> { 9, 10, 90 }));
+        }
+
+        [Fact]
+        public void Repeated_map_sees_new_quest_rows_and_removes_superseded_cells()
+        {
+            string official = Write("official.json", """
+                {"maps":[
+                  {"map":4,"spawns":[{"npc":11,"cell":100,"criterion":"Qa=7"},{"npc":12,"cell":200}]},
+                  {"map":5,"spawns":[{"npc":12,"cell":200}]},
+                  {"map":4,"spawns":[{"npc":11,"cell":101,"kept":"authored"},{"npc":12,"cell":201}]}
+                ]}
+                """);
+
+            var store = NpcSpawnContent.Load(null, null, officialPath: official);
+
+            Assert.Equal(3, store.Count);
+            Assert.True(store.TryGet(new NpcSpawnKey(4, 11, 100), out var quest));
+            Assert.Equal("Qa=7", quest.Value.Criterion);
+            Assert.True(store.Contains(new NpcSpawnKey(4, 12, 201)));
+            Assert.True(store.Contains(new NpcSpawnKey(5, 12, 200)));
+            Assert.Equal(new NpcSpawnKey(4, 12, 200), Assert.Single(store.ErasedKeys));
         }
 
         [Fact]

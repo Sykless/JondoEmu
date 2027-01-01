@@ -6,7 +6,8 @@ his side and played by hand from his client in their turns. Ankama's Dofus 3 has
 
 The [Heroes server package](server-mod-migration.md#heroes) ships with JondoEmu
 and is selected by default. In the package's settings, `Enabled` defaults to true,
-`MaxHeroes` defaults to 7, and `ReloadMapOnSwitch` defaults to false. The window has
+`MaxHeroes` defaults to 7, and `ReloadMapOnSwitch` and
+[`HeroesSimultaneousHarvesting`](#gathering-in-parallel) default to false. The window has
 eight places including the master. The server advertises the package's client DLL
 while the package is active.
 
@@ -39,6 +40,26 @@ For his guild and his alliance he is in the world (`SessionRegistry.IsOnline`): 
 show him connected, and they are told as he connects or is let go. His friends see his account
 playing, as they see any character of it.
 
+### Heroes who stay
+
+«Heroes follow me», at the left of the window's footer, or `.hfollow on|off` in the chat (any player; alone it says how
+it is). It is the account's, on by default, and kept in `mods/data/heroes/stay.json` (`HeroGroups.Following.cs`). Off:
+
+| When | What the heroes do |
+| --- | --- |
+| The master walks or changes map | They stay on their cells, and whoever comes to that map sees them |
+| He opens or joins a fight | Those on his map go in, and are back on their cells after it; those elsewhere do not |
+| The fight takes him elsewhere (a dungeon's next room, his save point) | Those who fought go with him |
+| He goes into a dungeon, or on through it, or out | Those on his map go with him and pay their key; those elsewhere stay out and pay none. So too in expeditions, anomalies, dreams and guild raids |
+| He goes into a haven bag or a house | They wait outside; one who was inside comes out with him |
+| He moves a quest | As ever: those on his map do it, the others are told of as behind |
+| He takes in hand a hero on another map | The client goes to that map, and the former master stays where he was, or outside his haven bag |
+| He disconnects and comes back within the three minutes | They are where he had left them |
+| He connects a hero | He appears beside him, and stays there |
+
+Turned on again, those on his map walk to him and the others appear beside him: at once, or when his fight is over. In
+a dungeon too, as a hero connected there does.
+
 ## In the game's party
 
 The package supplies party behavior through the host's party hooks. A connected hero is a member
@@ -55,6 +76,42 @@ let go and taken back without it being told (held by the Heroes package) --, the
 the other had, and his client is given the party again (`PartyHandler.SwitchedAsync`).
 
 The package moves socketless members through the host’s companion presence service.
+
+## Gathering in parallel
+
+`HeroesSimultaneousHarvesting`, off by default, lets the heroes gather what the master queues by clicking
+several resources. Restart the server after changing it. Off, the routes answer `off`, and the client mod
+neither patches nor asks anything.
+
+**The queue stays the client's** (`ModSources/Heroes/HarvestQueue.cs`). The resource at its head is the
+master's. Twice a second the mod offers what waits behind it to `heroes/harvest`; each free hero takes one
+resource at most, and what a hero takes leaves the queue. The rest waits there, for the master or for the
+next free hero.
+
+**Each hero gathers by the rules a player does** (`HeroGroups.Harvests.cs`, over the host's `IHarvestWorld`).
+The nearest one with the job level goes, on foot, to a free cell in reach. The resource is reserved, takes
+its three seconds, and gives its items, job experience and quest objectives to him alone, in his own
+session. The master's client is sent the walk, the gesture and the resource's state, never the hero's bag.
+Nor is it sent the end of the gesture, which it would take for its own character's. The other players see the
+walk and the resource, not the gesture. A resource whose click a quest, a message or a scripted fight answers
+stays the master's.
+
+A hero sent to a resource does not follow the master's walk. A second and a half after his last one he
+comes back beside him.
+
+| What happens | The heroes' harvests |
+| --- | --- |
+| The master changes map, is changed for a hero, leaves, or enters a fight | All let go, nothing gained, the resources whole again |
+| The hero is let go | His own is let go |
+| The queue is emptied with two resources or more in it | All let go |
+| The queue is emptied with only the master's resource left | Those under way are finished |
+| Another player takes the resource first | That one is dropped |
+
+**A protector** a hero brings out attacks the master, on his client, and the heroes join as in any fight he
+opens. The grade is by the hero's job level.
+
+The queue's names are those of client 3.6.10.x, read in its code; they have not been tried in a running game
+yet. `HeroesMod.December.cs` (3.8.2.5) has no such hook: there the routes answer, and nothing calls them.
 
 ## Making a hero
 
@@ -109,6 +166,10 @@ The 3.6.10.11 client does all of it with no patch: its `CurrentPlayedFighterServ
 fight panels are what play a controlled summon. Measured on 2026-11-15 with the `.heros` probe: two
 heroes moved, cast their class spells and passed their turns from the master's client.
 
+The weapon is the exception: the client aims it from the logged-in character, whoever is being
+played, so its range was drawn around the master on a hero's turn. The Heroes mod aims it from
+the fighter being played (`HeroesMod.WeaponAimedByWhoPlays`, client 3.6.10.x).
+
 His share of a won fight is planned with his master's (`PlanRewards`, paid in his own session) and
 shown in the master's end screen. Experience, levels, kamas and items go to the participating
 character, who is saved where the master stands.
@@ -135,8 +196,15 @@ quest object, reads a quest book the hero carries too or the notices of the map,
 to a dungeon's guardian, discovers a location, or wins a fight the hero joined. At such a door a
 hero whose quest wants the key goes in on a key -- his, else the group's -- rather than by his
 keyring. Each hero uses their own quest log, prerequisites and inventory, and receives
-their own quest rewards. Actions such as crafting and paid replies still require playing the
+their own quest rewards. Actions such as crafting and replies paid in kamas still require playing the
 character; a reply that only moves the master moves his heroes with him, and is shared.
+
+When an NPC **takes items** for a step, each hero at that step hands over his own; what one lacks comes
+out of the others' bags, and with too few for everybody nobody hands anything over and the master is
+told. When an NPC **gives** something, in that reply or further on in the same talk, each hero the talk
+has moved on is given his own, once. A trade or a present that is no step of a quest is the master's
+alone. A quest item missed in a talk already had is handed over on talking to that NPC again, as long
+as the quest asks for it and it is not carried.
 The switch starts **on** (Keka-Bron/JondoEmu#206: a forgotten switch left heroes behind unseen);
 turning it off for a hero stays with the character across hero swaps until the server restarts.
 
@@ -149,7 +217,7 @@ demandés». Once a quest, not again at each step after. The reason is the first
 | Not on your map / in a fight | The hero was elsewhere, or a fight was on |
 | Not among the winners of that fight | A quest monster killed in a fight the hero did not win with him |
 | Items missing | The NPC or element takes items the hero lacks: which, and how many |
-| Step not shared | The reply takes items or kamas, opens a dungeon's door, or changes the master's body on the way (a plain passage or teleport is shared: the heroes go with him) |
+| Step not shared | The reply is paid in kamas, trades by the quality of the items, leaves a mark of a choice, opens a dungeon's door, or changes the master's body on the way (a plain passage or teleport is shared: the heroes go with him) |
 | Conditions not met | The hero cannot start the quest: his level, a quest before it |
 | Quest not started / not on the same step | He was behind already |
 
@@ -189,6 +257,9 @@ within the three minutes brings the group back the same way.
 | `POST /api/heroes/portrait` `{ id }` | `{ png }` in base64, or 404 when it cannot be drawn |
 | `POST /api/heroes/autopass` `{ id, on }` | a hero's turns passed on their own, or not |
 | `POST /api/heroes/loot` `{ id }` | the group's items to him; the same one again, back to each his own |
+| `POST /api/heroes/follow` `{ on }` | `{ followsMaster }`, which `heroes/list` carries too; `storage` when it could not be kept |
+| `POST /api/heroes/harvest` `{ elements }` | `{ accepted }`, the resources a hero is on; or `off`, `world`, `map`, `fight`. 64 elements at most (`400 elements`) |
+| `POST /api/heroes/harvest/cancel` `{ elements }` | `{ cancelled }`, how many were let go; all of them when none is named |
 
 Every route requires the session's own token (`401 sesion`). Name suggestions, previews and owned
 portraits can be requested without a character in the world. The other routes require an active
@@ -196,12 +267,12 @@ character (`409 world`). Disabling the package removes the routes (`404 ruta`) a
 
 ## Not yet
 
-- A switch to stop the heroes following, or to hide them from the map.
+- A switch to hide the heroes from the map.
 - Joining a fight somebody else opened, a duel, the Koliseo, an aggression: only the master's own
   fights against monsters bring his heroes in.
 - A defeat's consequences on a hero beyond the fight; the master walking out of a fight leaves his
   heroes in it with nobody to play them.
-- The group panel's own «follow» and «show on the map» switches.
+- The group panel's own «show on the map» switch.
 - The spell book (the client's own) shows the master's spells, not the hero's.
 
 The core `.allycontrol` command opens a developer test fight in which an administrator controls allied JondoBots.

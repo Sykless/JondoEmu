@@ -957,10 +957,11 @@ failure propagation without replay or retry.
 
 `AfterSelectionMessages` constructs seven outgoing event types at this stage. Its live
 sources are the selected session's inventory, the `ItemSets` catalogue, template
-`realWeight` values and `Bank.KamasOf(session.AccountId)`. All ten replaced reference
+`realWeight` values and `Bank.KamasOf(AccountOnServer.Of(session))`. All ten replaced reference
 frames passed the lossless projection audit. No new protocol bindings were needed.
 
-- Tag-storage refresh is explicitly empty; Jondo has no persisted tag model.
+- Tag-storage refresh carries the character's sorting boxes (`InventoryBoxes`) with the items he
+  still carries. Every later refresh of the inventory has to repeat it: the client starts its boxes over.
 - Spouse status is explicitly false; Jondo has no marriage model. The recording's
   true flag is not a default for other characters.
 - General advertised bonuses are explicitly empty until there is a supported feed.
@@ -981,7 +982,7 @@ frames passed the lossless projection audit. No new protocol bindings were neede
   with no stale login-inventory fallback. Capacity retains the existing policy:
   **1000 + 5 × (allocated strength + scrolled strength)**. Arithmetic is widened
   before multiplication, and both values are checked at the int32 boundary.
-- Storage kamas is the owning account's bank balance, retaining int64 width. It is
+- Storage kamas is the owning account's bank balance on that server, retaining int64 width. It is
   separate from inventory currency and the client's combined currency calculation
   (native storage receiver `0x4cb57e0`). The bank source retains its existing
   logged-zero database-read fallback; injected source errors propagate.
@@ -1385,8 +1386,10 @@ typed request path and sends `CommunityChannelEvent()` through the owner's codec
 applying the entry omission policy to request-driven sends too.
 
 `MembersFrame`, `GuildProtocol.BuildMember` / `BuildMembers` and the raw mutual/contact
-list builders are removed. Incremental guild/card and other social action packets
-retain their separate live consumers. See the [construction policy](populated-unmapped-fields.md#guild-roster-and-startup-social-construction-policy).
+list builders are removed. `GuildMemberUpdateEvent` now shares the roster projection, including
+presence changes. Guild cards instead use `CharacterBasicInformationComplementCaseRank` with a
+present order/graphic block even for a missing rank. See the [guild delivery rules](protocol-targets.md#guilds-and-halls)
+and [construction policy](populated-unmapped-fields.md#guild-roster-and-startup-social-construction-policy).
 Targeted client acceptance and new traffic remain pending.
 
 `AllianceRankMessages` directly constructs `AllianceRanksEvent` using the reviewed

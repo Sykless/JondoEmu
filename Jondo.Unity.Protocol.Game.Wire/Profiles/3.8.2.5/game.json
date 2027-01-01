@@ -4,99 +4,52 @@
   "className": "GameBindings",
   "conversionException": "GameConversionException",
   "messages": {
-    "hol": {
-      "name": "PvpEnableSetRequest",
-      "kind": "request",
-      "fields": {
-        "fqtb": "Enable"
-      }
-    },
-    "jdc": {
-      "name": "GuildRecruitmentUpdateRequest",
-      "kind": "request",
-      "fields": {
-        "fwst": "Recruitment"
-      }
-    },
-    "jel": {
-      "name": "GuildActivityTierSelectRequest",
-      "kind": "request",
-      "fields": {
-        "fwxe": "TierId",
-        "fwxd": "Preferences"
-      }
-    },
-    "jhr": {
-      "name": "GuildMissionPreferences",
-      "fields": {
-        "fxjf": "SuperCategoryIds",
-        "fxjh": "Ranks"
-      }
-    },
-    "jkm": {
-      "name": "GuildJoinAutomaticallyRequest",
-      "kind": "request",
-      "fields": {
-        "fxva": "GuildId"
-      }
-    },
-    "jjt": {
-      "name": "GuildInvitedEvent",
+    "kwe": {
+      "name": "CharacterLineagesEvent",
       "kind": "event",
       "fields": {
-        "fxro": "GuildInformation",
-        "fxrp": "RecruiterName"
+        "gdmq": "Lineages",
+        "gdmr": "CurrentLineageId"
       }
     },
-    "jkp": {
-      "name": "GuildInvitationAnswerRequest",
-      "kind": "request",
+    "kwc": {
+      "name": "CharacterLineage",
       "fields": {
-        "fxvn": "Accepted"
+        "gdmj": "Experience",
+        "gdmk": "ExperienceBonus",
+        "gdmm": "Level"
       }
     },
-    "jmt": {
-      "name": "GuildContributionRequest",
-      "kind": "request",
-      "fields": {
-        "fydk": "ContributionCount"
-      }
-    },
-    "kji": {
-      "name": "ExchangeNpcTradeStartedEvent",
+    "kvz": {
+      "name": "CharacterLineageExperienceEvent",
       "kind": "event",
       "fields": {
-        "gbum": "NpcId"
+        "gdlp": "Experience",
+        "gdlq": "ExperienceBonuses",
+        "gdlr": "Level"
       }
     },
-    "kjy": {
-      "name": "EmotePlayRequest",
+    "lzi": {
+      "name": "LineageSelectRequest",
       "kind": "request",
       "fields": {
-        "gbwv": "EmoteId",
-        "gbww": "Automatic"
+        "ghyn": "LineageId"
       }
     },
-    "ksm": {
-      "name": "FriendAddRequest",
-      "kind": "request",
+    "lzo": {
+      "name": "LineageSelectResponse",
+      "kind": "response",
       "fields": {
-        "gcye": "Target"
+        "ghzc": "Result"
       }
     },
-    "kwf": {
-      "name": "CharacterRestrictionsEvent",
-      "kind": "event",
+    "llv": {
+      "name": "FightLineageExperienceData",
       "fields": {
-        "gdmx": "CharacterId",
-        "gdmw": "Restrictions"
-      }
-    },
-    "mcz": {
-      "name": "AlterationAddedEvent",
-      "kind": "event",
-      "fields": {
-        "gioo": "Alteration"
+        "gfqx": "LineageId",
+        "gfqu": "Level",
+        "gfqv": "PreviousExperience",
+        "gfqw": "Experience"
       }
     },
     "imj": {
@@ -1385,7 +1338,7 @@
       "kind": "request"
     },
     "jir": {
-      "name": "GuildMemberWarnOnConnectionStopRequest",
+      "name": "GuildMemberWarnOnConnectionStartRequest",
       "fields": {},
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -1394,7 +1347,7 @@
       "kind": "request"
     },
     "jid": {
-      "name": "GuildMemberWarnOnConnectionStartRequest",
+      "name": "GuildMemberWarnOnConnectionStopRequest",
       "fields": {},
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -1895,7 +1848,7 @@
               "member": "Value"
             },
             "fzqn": {
-              "type": "FightActionCaseThrowCharacter",
+              "type": "FightActionCaseDropCharacter",
               "member": "Value"
             },
             "fzpw": {
@@ -1907,7 +1860,7 @@
               "member": "Value"
             },
             "fzps": {
-              "type": "FightActionCaseDropCharacter",
+              "type": "FightActionCaseThrowCharacter",
               "member": "Value"
             },
             "fzqk": {
@@ -1994,7 +1947,7 @@
       "defaultOneofs": {}
     },
     "juc": {
-      "name": "FightActionDropCharacter",
+      "name": "FightActionThrowCharacter",
       "fields": {
         "fzdp": "TargetId",
         "fzdo": "Cell"
@@ -2005,7 +1958,7 @@
       "defaultOneofs": {}
     },
     "juf": {
-      "name": "FightActionThrowCharacter",
+      "name": "FightActionDropCharacter",
       "fields": {
         "fzdx": "TargetId",
         "fzdz": "Cell"
@@ -3572,8 +3525,8 @@
     "kuv": {
       "name": "ChatChannelSubscriptionRequest",
       "fields": {
-        "gdht": "ActiveChannels",
-        "gdhu": "DisabledChannels"
+        "gdht": "DisabledChannels",
+        "gdhu": "ActiveChannels"
       },
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -3899,6 +3852,7 @@
     "lnc": {
       "name": "FightMark",
       "fields": {
+        "gfwi": "MarkDataId",
         "gfwd": "Cells",
         "gfwh": "Param2",
         "gfwm": "Param1",
@@ -5540,9 +5494,9 @@
         "gfow": "Colors",
         "gfoo": "CharacterToRemodelInformation",
         "gfoy": "BodyId",
+        "gfop": "LineageId",
         "gfox": "Gender",
-        "gfoz": "BreedId",
-        "gfop": "LineageId"
+        "gfoz": "BreedId"
       },
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -5688,6 +5642,85 @@
       "fields": {
         "ghea": "TimezoneOffset",
         "gheb": "Timestamp"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "event"
+    },
+    "luy": {
+      "name": "KamaExchangeBuffersRequest",
+      "fields": {},
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "luq": {
+      "name": "KamaExchangeBuffersEvent",
+      "fields": {
+        "ghgw": "Buffers"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "event"
+    },
+    "lvh": {
+      "name": "KamaExchangeBuffer",
+      "fields": {
+        "ghjd": "Amount",
+        "ghjf": "Id"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {}
+    },
+    "luo": {
+      "name": "KamaExchangeCollectRequest",
+      "fields": {},
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "lum": {
+      "name": "KamaExchangeOrderRequest",
+      "fields": {
+        "ghfz": "Kamas",
+        "ghga": "Action",
+        "ghfy": "Rate",
+        "ghgb": "Ogrines"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "lvb": {
+      "name": "KamaExchangeResultEvent",
+      "fields": {
+        "ghhx": "Action",
+        "ghhy": "Result"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "event"
+    },
+    "lve": {
+      "name": "KamaExchangeBuyResultEvent",
+      "fields": {
+        "ghin": "Outcome",
+        "ghip": "Amount",
+        "ghio": "Text"
       },
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -6177,6 +6210,113 @@
       "defaultOnAbsence": [],
       "defaultOneofs": {},
       "kind": "event"
+    },
+    "hof": {
+      "name": "SpouseInformationRequest",
+      "fields": {},
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "hnr": {
+      "name": "SpouseJoinRequest",
+      "fields": {},
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "hpd": {
+      "name": "SpouseFollowRequest",
+      "fields": {
+        "fqvq": "Enabled"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "request"
+    },
+    "hnu": {
+      "name": "SpouseInformationEvent",
+      "fields": {
+        "fqra": "Alignment",
+        "fqqy": "Online",
+        "fqrb": "Name",
+        "fqrh": "Look",
+        "fqrc": "BreedId",
+        "fqqv": "Gender",
+        "fqqx": "Alliance",
+        "fqre": "Level",
+        "fqrg": "Guild"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [
+        "CharacterId",
+        "AccountId"
+      ],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "event"
+    },
+    "hns": {
+      "name": "SpouseOnlineInformation",
+      "fields": {
+        "fqqn": "InFight",
+        "fqqo": "PvpGrade",
+        "fqqp": "Following",
+        "fqqq": "MapId",
+        "fqqr": "SubAreaId"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {}
+    },
+    "lvm": {
+      "name": "CompassResetEvent",
+      "fields": {
+        "ghjr": "Type"
+      },
+      "oneofs": {},
+      "ignoredStableMembers": [
+        "SecondaryType"
+      ],
+      "defaultOnAbsence": [],
+      "defaultOneofs": {},
+      "kind": "event"
+    },
+    "ldc": {
+      "name": "PlayerCardVisibilityRequest",
+      "kind": "request",
+      "fields": {
+        "geka": "Tabs"
+      }
+    },
+    "kzw": {
+      "name": "PlayerCardVisibilityEvent",
+      "kind": "event",
+      "oneofs": {
+        "gdxv": {
+          "member": "ResultCase",
+          "noneType": "PlayerCardVisibilityCaseNone",
+          "cases": {
+            "gdxu": {
+              "type": "PlayerCardVisibilityCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "kzt": {
+      "name": "PlayerCardVisibilitySuccess",
+      "fields": {
+        "gdxl": "Tabs"
+      }
     },
     "hoi": {
       "name": "SpouseStatusEvent",
@@ -9096,7 +9236,8 @@
       "fields": {
         "gdfv": "Choices",
         "gdfy": "IsCancellable",
-        "gdfw": "SelectionId"
+        "gdfw": "SelectionId",
+        "gdfx": "AllowsSeveral"
       },
       "oneofs": {},
       "ignoredStableMembers": [],
@@ -9265,12 +9406,11 @@
       "fields": {
         "gfvq": "ZoneSize",
         "gfvr": "Id",
+        "gfvs": "Color",
         "gfvt": "CellsType"
       },
       "oneofs": {},
-      "ignoredStableMembers": [
-        "Color"
-      ],
+      "ignoredStableMembers": [],
       "defaultOnAbsence": [],
       "defaultOneofs": {}
     },
@@ -9790,10 +9930,11 @@
       "name": "TeleportRequest",
       "fields": {
         "fqce": "DestinationType",
-        "fqcf": "SourceType",
-        "fqcg": "MapId"
+        "fqcg": "MapId",
+        "fqcf": "SourceType"
       },
-      "kind": "request"
+      "kind": "request",
+      "ignoredStableMembers": []
     },
     "hkk": {
       "name": "TeleportDestination",
@@ -10871,6 +11012,94 @@
       },
       "kind": "event"
     },
+    "koz": {
+      "name": "ExchangeDraconicRuneRequest",
+      "kind": "request",
+      "fields": {},
+      "oneofs": {
+        "gclo": {
+          "member": "Case",
+          "noneType": "ExchangeDraconicRuneRequestCaseNone",
+          "cases": {
+            "gcln": {
+              "type": "ExchangeDraconicRuneRequestCaseChoice",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "kpa": {
+      "name": "ExchangeDraconicRuneProposalEvent",
+      "fields": {
+        "gcls": "Choice",
+        "gclt": "ProposalId"
+      },
+      "kind": "event"
+    },
+    "kor": {
+      "name": "ExchangeTranscendenceProposalEvent",
+      "fields": {
+        "gcki": "ProposalId"
+      },
+      "kind": "event"
+    },
+    "kot": {
+      "name": "ExchangeRuneProposalCancelledEvent",
+      "fields": {},
+      "kind": "event"
+    },
+    "kox": {
+      "name": "ExchangeRuneProposalAnswerRequest",
+      "fields": {
+        "gclh": "ProposalId",
+        "gclj": "Accepted"
+      },
+      "kind": "request"
+    },
+    "koq": {
+      "name": "DraconicRuneChoice",
+      "fields": {},
+      "oneofs": {
+        "gcke": {
+          "member": "Case",
+          "noneType": "DraconicRuneChoiceCaseNone",
+          "cases": {
+            "gckb": {
+              "type": "DraconicRuneChoiceCasePower",
+              "member": "Value"
+            },
+            "gckc": {
+              "type": "DraconicRuneChoiceCaseOffence",
+              "member": "Value"
+            },
+            "gckd": {
+              "type": "DraconicRuneChoiceCaseDefence",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "koo": {
+      "name": "DraconicRunePower",
+      "fields": {
+        "gcjw": "Confirmed"
+      }
+    },
+    "kom": {
+      "name": "DraconicRuneOffence",
+      "fields": {
+        "gcjn": "SourceElement"
+      }
+    },
+    "kon": {
+      "name": "DraconicRuneDefence",
+      "fields": {
+        "gcjr": "TargetElement",
+        "gcjs": "SourceElement"
+      }
+    },
     "kim": {
       "name": "ExchangeSmithMagicRuneRequest",
       "fields": {
@@ -10911,6 +11140,13 @@
         "gbat": "ObjectUid"
       },
       "kind": "request"
+    },
+    "kfk": {
+      "name": "ExchangeObjectMoveResponse",
+      "fields": {
+        "gbdg": "Accepted"
+      },
+      "kind": "response"
     },
     "kfd": {
       "name": "ExchangeBidHouseBuyResultEvent",
@@ -10982,6 +11218,21 @@
         "gblw": "Quantity"
       },
       "kind": "request"
+    },
+    "keb": {
+      "name": "ExchangeObjectsModifyPricedRequest",
+      "fields": {
+        "gaxq": "Objects"
+      },
+      "kind": "request"
+    },
+    "khf": {
+      "name": "PricedObject",
+      "fields": {
+        "gblp": "ObjectUid",
+        "gblq": "Quantity",
+        "gblr": "Price"
+      }
     },
     "kio": {
       "name": "JobBookSubscriptionRequest",
@@ -12787,6 +13038,22 @@
         "gcfw": "Result"
       }
     },
+    "lqk": {
+      "name": "FightEffectTrigger",
+      "fields": {
+        "ggnf": "Details",
+        "ggng": "Parameters",
+        "ggnd": "Name"
+      }
+    },
+    "lqi": {
+      "name": "FightEffectTriggerDetails",
+      "fields": {
+        "ggmy": "FormatArg3",
+        "ggmz": "FormatArg2",
+        "ggmx": "FormatArg1"
+      }
+    },
     "iog": {
       "name": "PartyInvitationAcceptRequest",
       "kind": "request",
@@ -13047,6 +13314,146 @@
         "geoq": "Tag"
       }
     },
+    "jjc": {
+      "name": "GuildBulletinSetRequest",
+      "kind": "request",
+      "fields": {
+        "fxop": "Content"
+      }
+    },
+    "iuw": {
+      "name": "EquipmentViewContentEvent",
+      "kind": "event",
+      "fields": {
+        "fvjy": "Objects",
+        "fvjz": "Kamas"
+      }
+    },
+    "iwt": {
+      "name": "InventoryObjectsModifiedEvent",
+      "kind": "event",
+      "fields": {
+        "fvrl": "Objects"
+      }
+    },
+    "krx": {
+      "name": "FriendDeletionResultEvent",
+      "kind": "event",
+      "fields": {
+        "gcwa": "Success",
+        "gcvz": "AccountTag"
+      }
+    },
+    "jkl": {
+      "name": "GuildBulletinEvent",
+      "kind": "event",
+      "fields": {
+        "fxut": "BulletinInfo"
+      }
+    },
+    "jmr": {
+      "name": "GuildContributionResultEvent",
+      "kind": "event",
+      "fields": {
+        "fyda": "Kamas",
+        "fydc": "ContributionLeft"
+      }
+    },
+    "hol": {
+      "name": "PvpEnableSetRequest",
+      "kind": "request",
+      "fields": {
+        "fqtb": "Enable"
+      }
+    },
+    "jdc": {
+      "name": "GuildRecruitmentUpdateRequest",
+      "kind": "request",
+      "fields": {
+        "fwst": "Recruitment"
+      }
+    },
+    "jel": {
+      "name": "GuildActivityTierSelectRequest",
+      "kind": "request",
+      "fields": {
+        "fwxe": "TierId",
+        "fwxd": "Preferences"
+      }
+    },
+    "jhr": {
+      "name": "GuildMissionPreferences",
+      "fields": {
+        "fxjf": "SuperCategoryIds",
+        "fxjh": "Ranks"
+      }
+    },
+    "jkm": {
+      "name": "GuildJoinAutomaticallyRequest",
+      "kind": "request",
+      "fields": {
+        "fxva": "GuildId"
+      }
+    },
+    "jjt": {
+      "name": "GuildInvitedEvent",
+      "kind": "event",
+      "fields": {
+        "fxro": "GuildInformation",
+        "fxrp": "RecruiterName"
+      }
+    },
+    "jkp": {
+      "name": "GuildInvitationAnswerRequest",
+      "kind": "request",
+      "fields": {
+        "fxvn": "Accepted"
+      }
+    },
+    "jmt": {
+      "name": "GuildContributionRequest",
+      "kind": "request",
+      "fields": {
+        "fydk": "ContributionCount"
+      }
+    },
+    "kji": {
+      "name": "ExchangeNpcTradeStartedEvent",
+      "kind": "event",
+      "fields": {
+        "gbum": "NpcId"
+      }
+    },
+    "kjy": {
+      "name": "EmotePlayRequest",
+      "kind": "request",
+      "fields": {
+        "gbwv": "EmoteId",
+        "gbww": "Automatic"
+      }
+    },
+    "ksm": {
+      "name": "FriendAddRequest",
+      "kind": "request",
+      "fields": {
+        "gcye": "Target"
+      }
+    },
+    "kwf": {
+      "name": "CharacterRestrictionsEvent",
+      "kind": "event",
+      "fields": {
+        "gdmx": "CharacterId",
+        "gdmw": "Restrictions"
+      }
+    },
+    "mcz": {
+      "name": "AlterationAddedEvent",
+      "kind": "event",
+      "fields": {
+        "gioo": "Alteration"
+      }
+    },
     "hnx": {
       "name": "SetMoodEvent",
       "kind": "event",
@@ -13245,14 +13652,6 @@
       "fields": {
         "gcvf": "AccountTag",
         "gcvh": "AccountId"
-      }
-    },
-    "krx": {
-      "name": "FriendDeletionResultEvent",
-      "kind": "event",
-      "fields": {
-        "gcwa": "Success",
-        "gcvz": "AccountTag"
       }
     },
     "ksl": {
@@ -13484,6 +13883,14 @@
           "member": "RankingCase",
           "noneType": "PlayerCardRankingEntryCaseNone",
           "cases": {
+            "gehe": {
+              "type": "PlayerCardRankingEntryCaseDreams",
+              "member": "Value"
+            },
+            "gehh": {
+              "type": "PlayerCardRankingEntryCaseArena",
+              "member": "Value"
+            },
             "gehf": {
               "type": "PlayerCardRankingEntryCaseExperience",
               "member": "Value"
@@ -13496,6 +13903,30 @@
         }
       },
       "fields": {}
+    },
+    "lbz": {
+      "name": "PlayerCardDreamRanking",
+      "fields": {
+        "gegj": "Turn",
+        "gegk": "Intensity",
+        "gegl": "Waves",
+        "gegm": "Rank"
+      }
+    },
+    "lcc": {
+      "name": "PlayerCardArenaRankings",
+      "fields": {
+        "gegz": "Modes"
+      }
+    },
+    "lca": {
+      "name": "PlayerCardArenaRanking",
+      "fields": {
+        "gegq": "WinRate",
+        "gegr": "Mode",
+        "gegs": "Rating",
+        "gegt": "Rank"
+      }
     },
     "lbv": {
       "name": "PlayerCardExperienceRanking",
@@ -13524,7 +13955,8 @@
         "gdym": "Gender",
         "gdyc": "Name",
         "gdyi": "AuraId",
-        "gdyp": "LookWithOutfit"
+        "gdyp": "LookWithOutfit",
+        "gdye": "Status"
       }
     },
     "lag": {
@@ -13634,87 +14066,1814 @@
         "gjjl": "Content"
       }
     },
-    "lqk": {
-      "name": "FightEffectTrigger",
-      "fields": {
-        "ggnf": "Details",
-        "ggng": "Parameters",
-        "ggnd": "Name"
-      }
-    },
-    "lqi": {
-      "name": "FightEffectTriggerDetails",
-      "fields": {
-        "ggmy": "FormatArg3",
-        "ggmz": "FormatArg2",
-        "ggmx": "FormatArg1"
-      }
-    },
-    "kwe": {
-      "name": "CharacterLineagesEvent",
+    "jdd": {
+      "name": "GuildRecruitmentEvent",
       "kind": "event",
       "fields": {
-        "gdmq": "Lineages",
-        "gdmr": "CurrentLineageId"
+        "fwsx": "Recruitment"
       }
     },
-    "kwc": {
-      "name": "CharacterLineage",
-      "fields": {
-        "gdmj": "Experience",
-        "gdmk": "ExperienceBonus",
-        "gdmm": "Level"
-      }
-    },
-    "kvz": {
-      "name": "CharacterLineageExperienceEvent",
-      "kind": "event",
-      "fields": {
-        "gdlp": "Experience",
-        "gdlq": "ExperienceBonuses",
-        "gdlr": "Level"
-      }
-    },
-    "lzi": {
-      "name": "LineageSelectRequest",
+    "jdl": {
+      "name": "GuildRightsUpdateRequest",
       "kind": "request",
       "fields": {
-        "ghyn": "LineageId"
+        "fwui": "Rights",
+        "fwuj": "RankId"
       }
     },
-    "lzo": {
-      "name": "LineageSelectResponse",
+    "jdn": {
+      "name": "GuildRankRemoveRequest",
+      "kind": "request",
+      "fields": {
+        "fwuu": "RankId",
+        "fwus": "NewRankId"
+      }
+    },
+    "jdo": {
+      "name": "GuildRanksRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jdh": {
+      "name": "GuildRankUpdateRequest",
+      "kind": "request",
+      "fields": {
+        "fwtk": "Rank"
+      }
+    },
+    "jdm": {
+      "name": "GuildRankUpdateAllRequest",
+      "kind": "request",
+      "fields": {
+        "fwun": "Ranks"
+      }
+    },
+    "jdk": {
+      "name": "GuildRankCreateRequest",
+      "kind": "request",
+      "fields": {
+        "fwue": "ParentRankId",
+        "fwub": "Name",
+        "fwuc": "GfxId"
+      }
+    },
+    "jet": {
+      "name": "GuildActivityTierSelectResponse",
+      "kind": "response",
+      "oneofs": {
+        "fwya": {
+          "member": "ResultCase",
+          "noneType": "GuildActivityTierSelectResponseCaseNone",
+          "cases": {
+            "fwxz": {
+              "type": "GuildActivityTierSelectResponseCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jeo": {
+      "name": "GuildActivityTierSelectResponseSuccess",
+      "fields": {
+        "fwxn": "Preferences",
+        "fwxp": "Activity",
+        "fwxo": "Pool"
+      }
+    },
+    "jdy": {
+      "name": "GuildMissionUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fwvx": "Mission"
+      }
+    },
+    "jds": {
+      "name": "GuildMissionPool",
+      "fields": {
+        "fwvf": "Missions",
+        "fwvd": "EventMissions"
+      }
+    },
+    "jdx": {
+      "name": "GuildMissionSubscribeResponse",
+      "kind": "response",
+      "oneofs": {
+        "fwvt": {
+          "member": "ResultCase",
+          "noneType": "GuildMissionSubscribeResponseCaseNone",
+          "cases": {
+            "fwvs": {
+              "type": "GuildMissionSubscribeResponseCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jdu": {
+      "name": "GuildMissionSubscribeResponseSuccess",
+      "fields": {
+        "fwvj": "Mission"
+      }
+    },
+    "jfg": {
+      "name": "GuildMission",
+      "fields": {
+        "fxaj": "Uuid",
+        "fxak": "Subscribers",
+        "fxai": "MissionId",
+        "fxag": "Objective"
+      }
+    },
+    "jfd": {
+      "name": "GuildMissionObjective",
+      "fields": {
+        "fwzn": "ObjectiveId"
+      },
+      "oneofs": {
+        "fwzs": {
+          "member": "StateCase",
+          "noneType": "GuildMissionObjectiveCaseNone",
+          "cases": {
+            "fwzq": {
+              "type": "GuildMissionObjectiveCaseDefaultState",
+              "member": "Value"
+            },
+            "fwzp": {
+              "type": "GuildMissionObjectiveCaseCompleted",
+              "member": "Value"
+            },
+            "fwzr": {
+              "type": "GuildMissionObjectiveCaseProgress",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "jex": {
+      "name": "GuildMissionObjectiveProgress",
+      "fields": {
+        "fwyo": "Value"
+      }
+    },
+    "jey": {
+      "name": "GuildMissionObjectiveCompleted",
+      "fields": {}
+    },
+    "jfb": {
+      "name": "GuildMissionObjectiveDefaultState",
+      "fields": {}
+    },
+    "jfe": {
+      "name": "GuildMissionSubscriber",
+      "fields": {
+        "fxac": "Connected",
+        "fwzw": "PlayerName",
+        "fxaa": "BreedId",
+        "fwzx": "Level",
+        "fxab": "Finished",
+        "fwzz": "Gender",
+        "fwzy": "PlayerId"
+      }
+    },
+    "jfo": {
+      "name": "GuildMissionRerollResponse",
+      "kind": "response",
+      "oneofs": {
+        "fxbl": {
+          "member": "ResultCase",
+          "noneType": "GuildMissionRerollResponseCaseNone",
+          "cases": {
+            "fxbj": {
+              "type": "GuildMissionRerollResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fxbk": {
+              "type": "GuildMissionRerollResponseCaseError",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jfj": {
+      "name": "GuildMissionRerollResponseSuccess",
+      "fields": {
+        "fxau": "PreviousMissionUuid",
+        "fxas": "Mission"
+      }
+    },
+    "jfm": {
+      "name": "GuildMissionRerollResponseError",
+      "fields": {}
+    },
+    "jek": {
+      "name": "GuildMissionPoolResponse",
+      "kind": "response",
+      "oneofs": {
+        "fwwz": {
+          "member": "ResultCase",
+          "noneType": "GuildMissionPoolResponseCaseNone",
+          "cases": {
+            "fwwx": {
+              "type": "GuildMissionPoolResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fwwy": {
+              "type": "GuildMissionPoolResponseCaseError",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jeh": {
+      "name": "GuildMissionPoolResponseSuccess",
+      "fields": {
+        "fwwq": "Pool"
+      }
+    },
+    "jei": {
+      "name": "GuildMissionPoolResponseError",
+      "fields": {}
+    },
+    "jef": {
+      "name": "GuildMissionSubscribeRequest",
+      "kind": "request",
+      "fields": {
+        "fwwk": "Subscribe",
+        "fwwm": "MissionUuid"
+      }
+    },
+    "jem": {
+      "name": "GuildMissionNotificationEvent",
+      "kind": "event",
+      "fields": {
+        "fwxj": "MissionId"
+      }
+    },
+    "jec": {
+      "name": "GuildMissionRerollRequest",
+      "kind": "request",
+      "fields": {
+        "fwwg": "MissionUuid"
+      }
+    },
+    "jeb": {
+      "name": "GuildMissionPoolRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jga": {
+      "name": "GuildWeeklyActivityUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fxcs": "Activity"
+      }
+    },
+    "jgj": {
+      "name": "GuildNextWeeklyActivityRequest",
+      "kind": "request",
+      "fields": {
+        "fxdx": "ActivityId"
+      }
+    },
+    "jfz": {
+      "name": "GuildWeeklyActivityResponse",
+      "kind": "response",
+      "oneofs": {
+        "fxco": {
+          "member": "ResultCase",
+          "noneType": "GuildWeeklyActivityResponseCaseNone",
+          "cases": {
+            "fxcl": {
+              "type": "GuildWeeklyActivityResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fxcm": {
+              "type": "GuildWeeklyActivityResponseCaseUnselected",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jft": {
+      "name": "GuildWeeklyActivityResponseSuccess",
+      "fields": {
+        "fxbr": "Activity"
+      }
+    },
+    "jfw": {
+      "name": "GuildWeeklyActivityResponseUnselected",
+      "fields": {}
+    },
+    "jgs": {
+      "name": "GuildWeeklyActivity",
+      "fields": {
+        "fxfi": "ActivityId",
+        "fxfo": "Step",
+        "fxfp": "PersonalActivityLimit",
+        "fxfj": "PersonalActivity",
+        "fxfm": "NextActivityId"
+      }
+    },
+    "jgo": {
+      "name": "GuildWeeklyActivityRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jgy": {
+      "name": "GuildMissionListenStopResponse",
+      "kind": "response",
+      "fields": {}
+    },
+    "jgz": {
+      "name": "GuildMissionListenStartResponse",
+      "kind": "response",
+      "fields": {}
+    },
+    "jgv": {
+      "name": "GuildMissionListenStartRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jgu": {
+      "name": "GuildMissionListenStopRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jhh": {
+      "name": "GuildWeeklyRewardsClaimRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jhb": {
+      "name": "GuildWeeklyRewardsResponse",
       "kind": "response",
       "fields": {
-        "ghzc": "Result"
+        "fxgw": "Rewards"
       }
     },
-    "llv": {
-      "name": "FightLineageExperienceData",
+    "jhg": {
+      "name": "GuildWeeklyRewardsRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jhf": {
+      "name": "GuildWeeklyRewards",
       "fields": {
-        "gfqx": "LineageId",
-        "gfqu": "Level",
-        "gfqv": "PreviousExperience",
-        "gfqw": "Experience"
+        "fxhg": "WeeklyTokens"
       }
     },
-    "keb": {
-      "name": "ExchangeObjectsModifyPricedRequest",
+    "jhs": {
+      "name": "GuildMissionPreferencesUpdateRequest",
       "kind": "request",
       "fields": {
-        "gaxq": "Objects"
+        "fxjn": "Preferences"
       }
     },
-    "khf": {
-      "name": "PricedObject",
+    "jho": {
+      "name": "GuildMissionPreferencesUpdateResponse",
+      "kind": "response",
+      "oneofs": {
+        "fxir": {
+          "member": "ResultCase",
+          "noneType": "GuildMissionPreferencesUpdateResponseCaseNone",
+          "cases": {
+            "fxiq": {
+              "type": "GuildMissionPreferencesUpdateResponseCaseError",
+              "member": "Value"
+            },
+            "fxip": {
+              "type": "GuildMissionPreferencesUpdateResponseCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jhl": {
+      "name": "GuildMissionPreferencesUpdateResponseSuccess",
       "fields": {
-        "gblp": "ObjectUid",
-        "gblq": "Quantity",
-        "gblr": "Price"
+        "fxih": "Preferences"
+      }
+    },
+    "jhm": {
+      "name": "GuildMissionPreferencesUpdateResponseError",
+      "fields": {}
+    },
+    "jhy": {
+      "name": "GuildMissionPreferencesResponse",
+      "kind": "response",
+      "oneofs": {
+        "fxkf": {
+          "member": "ResultCase",
+          "noneType": "GuildMissionPreferencesResponseCaseNone",
+          "cases": {
+            "fxke": {
+              "type": "GuildMissionPreferencesResponseCaseError",
+              "member": "Value"
+            },
+            "fxkd": {
+              "type": "GuildMissionPreferencesResponseCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jhv": {
+      "name": "GuildMissionPreferencesResponseSuccess",
+      "fields": {
+        "fxjv": "Preferences"
+      }
+    },
+    "jhw": {
+      "name": "GuildMissionPreferencesResponseError",
+      "fields": {}
+    },
+    "jht": {
+      "name": "GuildMissionPreferencesRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jig": {
+      "name": "GuildMemberParametersChangeRequest",
+      "kind": "request",
+      "fields": {
+        "fxlh": "MemberId",
+        "fxlg": "RankId"
+      }
+    },
+    "jif": {
+      "name": "GuildJoinedEvent",
+      "kind": "event",
+      "fields": {
+        "fxlb": "RankId",
+        "fxlc": "GuildInformation"
+      }
+    },
+    "jie": {
+      "name": "GuildLeftEvent",
+      "kind": "event",
+      "fields": {}
+    },
+    "jit": {
+      "name": "GuildMotdEvent",
+      "kind": "event",
+      "fields": {
+        "fxmm": "Motd"
+      }
+    },
+    "jjv": {
+      "name": "GuildKickRequest",
+      "kind": "request",
+      "fields": {
+        "fxry": "KickedId"
+      }
+    },
+    "jjq": {
+      "name": "GuildCardRequest",
+      "kind": "request",
+      "fields": {
+        "fxrc": "GuildId"
+      }
+    },
+    "jiy": {
+      "name": "GuildModificationNameValidRequest",
+      "kind": "request",
+      "fields": {
+        "fxnr": "Name"
+      }
+    },
+    "jjx": {
+      "name": "GuildModificationEmblemValidRequest",
+      "kind": "request",
+      "fields": {
+        "fxsi": "Emblem"
+      }
+    },
+    "jkq": {
+      "name": "GuildKamasUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fxvr": "GuildKamas"
+      }
+    },
+    "jji": {
+      "name": "GuildCardEvent",
+      "kind": "event",
+      "fields": {
+        "fxpm": "Members",
+        "fxpn": "CreationDate",
+        "fxpl": "Info"
+      }
+    },
+    "jka": {
+      "name": "GuildInvitationStateRecruitedEvent",
+      "kind": "event",
+      "fields": {
+        "fxst": "InvitationState"
+      }
+    },
+    "jkh": {
+      "name": "GuildLogbookEvent",
+      "kind": "event",
+      "fields": {
+        "fxui": "GlobalActivities",
+        "fxuj": "MissionActivities",
+        "fxuk": "RaidActivities",
+        "fxuh": "ChestActivities"
+      }
+    },
+    "jku": {
+      "name": "GuildLogbookRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jjw": {
+      "name": "GuildInvitationStateRecruiterEvent",
+      "kind": "event",
+      "fields": {
+        "fxsc": "RecruitedName",
+        "fxsd": "RecruitedId",
+        "fxse": "InvitationState"
+      }
+    },
+    "jjp": {
+      "name": "GuildSummaryEvent",
+      "kind": "event",
+      "fields": {
+        "fxqy": "Guilds",
+        "fxqu": "Total",
+        "fxqx": "Offset",
+        "fxqw": "Count"
+      }
+    },
+    "jju": {
+      "name": "GuildMotdSetRequest",
+      "kind": "request",
+      "fields": {
+        "fxrt": "Content"
+      }
+    },
+    "jko": {
+      "name": "GuildModificationStartedEvent",
+      "kind": "event",
+      "fields": {
+        "fxvj": "CanChangeEmblem",
+        "fxvi": "CanChangeName"
+      }
+    },
+    "jjj": {
+      "name": "GuildNoteUpdateRequest",
+      "kind": "request",
+      "fields": {
+        "fxpt": "Note",
+        "fxpu": "PlayerId"
+      }
+    },
+    "jkg": {
+      "name": "GuildSummaryRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jjm": {
+      "name": "GuildInvitationRequest",
+      "kind": "request",
+      "fields": {
+        "fxql": "TargetId"
+      }
+    },
+    "jlc": {
+      "name": "GuildHallChangedEvent",
+      "kind": "event",
+      "fields": {
+        "fxxj": "HallId"
+      }
+    },
+    "jlg": {
+      "name": "GuildHallThemeSelectRequest",
+      "kind": "request",
+      "fields": {
+        "fxxy": "ThemeId"
+      }
+    },
+    "jlf": {
+      "name": "GuildHallSelectRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jlp": {
+      "name": "GuildShopListEvent",
+      "kind": "event",
+      "oneofs": {
+        "fxzk": {
+          "member": "ResultCase",
+          "noneType": "GuildShopListEventCaseNone",
+          "cases": {
+            "fxzi": {
+              "type": "GuildShopListEventCaseSuccess",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jln": {
+      "name": "GuildShopListEventSuccess",
+      "fields": {
+        "fxza": "ActiveAccountCount",
+        "fxzb": "Boosts"
+      }
+    },
+    "jmd": {
+      "name": "GuildShopListRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jmn": {
+      "name": "GuildShopBoostState",
+      "oneofs": {
+        "fycv": {
+          "member": "StateCase",
+          "noneType": "GuildShopBoostStateCaseNone",
+          "cases": {
+            "fyct": {
+              "type": "GuildShopBoostStateCaseUnavailable",
+              "member": "Value"
+            },
+            "fycu": {
+              "type": "GuildShopBoostStateCaseAvailable",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "jmi": {
+      "name": "GuildShopBoostStateAvailable",
+      "fields": {}
+    },
+    "jml": {
+      "name": "GuildShopBoostStateUnavailable",
+      "fields": {
+        "fyco": "Reason",
+        "fycp": "Date"
+      }
+    },
+    "jmc": {
+      "name": "GuildShopBoost",
+      "fields": {
+        "fybm": "Price",
+        "fybn": "State"
+      }
+    },
+    "jli": {
+      "name": "GuildBoostStateRefreshEvent",
+      "kind": "event",
+      "fields": {
+        "fxye": "State",
+        "fxyf": "BoostId"
+      }
+    },
+    "jlj": {
+      "name": "GuildShopBuyBoostRequest",
+      "kind": "request",
+      "fields": {
+        "fxym": "BoostId"
+      }
+    },
+    "jlq": {
+      "name": "GuildShopClaimBoostEvent",
+      "kind": "event",
+      "fields": {
+        "fxzp": "Success"
+      }
+    },
+    "jme": {
+      "name": "GuildShopClaimBoostRequest",
+      "kind": "request",
+      "fields": {
+        "fybu": "BoostId"
+      }
+    },
+    "jmz": {
+      "name": "GuildWindowOpenRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jny": {
+      "name": "GuildApplicationAnswerRequest",
+      "kind": "request",
+      "fields": {
+        "fyic": "Accepted",
+        "fyib": "PlayerId"
+      }
+    },
+    "jnz": {
+      "name": "GuildApplicationGetOwnRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jns": {
+      "name": "GuildApplicationDeleteRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "jnj": {
+      "name": "GuildApplicationSubmitRequest",
+      "kind": "request",
+      "fields": {
+        "fyfy": "ApplyText",
+        "fyfs": "GuildId"
+      }
+    },
+    "jng": {
+      "name": "GuildApplicationsRequest",
+      "kind": "request",
+      "fields": {
+        "fyfa": "Count",
+        "fyfc": "Offset"
+      }
+    },
+    "joa": {
+      "name": "GuildApplicationModifiedEvent",
+      "kind": "event",
+      "fields": {
+        "fyil": "State",
+        "fyik": "Application",
+        "fyij": "PlayerId"
+      }
+    },
+    "jnv": {
+      "name": "GuildApplicationReceivedEvent",
+      "kind": "event",
+      "fields": {
+        "fyhm": "PlayerId",
+        "fyhn": "PlayerName"
+      }
+    },
+    "jno": {
+      "name": "GuildApplicationPlayerEvent",
+      "kind": "event",
+      "fields": {
+        "fygt": "Application"
+      }
+    },
+    "jnm": {
+      "name": "GuildApplicationPlayerEventApplicationInformation",
+      "fields": {
+        "fygp": "GuildInformation",
+        "fygl": "Apply"
+      }
+    },
+    "joc": {
+      "name": "GuildApplicationsEvent",
+      "kind": "event",
+      "fields": {
+        "fyip": "Applies",
+        "fyiq": "Total"
+      }
+    },
+    "jnd": {
+      "name": "GuildApplicationDeletedEvent",
+      "kind": "event",
+      "fields": {
+        "fyew": "Deleted"
+      }
+    },
+    "jnh": {
+      "name": "GuildApplicationListenRequest",
+      "kind": "request",
+      "fields": {
+        "fyfg": "Listen"
+      }
+    },
+    "jnw": {
+      "name": "GuildApplicationUpdateRequest",
+      "kind": "request",
+      "fields": {
+        "fyhs": "GuildId",
+        "fyht": "ApplyText"
+      }
+    },
+    "jni": {
+      "name": "GuildApplicationAnswerEvent",
+      "kind": "event",
+      "fields": {
+        "fyfl": "GuildInformation",
+        "fyfk": "Accepted"
+      }
+    },
+    "jsl": {
+      "name": "GuildHallRefreshThemeEvent",
+      "kind": "event",
+      "fields": {
+        "fyxx": "ThemeId"
+      }
+    },
+    "kjt": {
+      "name": "EmoteRemovedEvent",
+      "kind": "event",
+      "fields": {
+        "gbvx": "EmoteId"
+      }
+    },
+    "liu": {
+      "name": "GuildLogbookEntry",
+      "fields": {
+        "gfcn": "GuildId",
+        "gfcm": "Date"
+      },
+      "oneofs": {
+        "gfdf": {
+          "member": "ActivityCase",
+          "noneType": "GuildLogbookEntryCaseNone",
+          "cases": {
+            "gfcx": {
+              "type": "GuildLogbookEntryCaseRaidKickedActivity",
+              "member": "Value"
+            },
+            "gfcr": {
+              "type": "GuildLogbookEntryCaseWeeklyStepActivity",
+              "member": "Value"
+            },
+            "gfcw": {
+              "type": "GuildLogbookEntryCaseRaidUpdateDescriptionActivity",
+              "member": "Value"
+            },
+            "gfcs": {
+              "type": "GuildLogbookEntryCasePlayerRankUpdateActivity",
+              "member": "Value"
+            },
+            "gfdd": {
+              "type": "GuildLogbookEntryCaseRaidPurchaseActivity",
+              "member": "Value"
+            },
+            "gfdb": {
+              "type": "GuildLogbookEntryCaseRaidUpdateCaptainActivity",
+              "member": "Value"
+            },
+            "gfcv": {
+              "type": "GuildLogbookEntryCaseChestActivity",
+              "member": "Value"
+            },
+            "gfct": {
+              "type": "GuildLogbookEntryCaseRaidFinishedActivity",
+              "member": "Value"
+            },
+            "gfco": {
+              "type": "GuildLogbookEntryCaseUpdateNextWeeklyActivity",
+              "member": "Value"
+            },
+            "gfcp": {
+              "type": "GuildLogbookEntryCaseRankActivity",
+              "member": "Value"
+            },
+            "gfda": {
+              "type": "GuildLogbookEntryCaseMissionConfigurationActivity",
+              "member": "Value"
+            },
+            "gfcu": {
+              "type": "GuildLogbookEntryCaseLevelUpActivity",
+              "member": "Value"
+            },
+            "gfdc": {
+              "type": "GuildLogbookEntryCaseMissionCompleteActivity",
+              "member": "Value"
+            },
+            "gfcz": {
+              "type": "GuildLogbookEntryCaseMissionRerollActivity",
+              "member": "Value"
+            },
+            "gfcy": {
+              "type": "GuildLogbookEntryCaseUnlockNewTabActivity",
+              "member": "Value"
+            },
+            "gfde": {
+              "type": "GuildLogbookEntryCasePlayerFlowActivity",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "lhm": {
+      "name": "GuildLogbookEntryChestActivity",
+      "fields": {
+        "gewg": "Quantity",
+        "gewd": "Object",
+        "gewj": "SourceTabId",
+        "gewi": "DestinationTabId",
+        "gewf": "PlayerName",
+        "gewh": "PlayerId",
+        "gewc": "EventType"
+      }
+    },
+    "lhp": {
+      "name": "GuildLogbookEntryPlayerFlowActivity",
+      "fields": {
+        "gews": "PlayerId",
+        "gewp": "PlayerName",
+        "gewn": "PlayerFlowEventType"
+      }
+    },
+    "lhq": {
+      "name": "GuildLogbookEntryLevelUpActivity",
+      "fields": {
+        "geww": "NewGuildLevel"
+      }
+    },
+    "lhr": {
+      "name": "GuildLogbookEntryUnlockNewTabActivity",
+      "fields": {}
+    },
+    "lhu": {
+      "name": "GuildLogbookEntryRankActivity",
+      "fields": {
+        "gexf": "RankInformation",
+        "gexg": "RankActivityType"
+      }
+    },
+    "lhx": {
+      "name": "GuildLogbookEntryPlayerRankUpdateActivity",
+      "fields": {
+        "gexv": "RankInformation",
+        "gexy": "TargetPlayerId",
+        "gexz": "SourcePlayerId",
+        "geya": "TargetPlayerName",
+        "gexw": "SourcePlayerName"
+      }
+    },
+    "lia": {
+      "name": "GuildLogbookEntryMissionRerollActivity",
+      "fields": {
+        "geyg": "PreviousMissionId",
+        "geyj": "PlayerId",
+        "geye": "PlayerName",
+        "geyf": "NewMissionId"
+      }
+    },
+    "lib": {
+      "name": "GuildLogbookEntryUpdateNextWeeklyActivity",
+      "fields": {
+        "geyr": "PlayerId",
+        "geyp": "ActivityId",
+        "geyq": "PlayerName"
+      }
+    },
+    "lie": {
+      "name": "GuildLogbookEntryWeeklyStepActivity",
+      "fields": {
+        "gezf": "Step",
+        "gezg": "ActivityId"
+      }
+    },
+    "lif": {
+      "name": "GuildLogbookEntryMissionConfigurationActivity",
+      "fields": {
+        "gezl": "PlayerId",
+        "gezo": "PlayerName"
+      }
+    },
+    "lii": {
+      "name": "GuildLogbookEntryMissionCompleteActivity",
+      "fields": {
+        "gezt": "PlayerId",
+        "gezs": "PlayerName",
+        "gezu": "MissionId"
+      }
+    },
+    "lio": {
+      "name": "GuildLogbookEntryRaidPurchaseActivity",
+      "fields": {
+        "gfav": "RaidId",
+        "gfaz": "PlayerName",
+        "gfat": "RaidUuid",
+        "gfaw": "PlayerId"
+      }
+    },
+    "lip": {
+      "name": "GuildLogbookEntryRaidKickedActivity",
+      "fields": {
+        "gfbh": "SourcePlayerId",
+        "gfbj": "TargetPlayerName",
+        "gfbi": "TargetPlayerId",
+        "gfbf": "RaidUuid",
+        "gfbe": "RaidId",
+        "gfbg": "SourcePlayerName"
+      }
+    },
+    "liq": {
+      "name": "GuildLogbookEntryRaidUpdateCaptainActivity",
+      "fields": {
+        "gfbs": "TargetPlayerId",
+        "gfbo": "RaidUuid",
+        "gfbn": "RaidId",
+        "gfbq": "SourcePlayerName",
+        "gfbr": "TargetPlayerName",
+        "gfbt": "SourcePlayerId"
+      }
+    },
+    "lir": {
+      "name": "GuildLogbookEntryRaidFinishedActivity",
+      "fields": {
+        "gfby": "RaidId",
+        "gfbx": "RaidUuid"
+      }
+    },
+    "lis": {
+      "name": "GuildLogbookEntryRaidUpdateDescriptionActivity",
+      "fields": {
+        "gfcd": "PlayerId",
+        "gfcf": "RaidId",
+        "gfcg": "PlayerName",
+        "gfch": "RaidUuid",
+        "gfce": "Description"
+      }
+    },
+    "hzq": {
+      "name": "RaidLeaveResponse",
+      "kind": "response",
+      "fields": {
+        "fsfv": "Result"
+      }
+    },
+    "iae": {
+      "name": "StopListeningRunningRaidRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hxz": {
+      "name": "PlayerRaidShowAndListenRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hyq": {
+      "name": "RaidRemoveParticipantResponse",
+      "kind": "response",
+      "fields": {
+        "fscu": "Result"
+      }
+    },
+    "hwf": {
+      "name": "StopListeningRaidLadderResponse",
+      "kind": "response",
+      "fields": {}
+    },
+    "iat": {
+      "name": "RaidPurchaseResponse",
+      "kind": "response",
+      "fields": {
+        "fsij": "Result"
+      }
+    },
+    "icr": {
+      "name": "RaidInvitationRequest",
+      "kind": "request",
+      "fields": {
+        "fspi": "TargetId"
+      }
+    },
+    "hyk": {
+      "name": "RaidLadderUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fsby": "Ladder",
+        "fsbw": "RaidId",
+        "fsbx": "GuildEntry"
+      }
+    },
+    "hyi": {
+      "name": "RaidJoinResponse",
+      "kind": "response",
+      "fields": {
+        "fsbl": "Result"
+      }
+    },
+    "icy": {
+      "name": "RaidRunningSummary",
+      "fields": {
+        "fsqw": "RaidId",
+        "fsqy": "Participants",
+        "fsqz": "Note",
+        "fsqx": "RaidUuid"
+      }
+    },
+    "hzk": {
+      "name": "RaidParticipant",
+      "fields": {
+        "fsfh": "GroupId",
+        "fsff": "IsCaptain",
+        "fsfg": "IsGuest",
+        "fsfd": "Player"
+      }
+    },
+    "ibj": {
+      "name": "ShowAndListenRaidLadderResponse",
+      "kind": "response",
+      "fields": {
+        "fskn": "CurrentLadders",
+        "fskm": "PreviousLadders",
+        "fskk": "PreviousGuildEntries",
+        "fskl": "CurrentGuildEntries"
+      }
+    },
+    "icd": {
+      "name": "PlayerRaidClearedEvent",
+      "kind": "event",
+      "fields": {}
+    },
+    "icj": {
+      "name": "OptionalPlayerInformation",
+      "oneofs": {
+        "fsof": {
+          "member": "Information",
+          "noneType": "OptionalPlayerInformationCaseNone",
+          "cases": {
+            "fsoe": {
+              "type": "OptionalPlayerInformationCasePlayer",
+              "member": "Value"
+            },
+            "fsod": {
+              "type": "OptionalPlayerInformationCaseUnavailable",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "ich": {
+      "name": "RaidUnavailablePlayer",
+      "fields": {
+        "fsnx": "ParticipantKey"
+      }
+    },
+    "ibs": {
+      "name": "PlayerRaidShowAndListenResponse",
+      "kind": "response",
+      "fields": {
+        "fsln": "FinishedRaids",
+        "fsll": "WeeklyResults",
+        "fslk": "CurrentRaid",
+        "fslo": "ClaimedRewards"
+      }
+    },
+    "ibo": {
+      "name": "PlayerFinishedRaid",
+      "fields": {
+        "fskw": "Guild",
+        "fskv": "Raid"
+      }
+    },
+    "ibp": {
+      "name": "PlayerRaidWeeklyResult",
+      "fields": {
+        "fslb": "UnlockedRewardIds",
+        "fsla": "BestScore"
+      }
+    },
+    "ibq": {
+      "name": "PlayerRaidClaimedRewards",
+      "fields": {
+        "fslf": "RewardIds",
+        "fslg": "RaidId"
+      }
+    },
+    "ibi": {
+      "name": "RaidStartResponse",
+      "kind": "response",
+      "oneofs": {
+        "fskg": {
+          "member": "Result",
+          "noneType": "RaidStartResponseCaseNone",
+          "cases": {
+            "fska": {
+              "type": "RaidStartResponseCaseSubscriptionsMissing",
+              "member": "Value"
+            },
+            "fskf": {
+              "type": "RaidStartResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fske": {
+              "type": "RaidStartResponseCaseDisconnectedParticipants",
+              "member": "Value"
+            },
+            "fskb": {
+              "type": "RaidStartResponseCaseError",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "ibb": {
+      "name": "RaidStartSuccess",
+      "fields": {}
+    },
+    "ibc": {
+      "name": "RaidStartDisconnectedParticipants",
+      "fields": {
+        "fsix": "Participants"
+      }
+    },
+    "ibd": {
+      "name": "RaidStartSubscriptionsMissing",
+      "fields": {
+        "fsjb": "Participants"
+      }
+    },
+    "hxk": {
+      "name": "RaidUpdateCaptainRequest",
+      "kind": "request",
+      "fields": {
+        "fryf": "CaptainKey",
+        "fryg": "RaidUuid"
+      }
+    },
+    "iad": {
+      "name": "RaidStartAnswerResponse",
+      "kind": "response",
+      "fields": {
+        "fsgs": "Result"
+      }
+    },
+    "ibv": {
+      "name": "RaidPurchasedEvent",
+      "kind": "event",
+      "fields": {
+        "fsme": "Raid",
+        "fsmf": "RaidUuid"
+      }
+    },
+    "icl": {
+      "name": "RaidRemoveParticipantRequest",
+      "kind": "request",
+      "fields": {
+        "fsor": "RaidUuid",
+        "fsop": "ParticipantKey",
+        "fsoq": "Block"
+      }
+    },
+    "hyf": {
+      "name": "RunningRaidFinishedEvent",
+      "kind": "event",
+      "fields": {
+        "fsbd": "Duration",
+        "fsbe": "Score",
+        "fsbg": "ValidatedGoalIds",
+        "fsbf": "NewHighScore",
+        "fsbb": "RewardStates"
+      }
+    },
+    "ica": {
+      "name": "RaidClaimRewardsResponse",
+      "kind": "response",
+      "fields": {
+        "fsms": "Result"
+      }
+    },
+    "icb": {
+      "name": "RaidLeaveRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hyt": {
+      "name": "RaidNote",
+      "fields": {
+        "fsdg": "Author",
+        "fsdd": "CreationDate",
+        "fsdh": "Description"
+      }
+    },
+    "hyr": {
+      "name": "RaidNoteAuthor",
+      "fields": {
+        "fscy": "CharacterId",
+        "fscz": "Name"
+      }
+    },
+    "hzc": {
+      "name": "RaidMoveGroupRequest",
+      "kind": "request",
+      "fields": {
+        "fsem": "GroupId"
+      }
+    },
+    "ibm": {
+      "name": "RunningRaidUpdateCaptainResponse",
+      "kind": "response",
+      "fields": {
+        "fskr": "Result"
+      }
+    },
+    "icx": {
+      "name": "RaidStarting",
+      "fields": {
+        "fsqo": "AcceptedParticipantKeys",
+        "fsqr": "Deadline",
+        "fsqp": "Participants",
+        "fsqs": "RaidId",
+        "fsqq": "Note"
+      }
+    },
+    "iaq": {
+      "name": "RaidInvitationAnswerResponse",
+      "kind": "response",
+      "fields": {
+        "fsid": "Result",
+        "fsie": "PlayerRaid"
+      }
+    },
+    "hzr": {
+      "name": "GuildRaidShowRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "ibt": {
+      "name": "RaidStartAnswerRequest",
+      "kind": "request",
+      "fields": {
+        "fslt": "Accepted"
+      }
+    },
+    "hxj": {
+      "name": "RunningRaidCaptainUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fryb": "CaptainKey",
+        "frya": "RaidUuid"
+      }
+    },
+    "hxy": {
+      "name": "RaidJoinRequest",
+      "kind": "request",
+      "fields": {
+        "frzz": "GroupId",
+        "fsad": "RaidUuid"
+      }
+    },
+    "icq": {
+      "name": "RaidUpdateDescriptionRequest",
+      "kind": "request",
+      "fields": {
+        "fspd": "Description",
+        "fspe": "RaidUuid"
+      }
+    },
+    "iah": {
+      "name": "RunningRaidFinishResponse",
+      "kind": "response",
+      "fields": {
+        "fsgz": "Result"
+      }
+    },
+    "hzd": {
+      "name": "RaidLaddersUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fses": "GuildEntries",
+        "fser": "Ladders"
+      }
+    },
+    "idl": {
+      "name": "RaidLadder",
+      "fields": {
+        "fstd": "RankedGuildCount",
+        "fstb": "Entries"
+      }
+    },
+    "ial": {
+      "name": "ShowAndListenRaidLadderRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hwu": {
+      "name": "RaidLadderEntry",
+      "fields": {
+        "frwa": "Position",
+        "frvw": "Score",
+        "frvy": "Duration",
+        "frwb": "Guild"
+      }
+    },
+    "hyx": {
+      "name": "RunningRaidRestartResponse",
+      "kind": "response",
+      "fields": {
+        "fsdo": "Result"
+      }
+    },
+    "hxx": {
+      "name": "RaidGuildInformation",
+      "fields": {
+        "frzu": "GuildId",
+        "frzs": "Emblem",
+        "frzt": "Name"
+      }
+    },
+    "hxd": {
+      "name": "PlayerRaidUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "frxh": "PlayerRaid"
+      }
+    },
+    "hyc": {
+      "name": "RaidInvitationAnswerRequest",
+      "kind": "request",
+      "fields": {
+        "fsaw": "Accepted"
+      }
+    },
+    "ibx": {
+      "name": "RaidUpdatedEvent",
+      "kind": "event",
+      "fields": {
+        "fsmj": "RaidUuid"
+      },
+      "oneofs": {
+        "fsmo": {
+          "member": "State",
+          "noneType": "RaidUpdatedEventCaseNone",
+          "cases": {
+            "fsml": {
+              "type": "RaidUpdatedEventCaseRunning",
+              "member": "Value"
+            },
+            "fsmn": {
+              "type": "RaidUpdatedEventCaseStarting",
+              "member": "Value"
+            },
+            "fsmm": {
+              "type": "RaidUpdatedEventCaseFinished",
+              "member": "Value"
+            },
+            "fsmk": {
+              "type": "RaidUpdatedEventCaseInConstitution",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "hzn": {
+      "name": "RunningRaidUpdateCaptainRequest",
+      "kind": "request",
+      "fields": {
+        "fsfq": "CaptainKey"
+      }
+    },
+    "ida": {
+      "name": "RaidFinished",
+      "fields": {
+        "fsrm": "RaidUuid",
+        "fsri": "Participants",
+        "fsrk": "RaidId",
+        "fsrg": "Duration",
+        "fsrl": "ValidatedGoalIds",
+        "fsrn": "Score",
+        "fsrj": "Note"
+      }
+    },
+    "ics": {
+      "name": "ShowAndListenRunningRaidRequest",
+      "kind": "request",
+      "fields": {
+        "fspm": "RaidUuid"
+      }
+    },
+    "hzu": {
+      "name": "RaidInvitationResponse",
+      "kind": "response",
+      "fields": {
+        "fsgc": "Result"
+      }
+    },
+    "hyy": {
+      "name": "RunningRaidLeaveRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "ibu": {
+      "name": "RaidInConstitution",
+      "fields": {
+        "fslz": "Note",
+        "fsly": "Participants",
+        "fsma": "RaidId",
+        "fslx": "BlockedPlayers"
+      }
+    },
+    "ict": {
+      "name": "StopListeningRaidLadderRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "ick": {
+      "name": "RaidInvitationEvent",
+      "kind": "event",
+      "fields": {
+        "fsoj": "Guild",
+        "fsol": "RaidId"
+      }
+    },
+    "hze": {
+      "name": "RaidStartRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hwj": {
+      "name": "RunningRaidRestartedEvent",
+      "kind": "event",
+      "fields": {
+        "frub": "RaidUuid",
+        "fruc": "Raid"
+      }
+    },
+    "icc": {
+      "name": "RaidClaimRewardsRequest",
+      "kind": "request",
+      "fields": {
+        "fsnb": "RaidId"
+      }
+    },
+    "hxi": {
+      "name": "RunningRaidRestartRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hxv": {
+      "name": "GuildRaidShowResponse",
+      "kind": "response",
+      "oneofs": {
+        "frzh": {
+          "member": "Result",
+          "noneType": "GuildRaidShowResponseCaseNone",
+          "cases": {
+            "frze": {
+              "type": "GuildRaidShowResponseCaseSuccess",
+              "member": "Value"
+            },
+            "frzf": {
+              "type": "GuildRaidShowResponseCaseError",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "hxt": {
+      "name": "GuildRaidShowSuccess",
+      "fields": {
+        "fryz": "InConstitution",
+        "frza": "Running",
+        "fryw": "Starting",
+        "fryy": "Finished"
+      }
+    },
+    "hzz": {
+      "name": "ShowAndListenRunningRaidResponse",
+      "kind": "response",
+      "oneofs": {
+        "fsgn": {
+          "member": "Result",
+          "noneType": "ShowAndListenRunningRaidResponseCaseNone",
+          "cases": {
+            "fsgm": {
+              "type": "ShowAndListenRunningRaidResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fsgk": {
+              "type": "ShowAndListenRunningRaidResponseCaseError",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "hzx": {
+      "name": "ShowAndListenRunningRaidSuccess",
+      "fields": {
+        "fsgg": "Raid"
+      }
+    },
+    "idd": {
+      "name": "PlayerRaid",
+      "fields": {
+        "fssa": "Guild",
+        "fssb": "RaidUuid"
+      },
+      "oneofs": {
+        "fssf": {
+          "member": "State",
+          "noneType": "PlayerRaidCaseNone",
+          "cases": {
+            "fsse": {
+              "type": "PlayerRaidCaseRunning",
+              "member": "Value"
+            },
+            "fssc": {
+              "type": "PlayerRaidCaseInConstitution",
+              "member": "Value"
+            },
+            "fssd": {
+              "type": "PlayerRaidCaseStarting",
+              "member": "Value"
+            }
+          }
+        }
+      }
+    },
+    "icu": {
+      "name": "RunningRaidFinishRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hyu": {
+      "name": "PlayerRaidStopListeningRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "hxc": {
+      "name": "RaidStartCanceledEvent",
+      "kind": "event",
+      "oneofs": {
+        "frxd": {
+          "member": "Reason",
+          "noneType": "RaidStartCanceledEventCaseNone",
+          "cases": {
+            "frwy": {
+              "type": "RaidStartCanceledEventCaseSubscriptionsMissing",
+              "member": "Value"
+            },
+            "frxc": {
+              "type": "RaidStartCanceledEventCaseRefused",
+              "member": "Value"
+            },
+            "frxb": {
+              "type": "RaidStartCanceledEventCaseTimedOut",
+              "member": "Value"
+            }
+          }
+        }
+      },
+      "fields": {}
+    },
+    "hww": {
+      "name": "RaidStartRefused",
+      "fields": {
+        "frwf": "Participant"
+      }
+    },
+    "hwx": {
+      "name": "RaidStartTimedOut",
+      "fields": {
+        "frwj": "MissingParticipants"
+      }
+    },
+    "hwz": {
+      "name": "RaidStartCanceledSubscriptionsMissing",
+      "fields": {
+        "frwr": "Participants"
+      }
+    },
+    "hxw": {
+      "name": "RaidUnblockRequest",
+      "kind": "request",
+      "fields": {}
+    },
+    "iak": {
+      "name": "RunningRaidLeaveResponse",
+      "kind": "response",
+      "fields": {
+        "fshd": "Result"
+      }
+    },
+    "hyz": {
+      "name": "RaidStartPromptEvent",
+      "kind": "event",
+      "fields": {
+        "fsdx": "RaidId",
+        "fsdy": "Deadline"
+      }
+    },
+    "idi": {
+      "name": "RaidUpdateCaptainResponse",
+      "kind": "response",
+      "fields": {
+        "fsso": "Result"
+      }
+    },
+    "icv": {
+      "name": "RaidPurchaseRequest",
+      "kind": "request",
+      "fields": {
+        "fspz": "RaidId",
+        "fspx": "GroupId"
+      }
+    },
+    "jlz": {
+      "name": "GuildShopBuyBoostResponseSuccess",
+      "fields": {}
+    },
+    "jlw": {
+      "name": "GuildShopBuyBoostResponseError",
+      "fields": {}
+    },
+    "jls": {
+      "name": "GuildShopBuyBoostResponseRestricted",
+      "fields": {
+        "fxzt": "Date"
+      }
+    },
+    "jlv": {
+      "name": "GuildShopBuyBoostResponseMissingRight",
+      "fields": {}
+    },
+    "jmb": {
+      "name": "GuildShopBuyBoostResponse",
+      "kind": "response",
+      "fields": {
+        "fybd": "BoostId"
+      },
+      "oneofs": {
+        "fybi": {
+          "member": "Result",
+          "noneType": "GuildShopBuyBoostResponseCaseNone",
+          "cases": {
+            "fybf": {
+              "type": "GuildShopBuyBoostResponseCaseSuccess",
+              "member": "Value"
+            },
+            "fybe": {
+              "type": "GuildShopBuyBoostResponseCaseError",
+              "member": "Value"
+            },
+            "fybh": {
+              "type": "GuildShopBuyBoostResponseCaseRestricted",
+              "member": "Value"
+            },
+            "fybg": {
+              "type": "GuildShopBuyBoostResponseCaseMissingRight",
+              "member": "Value"
+            }
+          }
+        }
       }
     }
   },
   "enums": {
+    "lul": {
+      "name": "KamaExchangeAction",
+      "values": {
+        "ffwn": "Unknown",
+        "ffwo": "CollectKamas",
+        "ffwp": "CancelOffer",
+        "ffwq": "OfferKamas",
+        "ffwr": "OfferOgrines",
+        "ffws": "BuyKamas",
+        "ffwt": "BuyOgrines"
+      }
+    },
+    "luz": {
+      "name": "KamaExchangeResult",
+      "values": {
+        "ffzi": "Refused0",
+        "ffzj": "Refused1",
+        "ffzk": "Refused2",
+        "ffzl": "Refused3",
+        "ffzm": "Refused4",
+        "ffzn": "Refused5",
+        "ffzo": "Refused6",
+        "ffzp": "Refused7",
+        "ffzq": "Refused8",
+        "ffzr": "Success",
+        "ffzs": "Refused10",
+        "ffzt": "Refused11",
+        "ffzu": "Refused12",
+        "ffzv": "Refused13",
+        "ffzw": "Refused14",
+        "ffzx": "Refused15"
+      }
+    },
     "jbn": {
       "name": "DailyLotteryResult",
       "values": {
@@ -13903,8 +16062,8 @@
         "eyxo": "Recruitment",
         "eyxp": "Noob",
         "eyxq": "Admin",
-        "eyxr": "Private",
-        "eyxs": "Information",
+        "eyxr": "Unknown9",
+        "eyxs": "Private",
         "eyxt": "Fight",
         "eyxu": "Promotional",
         "eyxv": "Arena",
@@ -15308,6 +17467,245 @@
         "fjbx": "Text",
         "fjby": "Info",
         "fjbz": "Error"
+      }
+    },
+    "jmj": {
+      "name": "GuildShopBoostUnavailableReason",
+      "values": {
+        "eqyo": "Unknown0",
+        "eqyp": "Unknown1",
+        "eqyq": "Unknown2",
+        "eqyr": "Unknown3",
+        "eqys": "Unknown4",
+        "eqyt": "Unknown5"
+      }
+    },
+    "ler": {
+      "name": "SocialApplicationState",
+      "values": {
+        "fbdo": "ApplicationAdded",
+        "fbdp": "ApplicationDeleted",
+        "fbdq": "ApplicationUpdated"
+      }
+    },
+    "lev": {
+      "name": "SocialGroupInvitationState",
+      "values": {
+        "fbel": "SocialGroupInvitationFailed",
+        "fbem": "SocialGroupInvitationSent",
+        "fben": "SocialGroupInvitationCanceled",
+        "fbeo": "SocialGroupInvitationOk"
+      }
+    },
+    "lhk": {
+      "name": "GuildChestEventType",
+      "values": {
+        "fbyo": "Deposit",
+        "fbyp": "Withdraw",
+        "fbyq": "Transfer"
+      }
+    },
+    "lhn": {
+      "name": "GuildPlayerFlowEventType",
+      "values": {
+        "fbzk": "Join",
+        "fbzl": "Leave",
+        "fbzm": "ApplyRefused"
+      }
+    },
+    "lhs": {
+      "name": "GuildRankActivityType",
+      "values": {
+        "fcaj": "Creation",
+        "fcak": "Update",
+        "fcal": "Delete"
+      }
+    },
+    "hzo": {
+      "name": "RaidLeaveResult",
+      "values": {
+        "ehzc": "Success",
+        "ehzd": "RequireRaid",
+        "ehze": "ImpossibleWhileCaptain"
+      }
+    },
+    "hyo": {
+      "name": "RaidRemoveParticipantResult",
+      "values": {
+        "ehue": "Success",
+        "ehuf": "RequireRaid",
+        "ehug": "RaidInProgress",
+        "ehuh": "NotCaptain",
+        "ehui": "TargetNotInRaid",
+        "ehuj": "RaidIsStarting",
+        "ehuk": "UnknownError"
+      }
+    },
+    "iar": {
+      "name": "RaidPurchaseResult",
+      "values": {
+        "eidz": "Success",
+        "eiea": "UnknownRaid",
+        "eieb": "MissingRight",
+        "eiec": "NotEnoughMoney",
+        "eied": "CaptainHasActiveRaid",
+        "eiee": "InvalidGroup",
+        "eief": "GuildRequired",
+        "eieg": "UnknownError",
+        "eieh": "RaidDeactivated"
+      }
+    },
+    "hyg": {
+      "name": "RaidJoinResult",
+      "values": {
+        "ehru": "Success",
+        "ehrv": "GuildRequired",
+        "ehrw": "NoRaidInConstitution",
+        "ehrx": "InvalidGroup",
+        "ehry": "RaidOrGroupFull",
+        "ehrz": "IsInBlockList",
+        "ehsa": "AlreadyInRaid",
+        "ehsb": "IsInAnotherRaid",
+        "ehsc": "UnknownError",
+        "ehsd": "RaidIsStarting",
+        "ehse": "SubscriptionRequired"
+      }
+    },
+    "iay": {
+      "name": "RaidStartError",
+      "values": {
+        "eifc": "NoError",
+        "eifd": "NoRaidInConstitution",
+        "eife": "MissingCaptain",
+        "eiff": "MalformedRaid",
+        "eifg": "NotCaptain",
+        "eifh": "RaidDeactivated",
+        "eifi": "NotMember",
+        "eifj": "SubscriptionsMissing"
+      }
+    },
+    "iaa": {
+      "name": "RaidStartAnswerResult",
+      "values": {
+        "eias": "Accepted",
+        "eiat": "OccupiedCannotAccept",
+        "eiau": "Declined"
+      }
+    },
+    "hyd": {
+      "name": "RaidRewardState",
+      "values": {
+        "ehrb": "Unknown0",
+        "ehrc": "ToClaim",
+        "ehrd": "Unknown2"
+      }
+    },
+    "iby": {
+      "name": "RaidClaimRewardsResult",
+      "values": {
+        "eilz": "Success",
+        "eima": "NoRewardToClaim",
+        "eimb": "RewardsAlreadyClaimed",
+        "eimc": "InvalidRaid",
+        "eimd": "InventoryFull",
+        "eime": "SubscriptionRequired"
+      }
+    },
+    "ibk": {
+      "name": "RunningRaidUpdateCaptainResult",
+      "values": {
+        "eiiq": "Success",
+        "eiir": "NotInRaid",
+        "eiis": "NotCaptain",
+        "eiit": "TargetIsDisconnected",
+        "eiiu": "TargetHasLeftRaid",
+        "eiiv": "InvalidTarget"
+      }
+    },
+    "ian": {
+      "name": "RaidInvitationAnswerResult",
+      "values": {
+        "eicq": "Success",
+        "eicr": "NoPendingInvitation",
+        "eics": "RaidFull",
+        "eict": "AlreadyInRaid",
+        "eicu": "NoRaidInConstitution",
+        "eicv": "IsInBlockList",
+        "eicw": "UnknownError",
+        "eicx": "RaidIsStarting",
+        "eicy": "SubscriptionRequired"
+      }
+    },
+    "iaf": {
+      "name": "RunningRaidFinishResult",
+      "values": {
+        "eibk": "Success",
+        "eibl": "NotInRaid",
+        "eibm": "ImpossibleForThisRaid",
+        "eibn": "NotCaptain"
+      }
+    },
+    "hyv": {
+      "name": "RunningRaidRestartResult",
+      "values": {
+        "ehvj": "Success",
+        "ehvk": "NotInRaid",
+        "ehvl": "ImpossibleForThisRaid",
+        "ehvm": "NotCaptain",
+        "ehvn": "FailedRestart"
+      }
+    },
+    "hzs": {
+      "name": "RaidInvitationResult",
+      "values": {
+        "ehzl": "Success",
+        "ehzm": "RequireRaid",
+        "ehzn": "RaidFull",
+        "ehzo": "TargetNotFound",
+        "ehzp": "TargetIsOccupied",
+        "ehzq": "TargetHasRaid",
+        "ehzr": "InvitationImpossibleForExtern",
+        "ehzs": "NoRaidInConstitution",
+        "ehzt": "TargetIsInYourRaid",
+        "ehzu": "TargetIsBlocked",
+        "ehzv": "TargetIsDisconnected",
+        "ehzw": "TargetSubscriptionRequired"
+      }
+    },
+    "hxq": {
+      "name": "GuildRaidShowError",
+      "values": {
+        "ehnn": "GuildRequired"
+      }
+    },
+    "hzw": {
+      "name": "ShowAndListenRunningRaidError",
+      "values": {
+        "eiae": "Unknown0",
+        "eiaf": "UseJoinedRaid",
+        "eiag": "Unknown2",
+        "eiah": "Unknown3"
+      }
+    },
+    "iai": {
+      "name": "RunningRaidLeaveResult",
+      "values": {
+        "eibs": "Success",
+        "eibt": "NotInRaid",
+        "eibu": "TargetIsOccupied"
+      }
+    },
+    "idf": {
+      "name": "RaidUpdateCaptainResult",
+      "values": {
+        "eiul": "Success",
+        "eium": "GuildRequired",
+        "eiun": "RaidNotFound",
+        "eiuo": "NotCaptainAndMissingRight",
+        "eiup": "ExternCannotBeCaptain",
+        "eiuq": "TargetNotInRaid",
+        "eiur": "TargetIsAlreadyCaptain",
+        "eius": "RaidIsStarting"
       }
     },
     "lzm": {

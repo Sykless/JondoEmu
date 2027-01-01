@@ -18,7 +18,24 @@ internal sealed class ShopCatalog
     // closed if their catalogue fingerprint no longer matches.
     private static readonly Lazy<ShopCatalogReloader> Current = new(
         () => new(Paths.ContentFile("shop/catalogue.json")));
-    internal static ShopCatalog Live => Current.Value.Current;
+    internal static ShopCatalog Live => Localized("fr");
+    internal static ShopCatalog Localized(string language)
+        => Current.Value.Current.WithSeed(Mods.AscensionMod.Enabled, language);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ShopCatalog> _seedCatalogues = new();
+    internal ShopCatalog WithSeed(bool enabled, string language)
+    {
+        if (!enabled || !Categories.Any(c => c.Id == "967")) return this;
+        return _seedCatalogues.GetOrAdd(Jondo.Ascension.AscensionText.Locale(language), locale =>
+        {
+            var offer = Mods.AscensionMod.Offer(locale);
+            // Locale changes labels only. The checkout must see the same offer fingerprint.
+            return new ShopCatalog(new Document {
+                SchemaVersion = 1, Version = Version, CapturedAt = CapturedAt, Categories = Categories.ToArray(),
+                Articles = Articles.Prepend(offer).ToArray()
+            }, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint + "|ascension:1:10000"))));
+        });
+    }
     internal string Version { get; }
     internal string Fingerprint { get; }
     internal DateTimeOffset CapturedAt { get; }
@@ -165,6 +182,7 @@ internal sealed record ShopArticle
     public string? OfficialUrl { get; init; }
     public string[] SourceUrls { get; init; } = [];
     public DateTimeOffset? ObservedAt { get; init; }
+    public long? LocalCoinPrice { get; init; }
     public string? OfficialEuroPrice { get; init; }
     public long? OgrinePrice { get; init; }
     public string? OriginalEuroPrice { get; init; }
@@ -182,7 +200,7 @@ internal sealed record ShopArticle
     public DateTimeOffset? AvailableUntil { get; init; }
     public ShopDelivery[] Deliveries { get; init; } = [];
 
-    public long? JondoCoinPrice => OfficialEuroPrice is null ? null : EuroToCoins(OfficialEuroPrice, IsFree);
+    public long? JondoCoinPrice => OfficialEuroPrice is null ? LocalCoinPrice : EuroToCoins(OfficialEuroPrice, IsFree);
 
     internal static long EuroToCoins(string euro, bool allowZero = false)
     {
@@ -209,6 +227,8 @@ internal sealed record ShopArticle
         if (CategoryIds is null || SourceUrls is null || Deliveries is null
             || MaxQuantity is < 1 or > ShopCatalog.MaximumLineQuantity
             || PerAccountLimit is <= 0 || Stock is < 0
+            || LocalCoinPrice is <= 0 or > ShopCatalog.MaximumAmount
+            || (LocalCoinPrice.HasValue && (OfficialEuroPrice is not null || IsFree))
             || OgrinePrice is <= 0 or > ShopCatalog.MaximumAmount
             || OriginalOgrinePrice is <= 0 or > ShopCatalog.MaximumAmount
             || DiscountPercent is < 1 or > 100

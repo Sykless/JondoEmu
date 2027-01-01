@@ -518,6 +518,9 @@ namespace Jondo.Unity.World.Fights
         /// <summary>The end-of-fight numbers of each person, by character id.</summary>
         private readonly Dictionary<long, FightStatistics> _statistics = new Dictionary<long, FightStatistics>();
 
+        /// <summary>Who already has this fight in his lifetime statistics, whichever way he left it.</summary>
+        public HashSet<long> LifetimeRecorded { get; } = new HashSet<long>();
+
         /// <summary>This person's numbers so far, started at zero the first time they are asked for.</summary>
         public FightStatistics StatisticsOf(long characterId)
         {
@@ -761,12 +764,7 @@ namespace Jondo.Unity.World.Fights
 
             // The one playing right now keeps playing: the list is rebuilt but whose turn it is
             // is kept, otherwise the turn goes to the next one in the middle of an action.
-            var jugando = OnTheOrder;
-            TurnOrder = BuildAlternatingTurnOrder();
-            if (jugando != null && TurnOrder.Contains(jugando))
-            {
-                CurrentTurnIndex = TurnOrder.IndexOf(jugando);
-            }
+            RebuildTurnOrderKeepingCurrent();
         }
 
         /// <summary>
@@ -781,6 +779,23 @@ namespace Jondo.Unity.World.Fights
             Azul.Remove(fighter);
             Rojo.Remove(fighter);
             RebuildTurnOrderKeepingCurrent();
+        }
+
+        // A summon can shift the timeline during start-of-turn effects, after the
+        // client already confirmed. Move only the matching turn's bookkeeping.
+        // During an additional turn the anchor and the acting fighter differ.
+        private void RelocateTurn(Fighter anchor)
+        {
+            lock (_candadoDelTurno)
+            {
+                long actor = PlayingAdditional?.Fighter.Id ?? anchor.Id;
+                var before = (RoundNumber, TurnSlot, actor);
+                CurrentTurnIndex = TurnOrder.IndexOf(anchor);
+                if (_turnoAtendido == before)
+                    _turnoAtendido = (RoundNumber, TurnSlot, actor);
+                if (_turnoConfirmandose == before)
+                    _turnoConfirmandose = (RoundNumber, TurnSlot, actor);
+            }
         }
 
         public void UpdateTurnOrder()
@@ -806,7 +821,7 @@ namespace Jondo.Unity.World.Fights
 
             if (jugando != null && TurnOrder.Contains(jugando))
             {
-                CurrentTurnIndex = TurnOrder.IndexOf(jugando);
+                RelocateTurn(jugando);
             }
             else if (CurrentTurnIndex >= TurnOrder.Count)
             {
@@ -1079,9 +1094,12 @@ namespace Jondo.Unity.World.Fights
             var who = Buscar(fighterId);
             if (who == null || who.IsMonster) return false;
 
+            // His companion and the heroes he plays go with him: nobody would play them.
+            bool GoesWithHim(Fighter f) => f != who && f.DrivenBy == fighterId
+                                           && (f.IsCompanion || f.IsPlayedAlly && f.IsCharacter);
+
             var side = Bando(EquipoDe(fighterId));
-            if (!side.Any(f => f != who && f.IsAlive && !f.EsInvocado &&
-                               !(f.IsCompanion && f.DrivenBy == fighterId)))
+            if (!side.Any(f => f != who && f.IsAlive && !f.EsInvocado && !GoesWithHim(f)))
             {
                 // Keep the forfeiting side on the roster for settlement and both clients' result rows.
                 foreach (var fighter in side) fighter.CurrentHP = 0;
@@ -1093,11 +1111,12 @@ namespace Jondo.Unity.World.Fights
             Rojo.Remove(who);
             ForgetPreparation(fighterId);
             DeDondeVenian.Remove(fighterId);
-            // His companion goes with him: nobody would play it.
-            foreach (var companion in Todos.Where(f => f.IsCompanion && f.DrivenBy == fighterId).ToList())
+            foreach (var companion in Todos.Where(GoesWithHim).ToList())
             {
                 Azul.Remove(companion);
                 Rojo.Remove(companion);
+                ForgetPreparation(companion.Id);
+                DeDondeVenian.Remove(companion.Id);
                 CompanionsGone.Add(companion.Id);
             }
             UpdateTurnOrder();
@@ -1250,6 +1269,9 @@ namespace Jondo.Unity.World.Fights
         /// </summary>
         public bool DefeatFree { get; set; }
 
+        /// <summary>A quest's fight the character plays as somebody else, not with his own spells and equipment.</summary>
+        public bool Tactical { get; set; }
+
         /// <summary>
         /// A wave of monsters still to come in a fight whose waves come by the clock: it arrives
         /// <see cref="Turns"/> rounds after the one before it, or at once when the board is cleared.
@@ -1394,6 +1416,10 @@ namespace Jondo.Unity.World.Fights
 
         /// <summary>The monsters whose being the last ones standing ends the fight (<see cref="QuestRules.EndsWhenOnly"/>).</summary>
         public HashSet<int> EndsWhenOnly { get; } = new HashSet<int>();
+
+        /// <summary>Guards the single native ending of Tiama's sisters memory.</summary>
+        public bool SourceSistersEndingStarted { get; set; }
+        public bool ErdnasylEndingStarted { get; set; }
 
         /// <summary>
         /// Whether every enemy still standing, summons apart, is one of <see cref="EndsWhenOnly"/>:
@@ -1653,11 +1679,63 @@ namespace Jondo.Unity.World.Fights
         /// </summary>
         public int ProjectedFrom { get; set; } = -1;
 
+        /// <summary>Whose cast it is that came out at <see cref="ProjectedFrom"/>, and the cell it landed on; 0 and -1 outside one.</summary>
+        public long ProjectedBy { get; private set; }
+        public int ProjectedOnto { get; private set; } = -1;
+
+        /// <summary>A cast goes through the portals: whose it is, the chain it crosses and where it lands.</summary>
+        public void Project(long caster, IReadOnlyList<Portal> chain, int landing)
+        {
+            CastThroughPortal = true;
+            PortalBonusPercent = PortalNetwork.BonusPercent(chain);
+            ProjectedFrom = chain[chain.Count - 1].Cell;
+            ProjectedBy = caster;
+            ProjectedOnto = landing;
+        }
+
+        /// <summary>The cast that went through the portals is over, or this one goes through none.</summary>
+        public void EndProjection()
+        {
+            CastThroughPortal = false;
+            PortalBonusPercent = 0;
+            ProjectedFrom = -1;
+            ProjectedBy = 0;
+            ProjectedOnto = -1;
+        }
+
+        /// <summary>
+        /// The cell an area aimed at <paramref name="aimed"/> is turned from: where its caster
+        /// stands, or the way out of the portals for the cast that came through them.
+        /// </summary>
+        /// <remarks>
+        /// The client turns a projected zone by the way from the caster to the portal aimed at
+        /// (flj.bgic, 3.6.10.11), which is the way from the way out to where it lands, the two
+        /// being one vector; and a line from the caster starts at the way out
+        /// (SpellZoneShapeLineFromCasterBehavior.blif). Turned from the caster's own cell to the
+        /// landing one, Rayon de Wakfu's line ran any other way and missed who stood behind.
+        /// </remarks>
+        public int AreaOrigin(Fighter caster, int aimed)
+            => ProjectedFrom >= 0 && aimed >= 0 && aimed == ProjectedOnto && caster.Id == ProjectedBy
+                ? ProjectedFrom : caster.CellId;
+
         /// <summary>
         /// Where every fighter stood as a cast landed, before its blows: who caster, which spell,
         /// and each one's cell by id. Null outside a cast. See <see cref="CellsAtCast"/>.
         /// </summary>
         public CastSnapshot CastLanded { get; set; }
+
+        /// <summary>
+        /// The states everybody carried as the cast being resolved in parts (some rows ahead of the
+        /// blows, the blows, the rest) landed. Null outside one. See <see cref="StateSnapshot"/>.
+        /// </summary>
+        public StateSnapshot StatesAtCast { get; set; }
+
+        /// <summary>
+        /// Whose cast of which spell grade, on which trigger, and each fighter's states by id as it
+        /// landed: the game picks whom every row of a cast reaches before any of them has run.
+        /// </summary>
+        public sealed record StateSnapshot(long Caster, int Spell, int Grade, string Trigger,
+                                           IReadOnlyDictionary<long, HashSet<int>> States);
 
         /// <summary>
         /// Where every fighter stood as a cast landed, kept for its rows after the blows: a blow
@@ -1997,15 +2075,19 @@ namespace Jondo.Unity.World.Fights
         /// </summary>
         public HashSet<int> ChallengesMet { get; } = new HashSet<int>();
 
-        /// <summary>Where and with how many MP whoever has the turn now started it.</summary>
+        /// <summary>Where whoever has the turn now started it.</summary>
         public int TurnStartCell { get; set; }
-        public int TurnStartMp { get; set; }
 
         /// <summary>
-        /// The MP the fighter whose turn it is has lost to tackles this turn. They are no MP he
-        /// used: the Zombi challenge (1008205) says losing MP to a tackle does not break it.
+        /// The MP the fighter whose turn it is has used walking this turn, the challenges' TM (Zombi's
+        /// criterion is "TM=1"). Counted as they are used: worked out from what he had and what he has,
+        /// an Enutrof who walked one and was given two by a spell came out as having used minus one.
+        /// What a tackle takes is no MP he used (1008205).
         /// </summary>
-        public int TurnTackledMp { get; set; }
+        public int TurnUsedMp { get; set; }
+
+        /// <summary>The tackles that took something off him this turn, the challenges' TT.</summary>
+        public int TurnTackles { get; set; }
 
         /// <summary>Whom to finish off before hitting another (Focus, challenge 31).</summary>
         public long ChallengeFocus { get; set; }
@@ -2016,8 +2098,11 @@ namespace Jondo.Unity.World.Fights
         /// <summary>Who has finished someone off, for the Reparto.</summary>
         public HashSet<long> Killers { get; } = new HashSet<long>();
 
-        /// <summary>The element hit with the first time, for the Elemental. Zero, none.</summary>
-        public int DamageElement { get; set; }
+        /// <summary>The element each fighter hit with the first time, for the Elemental: each one keeps to their own.</summary>
+        public Dictionary<long, int> DamageElements { get; } = new();
+
+        /// <summary>Julith's fixed challenge tracks each fighter separately, including neutral (0).</summary>
+        public Dictionary<long, int> JulithElements { get; } = new();
 
         /// <summary>Enemies that have been hit and are still alive, for the Blitzkrieg.</summary>
         public HashSet<long> Wounded { get; } = new HashSet<long>();
@@ -2185,7 +2270,7 @@ namespace Jondo.Unity.World.Fights
             TurnOrder = BuildAlternatingTurnOrder();
             if (currentFighter != null && TurnOrder.Contains(currentFighter))
             {
-                CurrentTurnIndex = TurnOrder.IndexOf(currentFighter);
+                RelocateTurn(currentFighter);
             }
             else if (TurnOrder.Count > 0)
             {

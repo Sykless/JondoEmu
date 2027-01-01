@@ -18,8 +18,49 @@ namespace Jondo.Unity.Server
     /// </remarks>
     public sealed class ServerSettings
     {
-        /// <summary>Server ID used by the world and advertised to the client.</summary>
-        public int ServerId { get; set; } = 290;
+        /// <summary>
+        /// Server ID used by the world and advertised to the client. With none in the file, 290; on an
+        /// Epic server 50, the only one the client draws the Epic character screen for.
+        /// </summary>
+        [JsonIgnore]
+        public int ServerId { get => WrittenServerId ?? DefaultServerId; set => WrittenServerId = value; }
+
+        private const int UsualServerId = 290;
+
+        // What the file says, or null when it says nothing: the default then follows EpicServer, and
+        // saving does not turn it into a choice.
+        [JsonInclude, JsonPropertyName(nameof(ServerId)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        internal int? WrittenServerId { get; set; }
+
+#if JONDO_MODERN_PROTOCOL
+        // The 3.8 client's request to start a dead character again is not known, so its Epic screen would be a dead end.
+        private const int DefaultServerId = UsualServerId;
+#else
+        private int DefaultServerId => EpicServer.Enabled ? EpicSettings.ClientServerId : UsualServerId;
+#endif
+
+        /// <summary>
+        /// Epic server: permanent death against monsters, triple gains and a faster way back up. true,
+        /// false, or an object with its rules (<see cref="EpicSettings"/>).
+        /// </summary>
+        public EpicSettings EpicServer { get => _epicServer; set => _epicServer = value ?? new(); }
+        private EpicSettings _epicServer = new();
+
+        private int DefaultBonusPercent => EpicServer.Enabled ? EpicSettings.DefaultBonusPercent : 0;
+
+        /// <summary>
+        /// Optional second classic 3.6 server in the same process (290..294).
+        /// Separate character selection and shared world, markets and Koliseo.
+        /// Zero hides this server without moving or deleting its characters.
+        /// </summary>
+        public int LinkedClassicServerId { get; set; }
+
+        /// <summary>Start the isolated Osatopia worlds installed under temporis at the next boot.</summary>
+        public bool EnableTemporisVII { get; set; }
+        public bool EnableTemporisVIII { get; set; }
+
+        /// <summary>Optional Sophrie Louth rotation for VIII. Explicit calendar dates take precedence.</summary>
+        public int[] OsatopiaDailyRotation { get; set; } = [];
 
         [JsonIgnore]
         internal int ClientServerId => ServerId > 0
@@ -38,6 +79,12 @@ namespace Jondo.Unity.Server
         /// <summary>Disable the 60-minute automatic dungeon search ban for leaving or being kicked from a group.</summary>
         public bool DisableDungeonSearchPenalties { get; set; }
 
+        /// <summary>Waive door and matchmaking keys for the party, without changing weekly records.</summary>
+        public bool UnlimitedDungeonKeys { get; set; }
+
+        /// <summary>Limit Elmer's departures and resumes to the guild's weekly contracts.</summary>
+        public bool RequireGuildExpeditionMission { get; set; }
+
         /// <summary>Fill player-created dungeon announcements with temporary connected playerbots.</summary>
         public bool EnableLobbyBots { get; set; }
 
@@ -51,13 +98,60 @@ namespace Jondo.Unity.Server
         public int MaxMovementPoints { get; set; }
 
         /// <summary>Extra experience for everybody, in percent: what fights, quests and rewards give.</summary>
-        public int ExperienceBonusPercent { get; set; }
-        
+        /// <remarks>With none in the file: <see cref="EpicSettings.DefaultBonusPercent"/> on an Epic server, 0 on any other.</remarks>
+        [JsonIgnore]
+        public int ExperienceBonusPercent { get => WrittenExperienceBonus ?? DefaultBonusPercent; set => WrittenExperienceBonus = value; }
+
+        [JsonInclude, JsonPropertyName(nameof(ExperienceBonusPercent)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        internal int? WrittenExperienceBonus { get; set; }
+
         /// <summary>Extra job experience for everybody, in percent: what gathering, crafting and breeding give.</summary>
-        public int JobExperienceBonusPercent { get; set; }
+        /// <inheritdoc cref="ExperienceBonusPercent" path="/remarks"/>
+        [JsonIgnore]
+        public int JobExperienceBonusPercent { get => WrittenJobExperienceBonus ?? DefaultBonusPercent; set => WrittenJobExperienceBonus = value; }
+
+        [JsonInclude, JsonPropertyName(nameof(JobExperienceBonusPercent)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        internal int? WrittenJobExperienceBonus { get; set; }
 
         /// <summary>Extra chance of every item a monster drops, in percent.</summary>
-        public int DropBonusPercent { get; set; }
+        /// <inheritdoc cref="ExperienceBonusPercent" path="/remarks"/>
+        [JsonIgnore]
+        public int DropBonusPercent { get => WrittenDropBonus ?? DefaultBonusPercent; set => WrittenDropBonus = value; }
+
+        [JsonInclude, JsonPropertyName(nameof(DropBonusPercent)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        internal int? WrittenDropBonus { get; set; }
+
+        /// <summary>
+        /// On a server that is not Epic a bonus of 0 is no choice, nor is the usual server number: every
+        /// file saved before there was an Epic mode has them written. Forgotten, they follow EpicServer the
+        /// day it is turned on; with 290 kept, an Epic server had no Epic screens, and picking a dead
+        /// character started him again without a question.
+        /// </summary>
+        internal void ForgetZeroBonuses()
+        {
+            if (WrittenExperienceBonus == 0) WrittenExperienceBonus = null;
+            if (WrittenJobExperienceBonus == 0) WrittenJobExperienceBonus = null;
+            if (WrittenDropBonus == 0) WrittenDropBonus = null;
+            if (WrittenServerId == UsualServerId) WrittenServerId = null;
+        }
+
+        /// <summary>What of an Epic server's settings is probably not what its owner meant.</summary>
+        internal IEnumerable<string> EpicWarnings()
+        {
+            if (!EpicServer.Enabled) yield break;
+            foreach (var (name, written) in new[] { (nameof(ExperienceBonusPercent), WrittenExperienceBonus),
+                         (nameof(JobExperienceBonusPercent), WrittenJobExperienceBonus), (nameof(DropBonusPercent), WrittenDropBonus) })
+                if (written == 0)
+                    yield return $"EpicServer is on but {name} is written as 0, so there is no bonus. Remove the line for {EpicSettings.DefaultBonusPercent}.";
+#if JONDO_MODERN_PROTOCOL
+            if (ServerId == EpicSettings.ClientServerId)
+                yield return $"ServerId {ServerId} opens the client's Epic character screen, from which this version cannot start a dead character again. Use a classic ID.";
+#else
+            if (ServerId != EpicSettings.ClientServerId)
+                yield return $"EpicServer is on but ServerId is {ServerId}: the client shows its Epic character screen for {EpicSettings.ClientServerId} only. " +
+                             "The rules apply all the same, and picking a dead character starts him again at once.";
+#endif
+        }
 
         /// <summary>Extra kamas from fights, in percent.</summary>
         public int KamasBonusPercent { get; set; }
@@ -81,12 +175,37 @@ namespace Jondo.Unity.Server
 
         /// <summary>
         /// The haven bag's lottery machine (<see cref="Managers.Lottery"/>): on, it draws a piece of
-        /// equipment with effects no item of the game carries, as often as it is used; off, it refuses.
+        /// equipment with effects no item of the game carries, once a day for each account; off, it refuses.
         /// </summary>
         public bool HavenBagLottery { get; set; } = true;
 
+        /// <summary>The equipment lottery without its limit of one draw a day. The daily gift catalogue always keeps it.</summary>
+        public bool HavenBagLotteryUnlimited { get; set; }
+
         /// <summary>Item template ids and relative weights for a daily account gift. An empty catalogue uses the equipment lottery.</summary>
         public Dictionary<int, int> HavenBagLotteryPrizes { get; set; } = new();
+
+        /// <summary>Interpolate missing ranked rows from the observed 2v2 range. False keeps flat payouts.</summary>
+        public bool EstimateKoliseoPayouts { get; set; } = true;
+
+        /// <summary>Optional 3.6 community estimate for natural rolls above 80% of the line's range.</summary>
+        public bool EstimateNaturalRuneThreshold { get; set; }
+
+        /// <summary>Offer the best ranked tier's title and ornament this season. Off keeps the free wardrobe.</summary>
+        public bool EarnKoliseoOrnaments { get; set; }
+
+        /// <summary>3.6 only. Require personal unlocks for titles and ornaments, including league awards.
+        /// False preserves the free wardrobe and the independent EarnKoliseoOrnaments option.</summary>
+        public bool EarnTitlesAndOrnaments { get; set; }
+
+        /// <summary>3.6 standings only. Remote world id to absolute local path of a trusted SQLite
+        /// snapshot with Characters, KoliseoRatings and KoliseoSeasons. Opened read-only.</summary>
+        public Dictionary<int,string> KoliseoPeerDatabases { get; set; } = new();
+
+        /// <summary>Optional victory payouts by "mode:league" (use * for every league).
+        /// Modes 0/1/2 = 1v1/2v2/3v3. League -1 is placement. XP in level-band basis points.
+        /// Omitted fields inherit the mode wildcard then the estimated or flat payout. Zero disables a component.</summary>
+        public Dictionary<string, Managers.KoliseoRewards.PayoutRow> KoliseoPayouts { get; set; } = new();
 
         /// <summary>A line every player reads in the chat on coming into the world; empty, none.</summary>
         public string WelcomeMessage { get; set; } = "";
@@ -128,6 +247,12 @@ namespace Jondo.Unity.Server
         public int SimulatedPlayersMax { get; set; } = 20;
 
         /// <summary>
+        /// Seconds somebody waits in a Koliseo queue before bots take the places left, while there are simulated
+        /// players in the world; zero never fills them.
+        /// </summary>
+        public int KoliseoBotSeconds { get; set; } = 20;
+
+        /// <summary>
         /// EXPERIMENTAL. Open world: the players get the open-world client mod (<see cref="OpenWorldClientDll"/> from the
         /// mods folder), which draws the maps around their own, and the server sends those maps' actors too
         /// (Network/OpenWorldView): monsters, NPCs and players, kept up to date. Off unless the owner turns it on.
@@ -162,6 +287,12 @@ namespace Jondo.Unity.Server
         /// </summary>
         public int CharacterSlots { get; set; } = 8;
 
+        /// <summary>
+        /// Whether an account somebody signs up for can be used at once. Off, it is created inactive and signs in nowhere
+        /// until an administrator activates it on the website. Accounts that exist keep their state.
+        /// </summary>
+        public bool NewAccountsActive { get; set; } = true;
+
         /// <summary>How many scrolled stats a player starts with.</summary>
         public int StartingScrollStats { get; set; } = Handlers.CharacterCreationHandler.ScrolledStat;
 
@@ -194,7 +325,19 @@ namespace Jondo.Unity.Server
         /// <summary>The settings as the files have them now, or the defaults.</summary>
         public static ServerSettings Load() => Load(migrateModFiles: false);
 
-        internal static void LoadAtStartup() => _current = Load(migrateModFiles: true);
+        /// <summary>Those of the other version's server, which this one is not; whoever asks sees to a file that cannot be read.</summary>
+        internal static ServerSettings LoadFrom(string file, string modDirectory)
+        {
+            var settings = File.Exists(file) ? Read(File.ReadAllText(file)) : new ServerSettings();
+            settings.ReadModFiles(modDirectory, Console.WriteLine);
+            return settings;
+        }
+
+        internal static void LoadAtStartup()
+        {
+            _current = Load(migrateModFiles: true);
+            foreach (string warning in _current.EpicWarnings()) Console.WriteLine("[Settings] " + warning);
+        }
 
         private static ServerSettings Load(bool migrateModFiles)
         {
@@ -289,6 +432,7 @@ namespace Jondo.Unity.Server
 
             settings.ClientMods = (settings.ClientMods ?? []).Where(name => !ClientModManifest.IsRequiredClientDll(name)).ToArray();
             settings.ServerMods ??= [];
+            if (!settings.EpicServer.Enabled) settings.ForgetZeroBonuses();
             var extra = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, value) in settings.ModSettings)
                 extra[key] = value;

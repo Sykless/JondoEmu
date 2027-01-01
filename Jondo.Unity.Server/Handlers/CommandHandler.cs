@@ -1,4 +1,4 @@
-﻿using Jondo.Unity.Launcher;
+using Jondo.Unity.Launcher;
 using System;
 using System.Linq;
 using System.Collections.Concurrent;
@@ -101,6 +101,10 @@ namespace Jondo.Unity.Server.Handlers
                 [".energy"] = "usage.energy",
                 [".heal"] = "usage.heal",
                 [".stats"] = "usage.stats",
+                // Not the staff's ".stats", which sets a characteristic: a player's own lifetime figures.
+                [".statistics"] = "usage.statistics",
+                [".statistiques"] = "usage.statistics",
+                [".estadisticas"] = "usage.statistics",
                 [".spawn"] = "usage.spawn",
                 [".remove"] = "usage.remove",
                 [".gate"] = "usage.gate",
@@ -172,6 +176,9 @@ namespace Jondo.Unity.Server.Handlers
                 [".energy"] = Roles.GameMaster,
                 [".heal"] = Roles.GameMaster,
                 [".stats"] = Roles.GameMaster,
+                [".statistics"] = Roles.Jugador,
+                [".statistiques"] = Roles.Jugador,
+                [".estadisticas"] = Roles.Jugador,
                 [".spawn"] = Roles.GameMaster,
                 [".remove"] = Roles.GameMaster,
                 [".gate"] = Roles.GameMaster,
@@ -199,7 +206,7 @@ namespace Jondo.Unity.Server.Handlers
 
         private static readonly (string Category, string[] Usages)[] CommandCategories =
         {
-            ("commands.character", new[] { "usage.kamas", "usage.level", "usage.size", "usage.energy", "usage.heal", "usage.stats", "usage.skin" }),
+            ("commands.character", new[] { "usage.kamas", "usage.level", "usage.size", "usage.energy", "usage.heal", "usage.stats", "usage.statistics", "usage.skin" }),
             ("commands.items", new[] { "usage.item", "usage.itemset", "usage.recipe", "usage.job", "usage.jobs", "usage.forgegod", "usage.gift" }),
             ("commands.breeding", new[] { "usage.paddockstats" }),
             ("commands.world", new[] { "usage.teleport", "usage.relative", "usage.shop", "usage.mapinfo", "usage.dialdebug", "usage.spawn", "usage.remove", "usage.gate" }),
@@ -234,8 +241,9 @@ namespace Jondo.Unity.Server.Handlers
                     var names = byUsage[usage];
                     return usage switch
                     {
-                        "usage.forgegod" => normalized switch { "fr" => ".forgedieu", "en" => ".forgegod", _ => ".forjadios" },
-                        "usage.dream" => normalized switch { "fr" => ".reve", "en" => ".dream", _ => ".sueno" },
+                        "usage.forgegod" => normalized switch { "fr" => ".forgedieu", "en" or "pt" or "ru" => ".forgegod", _ => ".forjadios" },
+                        "usage.dream" => normalized switch { "fr" => ".reve", "en" or "pt" or "ru" => ".dream", _ => ".sueno" },
+                        "usage.statistics" => normalized switch { "fr" => ".statistiques", "en" or "pt" or "ru" => ".statistics", _ => ".estadisticas" },
                         _ => names[0],
                     };
                 }).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -316,7 +324,9 @@ namespace Jondo.Unity.Server.Handlers
         /// what the player wanted to do, which is exactly what cannot happen.
         /// </summary>
         public static async Task<bool> TryHandleAsync(GameSession session, string text)
-            => await ExecuteAsync(session, text) != CommandResult.Unknown;
+            => await Managers.IvoryTrial.Start(session, text) ||
+               await Managers.IvoryExchange.Confirm(session, text) ||
+               await ExecuteAsync(session, text) != CommandResult.Unknown;
 
         // Chat must swallow rejected commands, but the staff console needs a failure completion.
         internal enum CommandResult { Unknown, Rejected, Handled }
@@ -486,6 +496,9 @@ namespace Jondo.Unity.Server.Handlers
                 case ".sueño":
                 case ".dream":
                 case ".reve": await DreamAsync(session, rest); break;
+                case ".statistics":
+                case ".statistiques":
+                case ".estadisticas": await StatisticsAsync(session, rest); break;
                 case ".allycontrol": await AllyControlProbeAsync(session, rest); break;
                 default: await AdminAsync(command, session, rest); break;
             }
@@ -604,7 +617,8 @@ namespace Jondo.Unity.Server.Handlers
             int before = state.JobLevel(job);
             long experience = JobExperience.Floor(level);
             state.Jobs[job] = new JobExperience.Progress { JobId = job, Experience = experience };
-            DatabaseManager.SaveJobExperience(state.CharacterId, job, experience);
+            var (accountId, serverId) = WorkshopHandler.JobOwnerOf(session);
+            DatabaseManager.SaveJobExperience(accountId, serverId, job, experience, allowDecrease: true);
 
             // The client words the level-up window from its own previous level: lowering a job
             // made it announce (new - old) * 5 pods as an unsigned number (2^32 - 360 for 122 -> 50).
@@ -612,6 +626,7 @@ namespace Jondo.Unity.Server.Handlers
             if (level > before) await WorkshopHandler.SendLevelUpAsync(session, job, level);
             await session.SendAsync(new Game.JobExperiencesUpdateEvent([
                 new(job, JobExperience.Next(level), level, experience, experience)]));
+            await WorkshopHandler.SyncJobExperienceAsync(session, [(job, experience)]);
 
             await ReplyAsync(session, "job.result", job, level, before);
         }
@@ -643,14 +658,17 @@ namespace Jondo.Unity.Server.Handlers
             long experience = JobExperience.Floor(level);
             var state = session.State;
             var jobs = ArtisanHandler.Jobs().Where(j => j != WorkshopHandler.BaseJob).ToList();
+            var (accountId, serverId) = WorkshopHandler.JobOwnerOf(session);
             foreach (int job in jobs)
             {
                 state.Jobs[job] = new JobExperience.Progress { JobId = job, Experience = experience };
-                DatabaseManager.SaveJobExperience(state.CharacterId, job, experience);
+                DatabaseManager.SaveJobExperience(accountId, serverId, job, experience, allowDecrease: true);
             }
 
             await session.SendAsync(new Game.JobExperiencesUpdateEvent(jobs.Select(job =>
                 new Game.JobExperience(job, JobExperience.Next(level), level, experience, experience)).ToArray()));
+            await WorkshopHandler.SyncJobExperienceAsync(session,
+                jobs.Select(job => (job, experience)).ToArray(), notifyLevelUp: false);
 
             await ReplyAsync(session, "jobs.result", jobs.Count, level);
             Console.WriteLine($"[Commands] {jobs.Count} jobs of {state.CharacterName} at level {level}.");
@@ -712,6 +730,7 @@ namespace Jondo.Unity.Server.Handlers
             int oldLevel = GameState.CharacterLevel;
             var before = Spells(oldLevel);
 
+            int bonusBefore = CombatExperience.BonusPercent(session.State);
             GameState.CharacterLevel = newLevel;
 
             // The level-up window, with the target level. It goes BEFORE the new characteristics
@@ -722,6 +741,7 @@ namespace Jondo.Unity.Server.Handlers
             if (newLevel != oldLevel)
             {
                 await session.SendAsync(new Game.CharacterLevelUpEvent(newLevel));
+                await SecondaryCharacters.LevelChangedAsync(session, bonusBefore);
             }
 
             // Experience is only touched if there is a table to put it where it belongs: without it
@@ -778,7 +798,7 @@ namespace Jondo.Unity.Server.Handlers
         ///
         /// Shares the same breed bands and missing-data policy as live spending and presets.
         /// </summary>
-        private static int SpentCapital()
+        internal static int SpentCapital()
         {
             long cost = CharacteristicRules.ComputeDistributionCost(
                 GameState.StatStrength, GameState.StatIntelligence, GameState.StatChance,
@@ -1552,7 +1572,7 @@ namespace Jondo.Unity.Server.Handlers
                     return;
                 }
 
-                await Handlers.GuildHandler.LeaveAsync(session.Stream!, who);
+                await Handlers.GuildHandler.LeaveAsync(session, new(who));
                 await ReplyAsync(session, "guild.left", dejado.Name);
                 return;
             }

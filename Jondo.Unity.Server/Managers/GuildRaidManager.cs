@@ -330,6 +330,10 @@ namespace Jondo.Unity.Server.Managers
                 if (monster.EsInvocado || monster.MonsterId <= 0) continue;
                 beaten[monster.MonsterId] = (beaten.TryGetValue(monster.MonsterId, out int n) ? n : 0) + 1;
             }
+            // Salt from the reward plan changes the panel even when the defeated
+            // monsters do not advance a raid goal.
+            if (raid.RaidId == Raids.Gigalodon && raid.Get(RaidInstance.SaltVariable) > 0)
+                await GuildRaidHandler.TellRunningStateAsync(raid);
             await AdvanceByFightAsync(raid, floor, beaten, fight.DefenderLeaderId, fight.RoleplayMapId);
 
             var fighters = fight.Azul.Concat(fight.Rojo).Where(f => !f.IsMonster && !f.EsInvocado && !f.EsIlusion)
@@ -703,6 +707,10 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The salt in the pool of the raid this character is in, or -1 when he is in none.</summary>
         public static long SaltOf(long characterId) => RaidOf(characterId)?.Get(RaidInstance.SaltVariable) ?? -1;
 
+        internal static bool SharedSalt36(long id)
+            => Jondo.Unity.Protocol.Game.Wire.GameCodec.JondoVersion.StartsWith("3.6.", StringComparison.Ordinal)
+                && RaidOf(id)?.RaidId == Raids.Gigalodon;
+
         /// <summary>Burns salt from the raid's pool: false, and nothing burnt, when it does not reach.</summary>
         public static bool SpendSalt(long characterId, int cost)
             => RaidOf(characterId)?.TrySpend(RaidInstance.SaltVariable, cost) == true;
@@ -715,11 +723,21 @@ namespace Jondo.Unity.Server.Managers
         /// guides' "every character drops the same quantity" -- and that amount goes into the raid's
         /// pool once. The most any winner rolled is what the fight dropped. Returns what went in.
         /// </summary>
-        public static int ShareFightSalt(long fightId, IReadOnlyDictionary<long, Dictionary<int, int>> lootByWinner)
+        public static int ShareFightSalt(long fightId, IReadOnlyDictionary<long, Dictionary<int, int>> lootByWinner,
+            IEnumerable<int>? monsters = null, Func<double>? roll = null)
         {
             var raid = lootByWinner.Keys.Select(RaidOf).FirstOrDefault(r => r != null);
             if (raid == null || raid.RaidId != Raids.Gigalodon) return 0;
-            int salt = lootByWinner.Values.Max(l => l.TryGetValue(Luminomachine.SaltItem, out int n) ? n : 0);
+            int salt = 0;
+            if (monsters != null && roll != null && lootByWinner.Keys.Any(SharedSalt36))
+            {
+                // One roll per paying monster. Do not select the best of N players' rolls,
+                // or let prospecting, challenges and repeated personal loot passes multiply it.
+                foreach (int monster in monsters)
+                    foreach (var drop in DatabaseManager.GetMonsterGlobalDrops(monster))
+                        if (drop.ObjectId == Luminomachine.SaltItem && roll() < drop.PercentDrop) salt++;
+            }
+            else salt = lootByWinner.Values.Max(l => l.TryGetValue(Luminomachine.SaltItem, out int n) ? n : 0);
             if (salt <= 0) return 0;
             foreach (var (winner, loot) in lootByWinner)
                 if (RaidOf(winner) == raid) loot[Luminomachine.SaltItem] = salt;
@@ -760,7 +778,8 @@ namespace Jondo.Unity.Server.Managers
             long seconds = (long)(raid.EndsUtc - raid.StartedUtc).TotalSeconds;
             if (raid.Score > 0)
             {
-                GuildStore.RecordRaidScore(raid.GuildId, raid.RaidId, raid.Score, now, seconds * 1000);
+                GuildStore.RecordRaidScore(raid.GuildId, raid.RaidId, raid.Score, now, seconds * 1000,
+                     GuildRaidLadder.UsesPodium36 ? raid.Members.Where(id => !raid.HasLeft(id)).ToArray() : null);
             }
             var goals = MetGoals(raid);
 

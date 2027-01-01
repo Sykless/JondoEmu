@@ -4,23 +4,30 @@
 
 > 💬 **Want to test or contribute?** Join the [Jondo Discord server](https://discord.gg/NMtXeTnkr) to report bugs, try new builds and talk about development.
 
-High-performance server emulator for **Dofus 3 Unity (Client 3.6.10.11-Stable and 3.8.2.5-Experimental)** written in C# (**.NET 10**), with decoupled modular projects, a SQLite data layer, a combat engine driven entirely by client data — PvM, duels and Koliseo — a cross-platform launcher and a world editor.
+High-performance server emulator for the **Ankama worlds**: **Dofus 3 (Unity)**, **Dofus 2.07 (Flash)** and **Wakfu**, written in C# (**.NET 10**), with decoupled modular projects, a SQLite data layer, combat engines driven entirely by client data, a cross-platform launcher and a world editor.
 
-> ⚠️ **Runs against Dofus 3 clients 3.6.10.11 and 3.6.10.10.** The live game is on 3.8, so the
-> official launcher does not provide a client that works here — the [installer](#-quick-start)
-> downloads the right one. Ankama renames every protobuf message on some patches; the toolchain for that is in
-> [Surviving the next patch](#-surviving-the-next-patch). Roadmap: Migration to 3.8 is planned on January 2027.
->
-> 🧪 **Experimental: client 3.8.2.5.** Choose it in the launcher, above the play button: it downloads that
-> client and sets up its server beside the usual one, with the same accounts and separate characters. Expect
-> things that do not work yet.
->
-> 🧪 **Experimental: Dofus 2.07 (August 2012, Flash).** Choose «2.07 (August 2012)» in the launcher. Ankama no
-> longer serves this client and the emulator does not host it: the launcher opens the community's archived copy
-> in your browser, then finds the downloaded `Release_2.7.6.rar` and unpacks it, checking every file. Its server
-> runs beside the usual one, with the same accounts and separate characters. So far: the world with its
-> monsters, NPCs, doors, zaaps and zaapis, fights, experience, characteristics and spells, inventory, equipment
-> and drops, the Kolizeum, and the first Incarnam quest.
+## 🎮 Playable versions
+
+One installation plays them all: choose the version in the launcher, above the play button. The accounts are the same everywhere; Dofus 3.8, Dofus 2.07 and Wakfu each keep characters of their own.
+
+| Version | Status | Client | Runs on |
+|---|---|---|---|
+| **Dofus 3.6.10.11** (Unity) | ✅ Main version | Downloaded by the [installer](#-quick-start) | Windows, Linux |
+| **Dofus 3.8.2.5** (Unity) | 🧪 Experimental | Downloaded by the launcher | Windows, Linux |
+| **Dofus 2.07** (Flash, August 2012) | 🧪 Experimental | The community's archived copy, unpacked and checked by the launcher | Windows |
+| **Wakfu 1.94** (Java) | 🧪 Experimental, first version | Downloaded by the launcher | Windows; Linux not tried yet |
+
+**What each one has so far**
+
+- **Dofus 3.6.10.11**: everything in [Emulation status](#-emulation-status). Client 3.6.10.10 works too.
+- **Dofus 3.8.2.5**: the same server and content as 3.6, with the Beliade class, its new quests and the draconic runes. Expect things that do not work yet.
+- **Dofus 2.07**: the world with its monsters, NPCs, zaaps and zaapis, fights, spells, equipment and drops, the Kolizeum, parties, trades, bid houses, alignment, houses, mounts, professions, and most of its quests, which are being checked one by one. Choose «2.07 (August 2012)»: Ankama no longer serves this client and the emulator does not host it, so the launcher opens the archived copy in your browser and then finds the downloaded `Release_2.7.6.rar`.
+- **Wakfu 1.94**: characters, the continuous worlds with other players in them, chat, zaaps and other transport, monsters in their territories, and turn-based fights with spells, states, armor, glyphs, summons and critical hits, alone, with others or in duels. Items, builds, drops, quests with their dialogs and rewards, dungeons that go room by room, with their stasis levels and the archmonster of their altar, gathering and crafting, parties, friends and exchanges. The mechanics of all 19 classes, the market, the account chest, guilds with their chest, and haven bags with their rooms and furniture, and haven places: islands to clear, fence, build on and join with bridges, where creatures are bred and give things. Enchanting, costumes, auras, titles and emotes, and pets and mounts that eat, grow and can be ridden. Companions that dress, learn and fight beside their player, and heroes: other characters of the account that go along and fight too. Daily and weekly quests, mercenary contracts, the challenges that come up in every territory, archmonsters, and an ecosystem: every tree, crop, ore and shoal grows in its own ground, trappers take seeds from living monsters, and what is planted comes out of the ground. The first hour is told as in the game, with its films: the Celestial Island, its dojo and the fall into Astrub. Achievements, and the ladders of the dungeons. Dimensional rifts, with a wave of monsters after another, and steles that make the bosses harder for more winnings. The four nations with their territories, clan members, laws and elections: citizens earn points, stand, vote, and the governor speaks, makes laws, names ministers and seeks allies. Demonic pacts: more loot, kept apart until it is taken out at an altar, in exchange for being open to the attack of other players, with their ladder. Battles between nations for the territories, in their three ways: escort, flowers and free-for-all. The haven worlds of the guilds, with their land and buildings, and the territories managed by those who govern. Fights that can be watched. The creatures an Osamodas captures and calls to its fights. The weather of each territory, that plants and rulers care about. Exchange machines, chests, a book of artisans, and breaking items into shards and powder. Most main and side quests from end to end, with their places, conversations, fights and games of crates; some goals still cannot be done. Quests played to their end in the client: [the list](docs/wakfu-quests.md).
+
+> ⚠️ Ankama's own launcher only provides the current client of the live game, which does not work here: let the
+> installer and the launcher fetch the right ones. Ankama renames every protobuf message on some patches; the
+> toolchain for that is in [Surviving the next patch](#-surviving-the-next-patch). Roadmap: the migration of the
+> main version to 3.8 is planned for January 2027.
 
 ## 🧙 Class spells: debug status
 
@@ -86,7 +93,8 @@ chained sub-spells against what each spell's sheet says.
 
 &nbsp;
 
-> **New here?** [Quick Start](#-quick-start) is one installer that leaves everything ready ·
+> **New here?** [Playable versions](#-playable-versions) says which games it runs ·
+> [Quick Start](#-quick-start) is one installer that leaves everything ready ·
 > [What you get](#-what-you-get) is what lands on disk ·
 > [Playing together](#playing-together-over-the-network) opens your server to a friend's machine
 
@@ -146,7 +154,7 @@ The provider and repository are saved together in the installation's `install.js
 
 Each forge needs public releases whose links carry the same asset names and manifest as the GitHub ones.
 
-The launcher and the server window speak Spanish, English, French and Brazilian Portuguese and start in the system's language; the game's own language is chosen apart in **Settings**.
+The launcher and the server window speak Spanish, English, French, Brazilian Portuguese and Russian, as does what the server says in the game, and start in the system's language; the game's own language is chosen apart in **Settings**.
 
 ### The test account
 
@@ -161,15 +169,17 @@ It is an **administrator**, so every command and the [admin window (F10)](#-admi
 
 > ⚠️ The test account's password is published right here. Before opening a server to other machines (`JONDO_PUBLIC_BIND=1`), change it or lower its role (a deleted one comes back at the next start): anybody who knows it is an administrator.
 
-### The Dofus client
+### The Dofus 3.6 client
 
-The live game is on 3.6.11.12 and Ankama's launcher only provides the current version, which this emulator does not support. The installer fetches 3.6.10.11 by itself; the same client is here:
+Ankama's launcher only provides the current version of the live game, which this emulator does not support. The installer fetches 3.6.10.11 by itself; the same client is here:
 
 **⬇️ [Dofus 3.6.10.11 — download](https://mega.nz/file/EIcmDRaK#lRP1LPKjc1fBLzRHDNWieTxPWNeufdNhE-OYEUTj_f0)**
 
 It is the stock Ankama client. A 3.6.10.11 or 3.6.10.10 install from before the patch also works: keep the official launcher from updating it.
 
 What the mods do: **JondoFix** sends the client's sockets, Named Pipes and DNS queries to the emulator (ports `8888`, `5555`, `15881`, `6337`), accepts its self-signed certificate and injects the environment variables the client expects. It also adds the JondoBots card to the Koliseo window, the loot and achievements to the monster group tooltip, and the [admin window (F10)](#-admin-window-f10). **Headhunters** is the [head hunters' window](#-head-hunters) and **Heroes** the [hero mode](docs/heroes.md)'s window (Ctrl+Tab). The launcher uses the server’s client manifest. The server loads the bundled Heroes and Headhunters packages by default. See the [server package setup](docs/server-mod-migration.md).
+
+**JondoOpenWorld** experimentally displays neighbouring maps and expands the camera view (F9 toggles it, Ctrl+F9 changes modes). **NpcPortraits** adds animated NPC portraits above their dialogues, with optional custom images. Both are optional client DLLs in `mods/`, accompanied by localized `.manifest.json` files so the launcher's **Mods** tab can describe them. They remain disabled until enabled by the server operator.
 
 MelonLoader drops a **`version.dll`** next to `Dofus.exe`: renaming it to `version.dll.disabled` turns the mods off to play the official game, and renaming it back turns them on. It writes a log per run under **`MelonLoader/Logs/`**: if the client starts but never reaches the emulator, look there first.
 
@@ -212,7 +222,7 @@ bases/                        writable databases and backups
 docs/                         technical documentation
 launcher_assets/              launcher artwork and music
 JondoFix/                     source for the MelonLoader redirect mod
-ModSources/                   source for the optional mods (Heroes, Headhunters, DynamicEconomy, Playerbots)
+ModSources/                   source for the optional mods (Heroes, Headhunters, DynamicEconomy, Playerbots, StuffHelper)
 Jondo.Unity.*/                source code
 ```
 
@@ -221,6 +231,8 @@ Player and administrator actions are logged in `logs/activity.jsonl`. Credential
 ---
 
 ## ✅ Emulation status
+
+This is the state of the main version, Dofus 3.6. The others are summed up in [Playable versions](#-playable-versions).
 
 ✅ done · 🟡 partial · 🚧 in progress · ❌ missing
 
@@ -243,6 +255,7 @@ Built with **Avalonia**, the same toolkit as the Studio.
 - ✅ The Windows or Linux client from Ankama's CDN in *Settings*: downloads it whole, or checks the one in use and fetches only what is missing or damaged; on Windows the Linux client can be saved to take to another computer
 - ✅ *News* page: the notes of the latest configured release, kept for offline starts, and the roadmap
 - 🟡 Dofus 2.07 (August 2012, Flash): the client from the archive the player downloads, every file checked, with the AIR runtime included and the language picked in the launcher
+- 🟡 Wakfu 1.94: downloaded from Ankama and started against your own server, in the language picked in the launcher
 - ✅ Animated neon sign and falling stars
 - 🟡 Sign-in through the website (browser, PKCE), for servers that have one configured
 
@@ -261,6 +274,11 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
 - ✅ One session per socket: eight clients on one machine never see each other's state
 - ✅ Its own window, four pages (Ctrl+1..4): *Console* with the live log and counters, *Players* with the connected clients, *Events* and *Settings*
 - ✅ Seasonal events switched from the *Events* page — Kwismas Island, Al Howin, Vulkania, St. Ballotwine's Day, Fleaster and Me Hearty Party — each *Calendar*, *Open* or *Closed*: their NPCs, boat passages and event monsters in the groups follow it
+- ✅ **Each game has its own settings and events**: a button for each version over both pages (Dofus 3.6, Dofus 3.8, Dofus 2.07, Wakfu)
+  - Dofus 2.07: experience, job, drop and kamas bonus, random loot, characters per account, starting level and kamas, most AP and MP, hardcore, energy, welcome message, Kwismas and Vulkania, simulated players
+  - Wakfu: experience, craft, drop and kamas bonus, characters per account, starting level and kamas, growth of the resources, whether plants and trees come back by themselves (off as in the game: they are sown, and stay sown after a restart), heroes per player, hardcore, welcome message, the date of the world (each season, or Kwismas all year), environmental quests that start by themselves, collaborative ones and time rifts within reach of who plays alone, Ogrest always calm, speed of gathering and planting, an endless regeneration potion for each account, simulated players and whether they also trade, govern, patrol and go to battles
+  - Wakfu, from the *Players* page: an item sent to the Gift Items of an account; in the game, the staff begins an environmental quest with `.challenge`
+  - Those two count as soon as they are saved, with no restart; those of the other Dofus 3 version are kept in its own folder
 - ✅ Startup checks that refuse to boot when the shipped data is inconsistent — see [Tests](#-tests)
 - ✅ Runs on another machine with `JONDO_PUBLIC_BIND=1`; the launcher relays the client to it
 - ✅ A **Settings** window (the *SETTINGS* button) for what the game itself does not decide, stored in
@@ -274,12 +292,13 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
   | Fewest players to start a raid | Below the client's eight, for small guilds |
   | Most AP / most MP | A cap on what a character can stack |
   | Experience, drop and kamas bonus | A percent on top, for everybody |
+  | Epic server | Permanent death against monsters, triple gains and a faster way back up ([docs/epic-server.md](docs/epic-server.md)) |
   | Hardcore mode | Monsters at twice their size, with three times their life and characteristics |
   | Dying costs no energy | A lost fight keeps the energy |
   | Random loot | See below |
   | Welcome message | A line in the chat on coming into the world |
   | Simulate players | Jondobot-Xx bots of a random class, each over its own connection: they walk, fight monsters, gather, go to the Koliseo and accept every duel; how many are in varies under the maximum chosen. Three of every five go to the [cities' war](#%EF%B8%8F-cities-war) |
-  | Server mods | Drop DLLs or unpack packages into `mods/`, set their load order, and restart. See [Server mods](docs/server-desktop.md#server-mods). |
+  | Server mods | Drop DLLs or unpack packages into `mods/`, set their load order, and restart. The page lists those of each game, by the `games` of their manifest. See [Server mods](docs/server-desktop.md#server-mods). |
   | Character slots | Characters per account (8 by default) |
   | Zaaps to discover | Off opens every zaap from the start |
 
@@ -391,7 +410,7 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
 - ✅ **67 public bins**, shared by everybody
 - ✅ Haven bags: entering and leaving, their own zaap, **four rooms** and **every theme** for every
   character, **4,083 furniture pieces** placed and saved, the chest, the lottery machine
-- ✅ Each haven bag is its owner's alone, from level 10
+- ✅ Each haven bag is its owner's alone, from level 10; its chest is shared by the account's characters on the same server
 - ✅ Sharing it with friends or the guild, who visit it from the friends and guild lists
 - ✅ Inviting a player into it, and putting a visitor out
 <img width="2560" height="1492" alt="image" src="https://github.com/user-attachments/assets/a81a3b24-8559-4ad5-8a27-e6913eef95a8" />
@@ -403,7 +422,7 @@ See [Server desktop and Linux deployment](docs/server-desktop.md) for requiremen
 
 ### 🏦 Banks and marketplaces
 
-- ✅ The bank: the account's items and kamas, shared by all its characters, in all ten banks of the world
+- ✅ The bank: the account's items and kamas on each server, shared by all its characters there, in all ten banks of the world
 - ✅ The bank's transfer buttons: everything in or out, what is already on the other side, a selection
 - ✅ The guild chest, in the 24 banks that have one, with the ranks' rights per tab and a new tab at
   guild levels 3, 7 and 11
@@ -498,6 +517,8 @@ Full list in **`docs/alliances.md`**.
 - ✅ Characteristic scrolls and breads
 - ✅ Books and documents
 - ✅ Experience and job scrolls
+- ✅ x2, x3 or x4 experience for the characters below others of the same account and server
+- ✅ Items dropped on the ground, seen and picked up by anybody on the map
 - ✅ Alterations, with their own window, and the items that grant them
 - ✅ Candies and blessings in their bonus slots
 - ✅ Perlequines: their flavour lasts its hour on the clock
@@ -540,6 +561,7 @@ Full list in **`docs/alliances.md`**.
 
 - ✅ Life regeneration and energy
 - ✅ Commands — `.teleport`, `.kamas`, `.shop`, `.size`, `.level`, `.item`, `.itemset`, `.receta`, `.sueno`, `.gremio`
+- ✅ Lifetime statistics of each character, `.statistics` — see [`docs/character-statistics.md`](docs/character-statistics.md)
 - ✅ Admin `.win` ends the current fight as a win
 - ✅ Monsters drawn at their size and colours
 - ✅ Live administration over HTTP for administrators — see [`docs/live-character-admin.md`](docs/live-character-admin.md)
@@ -571,7 +593,7 @@ Full list in **`docs/alliances.md`**.
 - ✅ The bodies tab: your class's «base» or «retro» body
 - ✅ The colours tab: recolour your character, slot by slot
 - ✅ Face, body and pose items unlock their payable look for every character of the account
-- 🟡 The idles tab: your idle is kept and shown to everybody; not yet checked against the real client
+- ✅ The idles tab stores your pose. On the 3.6 client, a Cra kept the retro pose across a map change and could switch back to the default pose.
 - ✅ Saved outfits: keep a look under a name and an icon, star it, copy it, put it on with one click or throw it away
 - ✅ A build can be given an outfit, and putting the build on puts the outfit on too
 - ✅ Auras: the one you pick is kept between sessions, and other players see it
@@ -594,6 +616,7 @@ Full list in **`docs/alliances.md`**.
 <img width="1378" height="1218" alt="image" src="https://github.com/user-attachments/assets/acb6b847-1ab0-4966-83db-657fd0fa38c3" />
 - ✅ The artisans' directory
 - ✅ Transcendence runes
+- ✅ Draconic runes on client 3.8.2.5: they change an item's elements and lock it against any later rune
 - ✅ `.oficios`, `.oficio` and `.receta`
 - ✅ Forgegod mode for administrators (`.forjadios on|off`)
 <img width="1370" height="1182" alt="image" src="https://github.com/user-attachments/assets/751cb412-d2de-4b21-b91e-498342754dce" />
@@ -620,7 +643,7 @@ Full list in **`docs/alliances.md`**.
 - ✅ **38,744 monster groups**, respawned and kept populated, across **562 sub-areas**
 - ✅ No monsters in houses, shops or on zaaps; they stand in dungeons and in indoor hunting grounds (mines, sewers, mazes)
 - ✅ Monster groups stroll a few cells around their map while players are there; dungeon rooms' groups wait in place
-- 🟡 371 monsters have no spells in the client's own data: summoned objects, and six that roam (eggs, spirits)
+- 🟡 371 monster templates have empty spell lists in the 3.6 data. Six occur in the raw MapMobs rows. The server filters those rows when loading the world. Four have explicit placements in [the group definitions](content/monsters/groups.json), including the tutorial training dummy.
 - ✅ Dialogue trees authored in `content/npcs/dialogues.json`
   - Edited in Studio: openings, replies, cycles and conditions
 <img width="1138" height="694" alt="image" src="https://github.com/user-attachments/assets/fc1182c3-a261-4bcd-9532-84a2ceda8dc8" />
@@ -638,22 +661,21 @@ Full list in **`docs/alliances.md`**.
 
 <!-- quest-status:start -->
 Quests played end to end in the game client — each step, conversation, NPC, item, interactive and
-reward checked against the guides and the client's own data. The rest are in the game but not yet
-played through.
+reward checked against the guides and the client's own data. The total includes assisted runs on separate Temporis worlds.
 
 | Area | Played | Quests |
 |---|:---|:---:|
-| Frigost Island | `██████░░░░` **56%** | 127/228 |
+| Frigost Island | `██████████` **100%** | 228/228 |
 | World Quests | `██████████` **100%** | 145/145 |
 | Sufokia | `██████████` **100%** | 57/57 |
 | Astrub | `██████████` **100%** | 51/51 |
 | Class Temple | `██████████` **100%** | 39/39 |
-| Kingdom of Amakna | `█████████░` **95%** | 36/38 |
+| Kingdom of Amakna | `██████████` **100%** | 38/38 |
 | Wanted Notices | `██████████` **100%** | 82/82 |
 | Srambad | `██████████` **100%** | 33/33 |
-| Pandala Island | `██████░░░░` **56%** | 31/55 |
+| Pandala Island | `██████████` **100%** | 55/55 |
 | Xelorium | `██████████` **100%** | 28/28 |
-| Enurado | `████████░░` **82%** | 27/33 |
+| Enurado | `██████████` **100%** | 33/33 |
 | Cania | `██████████` **100%** | 26/26 |
 | Incarnam | `██████████` **100%** | 24/24 |
 | Sidimote | `██████████` **100%** | 24/24 |
@@ -669,7 +691,9 @@ played through.
 | Kwismas | `██████████` **100%** | 79/79 |
 | Moon Island | `██████████` **100%** | 10/10 |
 | Brakmar Alignment | `██████████` **100%** | 120/120 |
-| Eliocalypse | `███░░░░░░░` **30%** | 9/30 |
+| Eliocalypse | `██████████` **100%** | 30/30 |
+| Atoll of the Possessed | `██████████` **100%** | 8/8 |
+| Ravagers’ Nightmare | `██████████` **100%** | 8/8 |
 | Koalak Mountain | `██████████` **100%** | 7/7 |
 | Osavora | `██████████` **100%** | 21/21 |
 | Bonta | `██████████` **100%** | 5/5 |
@@ -679,11 +703,16 @@ played through.
 | Evil Forest | `██████████` **100%** | 4/4 |
 | Almanax | `██████████` **100%** | 390/390 |
 | Ecaflipus | `██████████` **100%** | 24/24 |
-| Events | `█░░░░░░░░░` **8%** | 2/25 |
+| Events | `██████████` **100%** | 25/25 |
 | Nimaltopia | `██████████` **100%** | 7/7 |
 | Archipelago of Scales | `██████████` **100%** | 6/6 |
 | Archipelago of Valonia | `██████████` **100%** | 16/16 |
-| **All quests** | **89.7%** | **1773/1976** |
+| [Temporis VII & VIII](docs/temporis-quest-validation.md) (temporary servers only) | `██████████` **100%** | 10/10 |
+| **All quests** | **100%** | **1976/1976** |
+
+- The ten Temporis quests were played, with test assistance, on [separate worlds](AssetImport/Osatopia/README.md) built from archives you supply ([report](docs/temporis-quest-validation.md)).
+
+The 20 quests that client 3.8.2.5 adds have been played in that client too.
 
 [Bonta alignment](docs/bonta-alignment-quest-validation.md) covers missions 8–9 and 27–100, the fifteen order quests, final rewards and the limits of assisted client testing.
 
@@ -735,7 +764,17 @@ Full workings in **`docs/quests.md`**.
   tallies and the guild hall's achievements
 - ✅ Players nearby read in their chat the achievements one unlocks
 - ✅ Incarnam's maps, the Infinite Dreams' fragments, monsters and guardians, and the dream trials
-- 🟡 Alignment achievements: the level and the order are earned
+- ✅ Alignment achievements: the level and rank come from quests. [Renew the oath](docs/achievement-dialogue-validation.md) with the ruler of your city for each of the five order achievements.
+- [Replay Aerafal’s six auspices](docs/emerald-replay.md) with local gifts and a configured closing date. The replay is off by default.
+- ✅ The [Gigalodon Salt achievement](docs/achievement-dialogue-validation.md#gigalodon-salt) uses the balance shown to raid members after spending on light.
+- ✅ The five pages of the Eternal Gardens Sanctuary count towards Exploration when read and unlock the bound manuscript.
+- ✅ Prospecting for loot and group details includes the Chance from gear and temporary bonuses shown on the sheet.
+- ✅ Rivet restores the printed amount of HP when a character ends a turn on the Hyperscampe’s blue glyph.
+- ✅ [Skale’s training](docs/achievement-dialogue-validation.md#bizutage-and-skales-training) now awards recruit cards for Bizutage across the ten years.
+- ✅ Dremoan can plant his Germ in a zombified summon from the opposing team.
+- **Dofus rewards:** Volkaragnar and Silvosse now complete the final conversations for the Forgelave and Sylvestre achievements.
+- ✅ [Skeunk’s Hideout](docs/achievement-dialogue-validation.md#skeunks-hideout) has the four brooches, the Kaliptus Dofus exchange and Diamantine’s spell.
+- ✅ [Divine audiences](docs/achievement-dialogue-validation.md#divine-audiences) in Enutrosor, Srambad, Xélorium, Ecaflipus and Osavora, with the three gifts and the titles.
 
 Full workings in **`docs/achievements.md`**.
 
@@ -877,7 +916,7 @@ Ranked PvP through a queue. Open the window, pick a format, get matched, fight, 
 - ✅ The winner is paid — kamas, Kolichas, Vitorichas and experience
 - ✅ Fights on the Koliseo's own arenas
 - ✅ The ladder: hidden rating, the client's **26 leagues**, placement fights, seasons
-- 🟡 The payout is fixed amounts, not the game's formula
+- 🟡 Ranked payouts use estimates. Set `KoliseoPayouts` by mode and league, or disable `EstimateKoliseoPayouts` for flat fallback amounts.
 - 🟡 The rating curve and the season length are this server's own
 - ✅ The *match found* popup with accept and refuse, and the sanction for letting it run out
 - ✅ The ranking lists, per mode, class and level band, in the ladders window
@@ -1072,9 +1111,11 @@ Shared:
 * **`Jondo.Unity.Protocol`** — message definitions and the generated `Op` layer
 * **`Jondo.Unity.Protocol.Connection`**, **`Jondo.Unity.Protocol.Game`** (and their `.Wire`) — the connection and game message codecs
 * **`Jondo.Unity.World`** — world and fight logic, buffs, areas, geometry and criteria
+* **`Jondo.Dofus2.Protocol`**, **`Jondo.Dofus2.Data`** — the messages and the data files of the Flash client, for Dofus 2.07
+* **`Jondo.Wakfu.Protocol`**, **`Jondo.Wakfu.Server`** — the messages, the world and the fights of Wakfu
 * **`Jondo.Unity.Sprites`** — draws characters and NPCs out of the client's own bones and skins
 * **`Jondo.Unity.Cytrus`** — reads Ankama's Cytrus manifests for the texture packs
-* **`Jondo.Unity.Tests`** and the three `*.Tests` suites — the xUnit tests, and the gate on publishing
+* **`Jondo.Unity.Tests`** and the other `*.Tests` suites — the xUnit tests, and the gate on publishing
 * **`Jondo.Unity.Mcp`** — the MCP server that plays the emulator through the real client, for testing
 
 The protocol toolchain, which the emulator does not depend on:
@@ -1084,7 +1125,8 @@ Client integration and optional packages:
 
 * **`JondoFix`** — core MelonLoader client integration.
 * **`Headhunters`** and **`Headhunters.Server`** — optional head hunters client and server code.
-* **`Heroes`** and **`Heroes.Server`** — optional hero mode client and server code.
+* **`Heroes`** and **`Heroes.Server`** — optional hero mode client and server code: the account's characters fight beside the one played, and follow him or stay where they are, as each player chooses; [how it works](docs/heroes.md).
+* **`StuffHelper`** and **`StuffHelper.Server`** — optional window to plan a character's equipment (Huz's sets, Dofusbook import or slot by slot), with what is owned, the bonuses and the resources to craft the rest; [how it works](docs/stuff-helper.md). To build from source: the releases do not carry it until the site it searches agrees.
 * **`Playerbots.Server`** — optional persistent population, quests, economy and dungeon recruitment; [configuration and limits](docs/playerbots.md).
 
 Documentation index in `docs/README.md`.

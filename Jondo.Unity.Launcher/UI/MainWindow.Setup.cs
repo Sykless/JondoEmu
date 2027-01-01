@@ -148,6 +148,7 @@ namespace Jondo.Unity.Launcher.UI
             PanelJugar.IsVisible = false;
             PanelCuentas.IsVisible = false;
             PanelAjustes.IsVisible = false;
+            PanelMods.IsVisible = false;
             return true;
         }
 
@@ -164,7 +165,7 @@ namespace Jondo.Unity.Launcher.UI
             _servidorRemoto = !LauncherPreferences.ServerIsLocal;
             CampoServidorInstalar.Text = _servidorRemoto ? LauncherPreferences.ServerAddress : "";
             CampoRepositorio.Text = ReleaseFeed.DefaultRepository;
-            SelectProvider(SelectorProveedor, ReleaseProvider.GitHub);
+            SelectProvider(SelectorProveedor, ReleaseFeed.DefaultProvider);
             RefrescarInstalador();
             if (_descargarCliente) _ = MedirElClienteAsync();
         }
@@ -224,6 +225,7 @@ namespace Jondo.Unity.Launcher.UI
             BanderaEn.Classes.Set("on", _idioma == Language.En);
             BanderaFr.Classes.Set("on", _idioma == Language.Fr);
             BanderaPt.Classes.Set("on", _idioma == Language.Pt);
+            BanderaRu.Classes.Set("on", _idioma == Language.Ru);
 
             TituloInstalar.Text = SetupTexts.InstallTitle(_idioma);
             IntroInstalar.Text = SetupTexts.InstallIntro(_idioma);
@@ -405,6 +407,13 @@ namespace Jondo.Unity.Launcher.UI
             };
         }
 
+        /// <summary>The Wakfu client is chosen by any file of its folder.</summary>
+        private static FilePickerFileType[] TiposDeClienteWakfu() => new[]
+        {
+            new FilePickerFileType(GameVersion.WakfuContent + ", zaap-start") { Patterns = new[] { GameVersion.WakfuContent, "zaap-start.*" } },
+            FilePickerFileTypes.All,
+        };
+
         /// <summary>The 2.07 client is chosen by its game file, or any file beside it.</summary>
         private static FilePickerFileType[] TiposDeClienteFlash() => new[]
         {
@@ -448,9 +457,12 @@ namespace Jondo.Unity.Launcher.UI
             if (repositorio == null) { Avisar(SetupTexts.BadRepository(_idioma)); return; }
             string servidor = (CampoServidorInstalar.Text ?? "").Trim();
             if (_servidorRemoto && servidor.Length == 0) { Avisar(SetupTexts.BadAddress(_idioma)); return; }
+            // The address offered goes with its own ports; one typed in, with the usual ones.
+            var puertos = _servidorRemoto && servidor == LauncherPreferences.ServerAddress
+                ? LauncherPreferences.ServerPorts : PublicServerPorts.Default;
             if (_servidorRemoto)
             {
-                try { Network.RemoteRelay.RoutesFor(servidor, PublicServerPorts.Default, OperatingSystem.IsWindows()); }
+                try { Network.RemoteRelay.RoutesFor(servidor, puertos, OperatingSystem.IsWindows()); }
                 catch (ArgumentException ex) { Avisar(SetupTexts.ConnectionSaveFailed(_idioma, ex.Message)); return; }
             }
             if (!_descargarCliente && !File.Exists(_clienteElegido)) { Avisar(SetupTexts.ClientNotFound(_idioma)); return; }
@@ -469,6 +481,7 @@ namespace Jondo.Unity.Launcher.UI
                 ClientPlatform = _plataformaCliente,
                 ServerHost = _servidorRemoto ? servidor : "",
                 ServerIsLocal = !_servidorRemoto,
+                ServerPorts = puertos,
                 Shortcuts = _accesos,
             };
             _ = InstalarAsync(opciones, alTerminar: () =>
@@ -603,7 +616,7 @@ namespace Jondo.Unity.Launcher.UI
         private async Task ActualizarAsync()
         {
             if (Program.Installation is not { } layout || _actualizacion is not { } check || _trabajando) return;
-            if (LauncherPreferences.ServerIsLocal && Updater.ServersOf(layout.ServerExecutable).Count > 0 && _servidorEnLinea)
+            if (LauncherPreferences.ServerForRun.RunsHere && Updater.ServersOf(layout.ServerExecutable).Count > 0 && _servidorEnLinea)
             {
                 bool seguir = await Dialogs.ConfirmAsync(this, Title ?? "Jondo", SetupTexts.ServerRunning(_idioma),
                                                          SetupTexts.UpdateButton(_idioma, check.Release.Tag), SetupTexts.Cancel(_idioma),
@@ -678,7 +691,7 @@ namespace Jondo.Unity.Launcher.UI
             BarraTotal.Fraction = 1;
             TituloProgreso.Text = titulo;
             PorcentajeTotal.Text = "100 %";
-            TiempoTotal.Text = SetupTexts.Elapsed(_idioma, Format.Duration(_cronometro.Elapsed));
+            TiempoTotal.Text = SetupTexts.Elapsed(_idioma, SetupTexts.Duration(_idioma, _cronometro.Elapsed));
 
             TarjetaPaso.IsVisible = false;
             FilaSiguiente.IsVisible = false;
@@ -746,8 +759,8 @@ namespace Jondo.Unity.Launcher.UI
             PorcentajeTotal.Text = Porcentaje(total);
             var restante = _restante();
             TiempoTotal.Text = _trabajando
-                ? (restante is { } r ? SetupTexts.Remaining(_idioma, Format.Duration(r)) : "…")
-                : SetupTexts.Elapsed(_idioma, Format.Duration(_cronometro.Elapsed));
+                ? (restante is { } r ? SetupTexts.Remaining(_idioma, SetupTexts.Duration(_idioma, r)) : "…")
+                : SetupTexts.Elapsed(_idioma, SetupTexts.Duration(_idioma, _cronometro.Elapsed));
 
             int hechos = _pasos.Count(p => p.State is StepState.Done or StepState.Skipped);
             PasoActual.Text = SetupTexts.StepsDone(_idioma, hechos, _pasos.Count);
@@ -828,8 +841,8 @@ namespace Jondo.Unity.Launcher.UI
 
             TiempoPaso.Text = paso.State switch
             {
-                StepState.Running => paso.Remaining is { } left && left.TotalSeconds >= 1 ? SetupTexts.Remaining(_idioma, Format.Duration(left)) : "…",
-                StepState.Done => SetupTexts.Elapsed(_idioma, Format.Duration(paso.Elapsed)),
+                StepState.Running => paso.Remaining is { } left && left.TotalSeconds >= 1 ? SetupTexts.Remaining(_idioma, SetupTexts.Duration(_idioma, left)) : "…",
+                StepState.Done => SetupTexts.Elapsed(_idioma, SetupTexts.Duration(_idioma, paso.Elapsed)),
                 _ => "",
             };
 
@@ -875,7 +888,7 @@ namespace Jondo.Unity.Launcher.UI
                 };
                 var tiempo = new TextBlock
                 {
-                    Text = hecho ? Format.Duration(paso.Elapsed) : SetupTexts.StateSkipped(_idioma).ToLowerInvariant(),
+                    Text = hecho ? SetupTexts.Duration(_idioma, paso.Elapsed) : SetupTexts.StateSkipped(_idioma).ToLowerInvariant(),
                     FontSize = 11.5,
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground = new SolidColorBrush(LauncherSkin.TextTertiary),
@@ -902,7 +915,7 @@ namespace Jondo.Unity.Launcher.UI
             _clienteDelCdn = true;
             _midiendoCliente = true;
             CampoRepositorio.Text = ReleaseFeed.DefaultRepository;
-            SelectProvider(SelectorProveedor, ReleaseProvider.GitHub);
+            SelectProvider(SelectorProveedor, ReleaseFeed.DefaultProvider);
             RefrescarInstalador();
             MostrarVista(Vista.Instalar);
         }

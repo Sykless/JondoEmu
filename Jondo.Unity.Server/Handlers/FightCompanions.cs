@@ -98,6 +98,12 @@ namespace Jondo.Unity.Server.Handlers
             foreach (int other in new[] { EffectEngine.EsquivaPA, EffectEngine.EsquivaPM, EffectEngine.RetiraPA,
                                           EffectEngine.RetiraPM, Tackle.EscapeCharacteristic, Tackle.TackleCharacteristic })
                 fighter.Otras[other] = Stat(other);
+#if !JONDO_MODERN_PROTOCOL
+            // The sign supplies these directly. A companion has no player equipment
+            // and no monster template from which to infer its summon limit.
+            fighter.Otras[global::Jondo.Unity.Server.Stat.Summons] = Stat(global::Jondo.Unity.Server.Stat.Summons);
+            fighter.Otras[global::Jondo.Unity.Server.Stat.Prospecting] = Stat(global::Jondo.Unity.Server.Stat.Prospecting);
+#endif
 
             foreach (var (spell, grades) in companion.Spells)
             {
@@ -110,7 +116,8 @@ namespace Jondo.Unity.Server.Handlers
             fighter.Conducta = SpellCriteria.SpellOfLevel(companion.StartingSpellLevelId);
 
             // Its master plays it, from his client: its bar and its turns go to him.
-            fighter.DrivenBy = master.Id;
+            fighter.CompanionOwnerId = master.Id;
+            fighter.DrivenBy = master.IsPlayedAlly ? master.DrivenBy : master.Id;
             fighter.IsPlayedAlly = true;
             fighter.HechizosDeInvocado = fighter.SpellIds
                 .Select(spell => (spell, Math.Max(1, fighter.SpellGrades.TryGetValue(spell, out int g) ? g : 1)))

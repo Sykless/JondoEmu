@@ -32,6 +32,8 @@ namespace Jondo.Unity.Tests
                     using var pragma = db.CreateCommand();
                     pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;";
                     pragma.ExecuteNonQuery();
+                    // As the server leaves it when it starts: an account cannot be created without it.
+                    if (file == Paths.AuthDb) Jondo.Unity.Server.DatabaseManager.EnsureActiveColumn(db);
                     if (file == Paths.WorldDb)
                     {
                         Jondo.Unity.Server.Managers.DungeonKeyring.EnsureTable(db);
@@ -74,6 +76,10 @@ namespace Jondo.Unity.Tests
             using var db = new SqliteConnection(Paths.WorldConnectionString);
             db.Open();
             Jondo.Unity.Server.Database.Migrations.ShortcutRowsMigration.Apply(db);
+            Jondo.Unity.Server.Database.Migrations.InventoryBoxesMigration.Apply(db);
+            // Entering the world asks for these two, and the tests of the modules begin on a base that no server has opened.
+            Jondo.Unity.Server.Managers.Marriages.Initialize(db);
+            Jondo.Unity.Server.Managers.PlayerCardPrivacy.Initialize(db);
         }
 
         /// <summary>

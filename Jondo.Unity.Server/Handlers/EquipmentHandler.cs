@@ -132,6 +132,14 @@ namespace Jondo.Unity.Server.Handlers
             var stream = session.Stream!;
             int experienceBonus = Managers.CombatExperience.BonusPercent(session.State);
 
+            // A bound item (items/bound.json) neither comes off nor leaves its slot to another.
+            if (Managers.BoundItems.Refuses(session, uid, position))
+            {
+                Console.WriteLine($"[Equipment] Item {uid} is not moved to {position}: a bound item is worn.");
+                if (Managers.Equipment.ByUid(session, uid) is { } held) await MovedAsync(session, uid, held.Position);
+                return false;
+            }
+
             // WHAT CANNOT BE WORN IS NOT PUT ON. The server did not look at the item's level, so a
             // level 1 character equipped a level 110 weapon and kept its bonuses: the client draws it
             // grey and does not let it be dragged, but a tampered client sends the iuk anyway and here
@@ -247,7 +255,13 @@ namespace Jondo.Unity.Server.Handlers
             }
             else
             {
-                DatabaseManager.SaveItemPosition(uid, position, session.CharacterId);
+                string? wornEffects = null;
+                if (Managers.Equipment.IsWorn(position) && moved != null &&
+                    moved.Effects.Any(e => e.Effect == Managers.Forgemagic.PoolEffect))
+                    wornEffects = Managers.Forgemagic.Serialize(moved.Effects.Where(e => e.Effect != Managers.Forgemagic.PoolEffect));
+                bool stored = DatabaseManager.SaveItemPosition(uid, position, session.CharacterId, wornEffects);
+                if (wornEffects != null && stored)
+                    moved!.Effects.RemoveAll(e => e.Effect == Managers.Forgemagic.PoolEffect);
                 known = Managers.Equipment.Move(session, uid, position);
 
                 // Without making it depend on `known`, and that matters. Managers.Equipment.LoadFrom

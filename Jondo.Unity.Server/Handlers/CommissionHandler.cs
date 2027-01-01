@@ -28,6 +28,9 @@ namespace Jondo.Unity.Server.Handlers
         /// <summary>A rune went onto the customer's item: the payment is owed.</summary>
         public bool Worked { get; set; }
 
+        /// <summary>The draconic or transcendence rune the customer has been asked about.</summary>
+        public WorkshopHandler.RuneProposal? Proposal { get; set; }
+
         public bool Ended { get; set; }
 
         /// <summary>One of the two at a time: both of them write here, each from their own connection.</summary>
@@ -63,18 +66,16 @@ namespace Jondo.Unity.Server.Handlers
     ///
     /// The customer pays when the commission closes, if they were ready and a rune went onto
     /// their item: the closing of the second session pays the 5,000 exactly then.
+    ///
+    /// A rune that closes the item for good (draconic, transcendence) is proposed to the customer
+    /// first, in the protocols that have the question: see WorkshopHandler.ProposeRuneAsync.
     /// </remarks>
     public static class CommissionHandler
     {
         private static Task SendAsync(GameSession? session, Game.GameEvent message)
             => session?.SendAsync(message) ?? Task.CompletedTask;
 
-        private static Task RefreshTagsAsync(GameSession session)
-#if JONDO_MODERN_PROTOCOL
-            => Task.CompletedTask;
-#else
-            => session.SendAsync(new Game.TagStoragesRefreshEvent([]));
-#endif
+        private static Task RefreshTagsAsync(GameSession session) => InventoryBoxHandler.RefreshAsync(session);
 
         /// <summary>Something done as another character: their inventory, their kamas, their database rows.</summary>
         internal static T As<T>(GameSession session, Func<T> action)
@@ -294,7 +295,8 @@ namespace Jondo.Unity.Server.Handlers
                     // item to be maged -- of one of the table's types -- onto the table itself.
                     if (item.Template == Forgemagic.SignatureRune)
                         bench.SignatureSlot = (uid, true);
-                    else if (Forgemagic.RuneOf(item.Template) != null || Forgemagic.TranscendenceOf(item.Template) != null)
+                    else if (Forgemagic.RuneOf(item.Template) != null || Forgemagic.TranscendenceOf(item.Template) != null
+                             || Forgemagic.DracoruneOf(item.Template) != null)
                         bench.RuneSlot = (uid, true);
                     else if (template != null && SkillManager.TryGet(commission.SkillId, out var skill)
                              && (skill.ModifiableItemTypeIds.Contains(template.Type) || me.State.ForgeGod)
@@ -302,6 +304,7 @@ namespace Jondo.Unity.Server.Handlers
                         bench.Item = uid;
                     else return;
 
+                    if (item.Template != Forgemagic.SignatureRune) await WorkshopHandler.WithdrawRuneProposalAsync(commission);
                     commission.Offer.RemoveAt(index);
                     await me.SendAsync(new Game.ExchangeObjectRemovedFromBagEvent(checked((int)uid), false));
                     await me.SendAsync(WorkshopMessages.Added(WorkshopMessages.Stack(item, quantity)));
@@ -311,10 +314,12 @@ namespace Jondo.Unity.Server.Handlers
                 }
 
                 // Back to the offer.
+                bool signature = bench.SignatureSlot?.Uid == uid;
                 if (bench.Item == uid) bench.Item = 0;
                 else if (bench.RuneSlot?.Uid == uid && bench.RuneSlot.Value.Customers) bench.RuneSlot = null;
                 else if (bench.SignatureSlot?.Uid == uid && bench.SignatureSlot.Value.Customers) bench.SignatureSlot = null;
                 else return;
+                if (!signature) await WorkshopHandler.WithdrawRuneProposalAsync(commission);
 
                 int back = Math.Max(1, item.Quantity);
                 commission.Offer.Add((uid, back));
@@ -356,6 +361,7 @@ namespace Jondo.Unity.Server.Handlers
             {
                 if (commission.Ended) return;
                 commission.Ended = true;
+                commission.Proposal = null;
 
                 var crafter = SessionRegistry.FindByCharacter(commission.CrafterId);
                 var customer = SessionRegistry.FindByCharacter(commission.CustomerId);

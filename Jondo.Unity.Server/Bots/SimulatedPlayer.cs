@@ -222,7 +222,7 @@ namespace Jondo.Unity.Server.Bots
                         string candidate = attempt < 0 ? PlayerbotIdentity.NameOf(_number)
                             : PlayerbotIdentity.Alternative(_number, attempt);
                         if (!Managers.CharacterNames.IsValid(candidate)
-                            || DatabaseManager.CharacterIdOfName(candidate) != 0) continue;
+                            || DatabaseManager.CharacterNameTaken(candidate)) continue;
                         _selectedDisplayName = candidate;
                         break;
                     }
@@ -292,7 +292,7 @@ namespace Jondo.Unity.Server.Bots
             else
             {
                 JoinTheWar(level);
-                RaiseTradesOffline(_characterId, level);
+                RaiseTradesOffline(_characterId, Orders.Trade > 0 ? Orders.Trade : level);
             }
 
             await _game.SelectAsync(_characterId);

@@ -12,16 +12,20 @@ global using MonsterGroup = Il2Cpp.eyc;
 global using MonsterOfGroup = Il2Cpp.fh;
 global using NoticeAction = Il2Cpp.bfx;
 global using NpcQuestion = Il2Cpp.ckk;
+global using QuestMarkWait = Il2Cpp.exg.exf;
 global using ReconnectHandler = Il2Cpp.esk;
 global using ReconnectToken = Il2Cpp.ksv;
 global using ReconnectTokenHandler = Il2Cpp.esk;
 global using RefreshOgrinesAction = Il2Cpp.dlh;
+global using HaloRenderer = Il2Cpp.gas;
 global using ShopConfirmation = Il2Cpp.cru;
 global using ShopConfirmationReceiver = Il2Cpp.gpe;
 global using ShopPurchase = Il2Cpp.dky;
+global using TextRules = Il2Cpp.qv;
 global using WebService = Il2Cpp.eno;
 
 using Il2CppCore.Services.UI.MainMenu;
+using Il2CppCore.Features.Fight.FightStates.State;
 using UnityEngine.UIElements;
 
 namespace JondoFix
@@ -45,6 +49,45 @@ namespace JondoFix
         internal const string MenuShopPressed = nameof(BannerMenu.bjyn);
         internal const string Reconnect = nameof(ReconnectHandler.yqk);
         internal const string ReconnectTokenReceived = nameof(ReconnectTokenHandler.yqn);
+
+        // The wait for an NPC's figure before his quest's mark goes over him: what it asks, and what puts the mark on.
+        internal static readonly string[] QuestMarkAsks = { nameof(QuestMarkWait.bavf) };
+        internal static long ActorId(this QuestMarkWait wait) => wait.dsot.fkje;
+        internal static System.Reflection.MethodBase PutsMarkOn()
+            => HarmonyLib.AccessTools.DeclaredMethod(typeof(Il2CppCore.Rendering.Entity.CoreAnimatedEntity.AnimatedEntity), "rmm",
+                   new[] { typeof(Il2CppCore.Rendering.Entity.CoreAnimatedEntity.AnimatedEntity.xk), typeof(Il2Cpp.heo), typeof(bool), typeof(bool) })
+               ?? throw new System.MissingMethodException("AnimatedEntity.rmm");
+        internal static UnityEngine.GameObject ObjectOfMark(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase mark)
+            => mark.Cast<Il2CppAnkama.Animations.Animator2D>().gameObject;
+
+        // Native halo mark updates (same signature in this client's four generated paths).
+        internal static readonly string[] HaloRefreshMethods = { "bjaa", "kyg", "eqy", "caa" };
+
+        // The authoritative current snapshot, not an EntityHaloInfo captured by a movement callback.
+        internal static FightState CurrentFightState(this HaloRenderer renderer) => renderer.dyhi?.forc?.wcj();
+        internal static bool TryCurrentHalo(this FightState state, long actor, int halo, long caster, out EntityHaloInfo info)
+        {
+            // Do not call win(..., out EntityHaloInfo): this client's generated wrapper
+            // reserves an IntPtr for the 48-byte non-blittable native value-type output.
+            // The native win itself selects the first entry of wip's list; read that
+            // reference-returning list instead, without a native by-ref struct boundary.
+            var matches = state.wip(actor, halo, caster);
+            info = matches != null && matches.Count > 0 ? matches[0] : null;
+            return info != null;
+        }
+
+        /// <summary>What the client takes out of the names and the lines of chat that are written: [^\u0000-\u017F]+.</summary>
+        internal static Il2CppSystem.Text.RegularExpressions.Regex Unwritten
+        {
+            get => TextRules.dgfs;
+            set => TextRules.dgfs = value;
+        }
+
+        /// <summary>What every text field makes of what is written in it: letter by letter, those that the client has.</summary>
+        internal const string FieldFilter = nameof(TextRules.pwn);
+
+        /// <summary>Whether a line has letters that the client does not send to a channel.</summary>
+        internal const string ChatRefuses = nameof(TextRules.pwo);
 
         // The windows' common base.
         internal static VisualElement Root<T>(this Il2Cpp.gqx<T> window) => window.foyf;

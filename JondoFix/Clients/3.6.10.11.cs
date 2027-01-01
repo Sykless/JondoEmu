@@ -12,6 +12,7 @@ global using MonsterGroup = Il2Cpp.ein;
 global using MonsterOfGroup = Il2Cpp.fl;
 global using NoticeAction = Il2Cpp.bfv;
 global using NpcQuestion = Il2Cpp.cjk;
+global using QuestMarkWait = Il2CppCore.Services.Entities.RoleplayEntitiesService.RoleplayEntitiesService.ehs;
 global using ReconnectHandler = Il2Cpp.ecx;
 global using ReconnectToken = Il2Cpp.kqr;
 global using ReconnectTokenHandler = Il2Cpp.ecy;
@@ -19,6 +20,7 @@ global using RefreshOgrinesAction = Il2Cpp.djp;
 global using ShopConfirmation = Il2Cpp.cqs;
 global using ShopConfirmationReceiver = Il2Cpp.fxw;
 global using ShopPurchase = Il2Cpp.djg;
+global using TextRules = Il2Cpp.pu;
 global using WebService = Il2Cpp.dwe;
 
 using System.Reflection;
@@ -42,11 +44,35 @@ namespace JondoFix
         /// <summary>The map's manager, for the guards of CartographyManager; empty when this client does not need them.</summary>
         internal const string Cartography = "eud";
 
+        // The wait for an NPC's figure before his quest's mark goes over him: what it asks -- the client has the
+        // same question four times over -- and what puts the mark on.
+        internal static readonly string[] QuestMarkAsks = { nameof(QuestMarkWait.xyh), nameof(QuestMarkWait.nmd), nameof(QuestMarkWait.kqb), nameof(QuestMarkWait.dqf) };
+        internal static long ActorId(this QuestMarkWait wait) => wait.dngv.dgdl;
+        internal static System.Reflection.MethodBase PutsMarkOn()
+            => HarmonyLib.AccessTools.DeclaredMethod(typeof(Il2CppCore.Rendering.Entity.Display.EntityDisplay), "rjh",
+                   new[] { typeof(Il2Cpp.dsa), typeof(UnityEngine.GameObject), typeof(Il2CppAnkama.Animations.Rendering.IApplyMaterialSortOrder), typeof(bool) })
+               ?? throw new System.MissingMethodException("EntityDisplay.rjh");
+        internal static UnityEngine.GameObject ObjectOfMark(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase mark)
+            => mark.Cast<UnityEngine.GameObject>();
+
         // Methods the mod hooks.
         internal const string MenuBuilt = nameof(BannerMenu.bgrt);
         internal const string MenuShopPressed = nameof(BannerMenu.bgtp);
         internal const string Reconnect = nameof(ReconnectHandler.vtz);
         internal const string ReconnectTokenReceived = nameof(ReconnectTokenHandler.vub);
+
+        /// <summary>What the client takes out of the names and the lines of chat that are written: [^\u0000-\u017F]+.</summary>
+        internal static Il2CppSystem.Text.RegularExpressions.Regex Unwritten
+        {
+            get => TextRules.ddnv;
+            set => TextRules.ddnv = value;
+        }
+
+        /// <summary>What every text field makes of what is written in it: letter by letter, those that the client has.</summary>
+        internal const string FieldFilter = nameof(TextRules.pgh);
+
+        /// <summary>Whether a line has letters that the client does not send to a channel.</summary>
+        internal const string ChatRefuses = nameof(TextRules.pgi);
 
         // The windows' common base.
         internal static VisualElement Root<T>(this Il2Cpp.fzy<T> window) => window.fktr;

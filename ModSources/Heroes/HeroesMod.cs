@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Il2CppCore.UILogic.Components;
 using Il2CppCore.UILogic.Components.Figma;
+using Il2CppCore.UILogic.Fight.Buffs;
 using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine.UIElements;
@@ -35,20 +36,19 @@ namespace Heroes
     /// Opened and closed with Ctrl+Tab. Built from the client's own pieces, as Headhunters is.
     /// </para>
     /// </remarks>
-    public class HeroesMod : MelonMod
+    public partial class HeroesMod : MelonMod
     {
-        private static string Api => Jondo.Unity.Launcher.ClientPorts.ApiUrl;
+        private static string Api => Jondo.Unity.Launcher.LaunchPorts.Current.ApiUrl;
         private const int Places = 8;
         private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         private static readonly ConcurrentQueue<Action> _toUnity = new ConcurrentQueue<Action>();
 
         private static string _token = "";
-        private static string _language;
 
         private static JsonElement? _list;
         private static int _listCode = -1;
         private static bool _polling;
-        private static float _nextPoll, _nextScan;
+        private static float _nextPoll, _nextScan, _nextMenuScan;
 
         private static readonly Dictionary<long, UnityEngine.Texture2D> _portraits = new Dictionary<long, UnityEngine.Texture2D>();
         private static readonly HashSet<long> _asked = new HashSet<long>();
@@ -75,6 +75,7 @@ namespace Heroes
             if (_token.Length > 0) WatchActionBar();
             if (_token.Length > 0) WatchPortraits();
             if (_token.Length > 0) InstallEscapeGuard();
+            if (_token.Length > 0) InstallStateIcons();
         }
 
         public override void OnUpdate()
@@ -114,10 +115,19 @@ namespace Heroes
             // Asked all along, not only with the window open: the group panel shows the life of
             // the group, and the portraits are fetched ahead of the window's first opening.
             float now = UnityEngine.Time.unscaledTime;
+            if (now >= _nextMenuScan)
+            {
+                _nextMenuScan = now + 0.25f;
+                try
+                {
+                    PutMenuButton();
+                    if (_menuButton?.panel != null) _nextMenuScan = now + 1f;
+                }
+                catch { }
+            }
             if (now >= _nextScan)
             {
                 _nextScan = now + 1f;
-                try { PutMenuButton(); } catch { }
                 try { KeepPanelInSight(); } catch { }
                 try { BorrowServices(); } catch { }
                 try { WatchLive(); } catch { }
@@ -129,6 +139,8 @@ namespace Heroes
                 if (_listCode == 401) _nextPoll = now + 120f;
                 Poll();
             }
+            try { HarvestQueue.Watch(now, _list); }
+            catch (Exception ex) { HarvestQueue.GiveUp(ex); }
             try { WatchPreview(); } catch { }
             if (_reframe.Count > 0) { try { Reframe(); } catch { } }
             if (_escapePressed)
@@ -195,151 +207,158 @@ namespace Heroes
 
         // ─── The words ───────────────────────────────────────────────────────────────────
 
-        private static string Language
-        {
-            get
-            {
-                if (_language != null) return _language;
-                string[] args = Environment.GetCommandLineArgs();
-                for (int i = 0; i + 1 < args.Length; i++)
-                    if (string.Equals(args[i], "--langCode", StringComparison.OrdinalIgnoreCase))
-                        return _language = args[i + 1].Trim().ToLowerInvariant();
-                return _language = "es";
-            }
-        }
+        private static string Language => JondoFix.ModLanguage.Code;
 
-        private static Dictionary<string, string> L(string es, string en, string fr)
-            => new Dictionary<string, string> { ["es"] = es, ["en"] = en, ["fr"] = fr };
+        private static Dictionary<string, string> L(string es, string en, string fr, string ru)
+            => new Dictionary<string, string> { ["es"] = es, ["en"] = en, ["fr"] = fr, ["ru"] = ru };
 
         private static readonly Dictionary<string, Dictionary<string, string>> Texts = new Dictionary<string, Dictionary<string, string>>
         {
-            ["title"] = L("Modo Héroe", "Hero mode", "Mode Héros"),
-            ["level"] = L("Niv. {0}", "Lvl. {0}", "Niv. {0}"),
-            ["connected"] = L("{0} / {1} HÉROES CONECTADOS", "{0} / {1} HEROES CONNECTED", "{0} / {1} HÉROS CONNECTÉS"),
-            ["connect"] = L("CONECTAR", "CONNECT", "CONNECTER"),
-            ["create"] = L("CREAR UN HÉROE", "CREATE A HERO", "CRÉER UN HÉROS"),
-            ["create.title"] = L("Nuevo héroe", "New hero", "Nouveau héros"),
-            ["create.window"] = L("Crear un personaje", "Create a character", "Créer un personnage"),
-            ["create.face"] = L("ROSTRO", "FACE", "VISAGE"),
-            ["create.class"] = L("CLASE", "CLASS", "CLASSE"),
-            ["create.sex"] = L("SEXO", "SEX", "SEXE"),
-            ["create.male"] = L("Masculino", "Male", "Masculin"),
-            ["create.female"] = L("Femenino", "Female", "Féminin"),
-            ["create.name"] = L("NOMBRE", "NAME", "NOM"),
-            ["create.namePlaceholder"] = L("Nombre del héroe", "The hero's name", "Nom du héros"),
-            ["create.random"] = L("AL AZAR", "RANDOM", "AU HASARD"),
-            ["create.cancel"] = L("CANCELAR", "CANCEL", "ANNULER"),
-            ["create.go"] = L("CREAR", "CREATE", "CRÉER"),
-            ["create.working"] = L("Creando…", "Creating…", "Création…"),
-            ["create.done"] = L("{0} se une al grupo.", "{0} joins the group.", "{0} rejoint le groupe."),
-            ["create.doneAlone"] = L("{0} ha sido creado.", "{0} has been created.", "{0} a été créé."),
-            ["create.error.empty"] = L("Escribe un nombre.", "Write a name.", "Écris un nom."),
+            ["title"] = L("Modo Héroe", "Hero mode", "Mode Héros", "Режим героев"),
+            ["level"] = L("Niv. {0}", "Lvl. {0}", "Niv. {0}", "Ур. {0}"),
+            ["connected"] = L("{0} / {1} HÉROES CONECTADOS", "{0} / {1} HEROES CONNECTED", "{0} / {1} HÉROS CONNECTÉS", "ГЕРОИ В СЕТИ: {0} / {1}"),
+            ["connect"] = L("CONECTAR", "CONNECT", "CONNECTER", "ПОДКЛЮЧИТЬ"),
+            ["create"] = L("CREAR UN HÉROE", "CREATE A HERO", "CRÉER UN HÉROS", "СОЗДАТЬ ГЕРОЯ"),
+            ["create.title"] = L("Nuevo héroe", "New hero", "Nouveau héros", "Новый герой"),
+            ["create.window"] = L("Crear un personaje", "Create a character", "Créer un personnage", "Создание персонажа"),
+            ["create.face"] = L("ROSTRO", "FACE", "VISAGE", "ЛИЦО"),
+            ["create.class"] = L("CLASE", "CLASS", "CLASSE", "КЛАСС"),
+            ["create.sex"] = L("SEXO", "SEX", "SEXE", "ПОЛ"),
+            ["create.male"] = L("Masculino", "Male", "Masculin", "Мужской"),
+            ["create.female"] = L("Femenino", "Female", "Féminin", "Женский"),
+            ["create.name"] = L("NOMBRE", "NAME", "NOM", "ИМЯ"),
+            ["create.namePlaceholder"] = L("Nombre del héroe", "The hero's name", "Nom du héros", "Имя героя"),
+            ["create.random"] = L("AL AZAR", "RANDOM", "AU HASARD", "СЛУЧАЙНО"),
+            ["create.cancel"] = L("CANCELAR", "CANCEL", "ANNULER", "ОТМЕНА"),
+            ["create.go"] = L("CREAR", "CREATE", "CRÉER", "СОЗДАТЬ"),
+            ["create.working"] = L("Creando…", "Creating…", "Création…", "Создание…"),
+            ["create.done"] = L("{0} se une al grupo.", "{0} joins the group.", "{0} rejoint le groupe.", "{0} теперь в отряде."),
+            ["create.doneAlone"] = L("{0} ha sido creado.", "{0} has been created.", "{0} a été créé.", "Персонаж {0} создан."),
+            ["create.error.empty"] = L("Escribe un nombre.", "Write a name.", "Écris un nom.", "Введите имя."),
             ["create.error.name"] = L("Ese nombre no sigue las reglas: una mayúscula, letras, hasta dos guiones.",
                                       "That name breaks the rules: a capital, letters, up to two hyphens.",
-                                      "Ce nom ne respecte pas les règles : une majuscule, des lettres, deux tirets au plus."),
-            ["create.error.taken"] = L("Ese nombre ya está cogido.", "That name is already taken.", "Ce nom est déjà pris."),
+                                      "Ce nom ne respecte pas les règles : une majuscule, des lettres, deux tirets au plus.",
+                                      "Имя не соответствует правилам: одна заглавная буква, буквы, не больше двух дефисов."),
+            ["create.error.taken"] = L("Ese nombre ya está cogido.", "That name is already taken.", "Ce nom est déjà pris.", "Это имя уже занято."),
             ["create.error.full"] = L("La cuenta no tiene más sitios de personaje.", "The account has no character slot left.",
-                                      "Le compte n'a plus de place de personnage."),
-            ["create.error.breed"] = L("Elige una clase.", "Choose a class.", "Choisis une classe."),
-            ["disconnect"] = L("DESCONECTAR", "DISCONNECT", "DÉCONNECTER"),
-            ["master"] = L("Tú", "You", "Vous"),
-            ["busy"] = L("En juego en otro cliente", "Playing on another client", "En jeu sur un autre client"),
-            ["fighting"] = L("En combate", "In a fight", "En combat"),
-            ["off"] = L("El servidor no tiene activado el modo Héroe.", "The server has the hero mode off.", "Le serveur n'a pas activé le mode Héros."),
-            ["world"] = L("Entra en el mundo con un personaje.", "Enter the world with a character.", "Entre dans le monde avec un personnage."),
-            ["unreachable"] = L("No se puede hablar con el servidor.", "The server cannot be reached.", "Le serveur est injoignable."),
-            ["loading"] = L("Preguntando al servidor...", "Asking the server...", "Demande au serveur..."),
+                                      "Le compte n'a plus de place de personnage.",
+                                      "На учетной записи больше нет мест для персонажей."),
+            ["create.error.breed"] = L("Elige una clase.", "Choose a class.", "Choisis une classe.", "Выберите класс."),
+            ["disconnect"] = L("DESCONECTAR", "DISCONNECT", "DÉCONNECTER", "ОТКЛЮЧИТЬ"),
+            ["master"] = L("Tú", "You", "Vous", "Вы"),
+            ["busy"] = L("En juego en otro cliente", "Playing on another client", "En jeu sur un autre client", "В игре через другой клиент"),
+            ["fighting"] = L("En combate", "In a fight", "En combat", "В бою"),
+            ["off"] = L("El servidor no tiene activado el modo Héroe.", "The server has the hero mode off.", "Le serveur n'a pas activé le mode Héros.", "Режим героев на этом сервере выключен."),
+            ["world"] = L("Entra en el mundo con un personaje.", "Enter the world with a character.", "Entre dans le monde avec un personnage.", "Войдите в мир персонажем."),
+            ["unreachable"] = L("No se puede hablar con el servidor.", "The server cannot be reached.", "Le serveur est injoignable.", "Сервер недоступен."),
+            ["loading"] = L("Preguntando al servidor...", "Asking the server...", "Demande au serveur...", "Запрос к серверу..."),
             ["hint"] = L("Tus héroes combaten a tu lado: los juegas tú en sus turnos.", "Your heroes fight at your side: you play them in their turns.",
-                         "Vos héros combattent à vos côtés : vous les jouez à leur tour."),
+                         "Vos héros combattent à vos côtés : vous les jouez à leur tour.",
+                         "Герои сражаются рядом с вами: в их ход играете вы."),
             ["error.full"] = L("Ya tienes todos los héroes que permite el servidor.", "You already have as many heroes as the server allows.",
-                               "Vous avez déjà autant de héros que le serveur le permet."),
+                               "Vous avez déjà autant de héros que le serveur le permet.",
+                               "У вас уже столько героев, сколько разрешает сервер."),
             ["error.online"] = L("Ese personaje está en juego en otro cliente.", "That character is playing on another client.",
-                                 "Ce personnage est en jeu sur un autre client."),
-            ["error.fight"] = L("No se puede durante un combate.", "Not during a fight.", "Impossible pendant un combat."),
-            ["error.already"] = L("Ese personaje ya es un héroe.", "That character is a hero already.", "Ce personnage est déjà un héros."),
-            ["error.off"] = L("El servidor no tiene activado el modo Héroe.", "The server has the hero mode off.", "Le serveur n'a pas activé le mode Héros."),
-            ["error.none"] = L("No se puede desconectar ahora.", "It cannot be disconnected now.", "Impossible de le déconnecter maintenant."),
-            ["error"] = L("No se ha podido.", "It could not be done.", "Cela n'a pas pu se faire."),
-            ["hint.quests"] = L("Compartir misiones", "Share quest progress", "Partager la progression des quêtes"),
-            ["quests.behind"] = L("No ha seguido:", "Did not follow:", "N'a pas suivi :"),
-            ["quests.line"] = L("• {0}: {1}", "• {0}: {1}", "• {0} : {1}"),
-            ["quests.why.elsewhere"] = L("no estaba en tu mapa", "not on your map", "pas sur ta carte"),
-            ["quests.why.infight"] = L("estaba en combate", "in a fight", "en combat"),
-            ["quests.why.notinthefight"] = L("no ganó ese combate contigo", "not among the winners of that fight", "n'a pas gagné ce combat avec toi"),
-            ["quests.why.missingitems"] = L("le faltan {0} × {1}", "{0} × {1} missing", "il manque {0} × {1}"),
-            ["quests.why.notshared"] = L("paso que no se comparte (objetos, kamas o viaje)", "step not shared (items, kamas or travel)", "étape non partagée (objets, kamas ou voyage)"),
-            ["quests.why.notstarted"] = L("no tiene la misión", "quest not started", "n'a pas la quête"),
-            ["quests.why.behind"] = L("no estaba en el mismo paso", "not on the same step", "pas à la même étape"),
-            ["quests.why.requirements"] = L("no cumple las condiciones", "conditions not met", "ne remplit pas les conditions"),
-            ["alert.title"] = L("Un héroe no ha seguido", "A hero did not follow", "Un héros n'a pas suivi"),
-            ["alert.line"] = L("{0} — {1}: {2}", "{0} — {1}: {2}", "{0} — {1} : {2}"),
+                                 "Ce personnage est en jeu sur un autre client.",
+                                 "Этот персонаж уже в игре через другой клиент."),
+            ["error.fight"] = L("No se puede durante un combate.", "Not during a fight.", "Impossible pendant un combat.", "Во время боя нельзя."),
+            ["error.already"] = L("Ese personaje ya es un héroe.", "That character is a hero already.", "Ce personnage est déjà un héros.", "Этот персонаж уже герой."),
+            ["error.off"] = L("El servidor no tiene activado el modo Héroe.", "The server has the hero mode off.", "Le serveur n'a pas activé le mode Héros.", "Режим героев на этом сервере выключен."),
+            ["error.none"] = L("No se puede desconectar ahora.", "It cannot be disconnected now.", "Impossible de le déconnecter maintenant.", "Сейчас отключить его нельзя."),
+            ["error"] = L("No se ha podido.", "It could not be done.", "Cela n'a pas pu se faire.", "Не удалось выполнить."),
+            ["hint.quests"] = L("Compartir misiones", "Share quest progress", "Partager la progression des quêtes", "Делиться прогрессом заданий"),
+            ["quests.behind"] = L("No ha seguido:", "Did not follow:", "N'a pas suivi :", "Не засчитано:"),
+            ["quests.line"] = L("• {0}: {1}", "• {0}: {1}", "• {0} : {1}", "• {0}: {1}"),
+            ["quests.why.elsewhere"] = L("no estaba en tu mapa", "not on your map", "pas sur ta carte", "нет на вашей карте"),
+            ["quests.why.infight"] = L("estaba en combate", "in a fight", "en combat", "в бою"),
+            ["quests.why.notinthefight"] = L("no ganó ese combate contigo", "not among the winners of that fight", "n'a pas gagné ce combat avec toi", "нет среди победителей этого боя"),
+            ["quests.why.missingitems"] = L("le faltan {0} × {1}", "{0} × {1} missing", "il manque {0} × {1}", "не хватает: {0} × {1}"),
+            ["quests.why.notshared"] = L("paso que no se comparte (objetos, kamas o viaje)", "step not shared (items, kamas or travel)", "étape non partagée (objets, kamas ou voyage)", "этот шаг не общий (предметы, камы или перемещение)"),
+            ["quests.why.notstarted"] = L("no tiene la misión", "quest not started", "n'a pas la quête", "задание не начато"),
+            ["quests.why.behind"] = L("no estaba en el mismo paso", "not on the same step", "pas à la même étape", "на другом этапе"),
+            ["quests.why.requirements"] = L("no cumple las condiciones", "conditions not met", "ne remplit pas les conditions", "не выполнены условия"),
+            ["alert.title"] = L("Un héroe no ha seguido", "A hero did not follow", "Un héros n'a pas suivi", "Герою не засчитан прогресс"),
+            ["alert.line"] = L("{0} — {1}: {2}", "{0} — {1}: {2}", "{0} — {1} : {2}", "{0} — {1}: {2}"),
             ["alert.after"] = L("Su botón de misiones queda en rojo hasta que se ponga al día.",
                                 "His quests button stays red until he has caught up.",
-                                "Son bouton des quêtes reste rouge tant qu'il n'a pas rattrapé son retard."),
-            ["alert.ok"] = L("ENTENDIDO", "GOT IT", "COMPRIS"),
+                                "Son bouton des quêtes reste rouge tant qu'il n'a pas rattrapé son retard.",
+                                "Кнопка его заданий останется красной, пока он не наверстает упущенное."),
+            ["alert.ok"] = L("ENTENDIDO", "GOT IT", "COMPRIS", "ПОНЯТНО"),
+            ["ai.play"] = L("Juego por IA", "Enable AI play", "Jeu par l'IA", "Игра ИИ"),
+            ["ai.on"] = L("SÍ", "ON", "OUI", "ВКЛ."),
+            ["ai.off"] = L("NO", "OFF", "NON", "ВЫКЛ."),
+            ["ai.none"] = L("N/D", "N/A", "N/D", "Н/Д"),
             ["ai.hint"] = L("La IA juega solo los compañeros y sus invocaciones. Tú controlas al personaje principal.\nEl pase automático de un héroe tiene prioridad sobre la IA.",
                                 "AI plays companions and their summons only. You keep control of the main character.\nA hero's automatic turn pass takes priority over AI.",
-                                "L'IA joue uniquement les compagnons et leurs invocations. Vous contrôlez le personnage principal.\nLe passage automatique du tour d'un héros reste prioritaire sur l'IA."),
+                                "L'IA joue uniquement les compagnons et leurs invocations. Vous contrôlez le personnage principal.\nLe passage automatique du tour d'un héros reste prioritaire sur l'IA.",
+                                "ИИ играет только за спутников и их призванных существ. Главным персонажем управляете вы.\nАвтоматический пропуск хода героя важнее ИИ."),
             ["ai.unavailable"] = L("Este servidor no ofrece el juego por IA para los héroes.",
                                        "This server does not support AI play for heroes.",
-                                       "Ce serveur ne propose pas le jeu par IA pour les héros."),
-            ["ai.waiting"] = L("Guardando el ajuste en el servidor…", "Saving the setting on the server…", "Enregistrement du réglage sur le serveur…"),
+                                       "Ce serveur ne propose pas le jeu par IA pour les héros.",
+                                       "На этом сервере нет игры ИИ за героев."),
+            ["ai.waiting"] = L("Guardando el ajuste en el servidor…", "Saving the setting on the server…", "Enregistrement du réglage sur le serveur…", "Настройка сохраняется на сервере…"),
             ["ai.enabled"] = L("IA activada para los compañeros. Tú controlas al personaje principal.",
                                    "AI enabled for companions. You control the main character.",
-                                   "IA activée pour les compagnons. Vous contrôlez le personnage principal."),
+                                   "IA activée pour les compagnons. Vous contrôlez le personnage principal.",
+                                   "ИИ включен для спутников. Главным персонажем управляете вы."),
             ["ai.disabled"] = L("IA desactivada. Retomas el control después de la acción en curso.",
                                     "AI disabled. You regain control after the current action.",
-                                    "IA désactivée. Vous reprenez la main après l'action en cours."),
+                                    "IA désactivée. Vous reprenez la main après l'action en cours.",
+                                    "ИИ выключен. Управление вернется к вам после текущего действия."),
             ["ai.error.master"] = L("El personaje principal ha cambiado. El grupo se está actualizando.",
                                         "The main character changed. Refreshing the group.",
-                                        "Le personnage principal a changé. Actualisation du groupe."),
+                                        "Le personnage principal a changé. Actualisation du groupe.",
+                                        "Главный персонаж сменился. Отряд обновляется."),
             ["ai.error.storage"] = L("No se pudo guardar el ajuste. Inténtalo de nuevo.",
                                          "The setting could not be saved. Try again.",
-                                         "Le réglage n'a pas pu être enregistré. Réessayez."),
+                                         "Le réglage n'a pas pu être enregistré. Réessayez.",
+                                         "Не удалось сохранить настройку. Попробуйте еще раз."),
             ["ai.error.session"] = L("La sesión ha caducado. Vuelve a conectarte con el lanzador.",
                                          "Your session expired. Sign in again through the launcher.",
-                                         "La session a expiré. Reconnectez-vous depuis le lanceur."),
-            ["hint.auto"] = L("Pase automático del turno", "Automatic turn pass", "Passage automatique du tour"),
-            ["hint.loot"] = L("Destinatario del botín", "Loot recipient", "Destinataire du butin"),
-            ["hint.play"] = L("Tomar el control de este personaje", "Take control of this character", "Prendre la main sur ce personnage"),
-            ["hint.fold"] = L("Plegar / desplegar el grupo", "Fold / unfold the group", "Replier / déplier le groupe"),
-            ["hint.window"] = L("Modo Héroe", "Hero mode", "Mode Héros"),
-            ["card.class"] = L("Clase", "Class", "Classe"),
-            ["card.level"] = L("Nivel", "Level", "Niveau"),
-            ["card.prospecting"] = L("Prospección", "Prospecting", "Prospection"),
-            ["card.life"] = L("PV", "HP", "PV"),
-            ["card.initiative"] = L("Iniciativa", "Initiative", "Initiative"),
-            ["card.wisdom"] = L("Sabiduría", "Wisdom", "Sagesse"),
-            ["hint.bag"] = L("Inventario", "Inventory", "Inventaire"),
-            ["hint.stats"] = L("Características", "Characteristics", "Caractéristiques"),
-            ["hint.spells"] = L("Hechizos", "Spells", "Sorts"),
-            ["equipped"] = L("EQUIPADO", "WORN", "ÉQUIPÉ"),
-            ["bagged"] = L("BOLSA", "BAG", "SAC"),
-            ["nothing"] = L("Nada.", "Nothing.", "Rien."),
-            ["spellLevel"] = L("nivel {0}", "level {0}", "niveau {0}"),
-            ["stat.level"] = L("Nivel", "Level", "Niveau"),
-            ["stat.xp"] = L("Experiencia", "Experience", "Expérience"),
-            ["stat.life"] = L("Vida", "Life", "Vie"),
-            ["stat.ap"] = L("PA", "AP", "PA"),
-            ["stat.mp"] = L("PM", "MP", "PM"),
-            ["stat.initiative"] = L("Iniciativa", "Initiative", "Initiative"),
-            ["stat.prospecting"] = L("Prospección", "Prospecting", "Prospection"),
-            ["stat.wisdom"] = L("Sabiduría", "Wisdom", "Sagesse"),
-            ["stat.strength"] = L("Fuerza", "Strength", "Force"),
-            ["stat.intelligence"] = L("Inteligencia", "Intelligence", "Intelligence"),
-            ["stat.chance"] = L("Suerte", "Chance", "Chance"),
-            ["stat.agility"] = L("Agilidad", "Agility", "Agilité"),
-            ["stat.vitality"] = L("Vitalidad", "Vitality", "Vitalité"),
-            ["stat.range"] = L("Alcance", "Range", "Portée"),
-            ["stat.power"] = L("Potencia", "Power", "Puissance"),
-            ["stat.critical"] = L("Críticos", "Critical", "Coups critiques"),
-            ["stat.summons"] = L("Invocaciones", "Summons", "Invocations"),
-            ["stat.resist"] = L("Resistencias", "Resistances", "Résistances"),
+                                         "La session a expiré. Reconnectez-vous depuis le lanceur.",
+                                         "Сеанс истек. Войдите заново через лаунчер."),
+            ["hint.auto"] = L("Pase automático del turno", "Automatic turn pass", "Passage automatique du tour", "Автоматический пропуск хода"),
+            ["hint.loot"] = L("Destinatario del botín", "Loot recipient", "Destinataire du butin", "Кому достаются трофеи"),
+            ["hint.play"] = L("Tomar el control de este personaje", "Take control of this character", "Prendre la main sur ce personnage", "Управлять этим персонажем"),
+            ["hint.fold"] = L("Plegar / desplegar el grupo", "Fold / unfold the group", "Replier / déplier le groupe", "Свернуть / развернуть отряд"),
+            ["hint.window"] = L("Modo Héroe", "Hero mode", "Mode Héros", "Режим героев"),
+            ["card.class"] = L("Clase", "Class", "Classe", "Класс"),
+            ["card.level"] = L("Nivel", "Level", "Niveau", "Уровень"),
+            ["card.prospecting"] = L("Prospección", "Prospecting", "Prospection", "Обыск"),
+            ["card.life"] = L("PV", "HP", "PV", "ОЗ"),
+            ["card.initiative"] = L("Iniciativa", "Initiative", "Initiative", "Инициатива"),
+            ["card.wisdom"] = L("Sabiduría", "Wisdom", "Sagesse", "Мудрость"),
+            ["hint.bag"] = L("Inventario", "Inventory", "Inventaire", "Сумка"),
+            ["hint.stats"] = L("Características", "Characteristics", "Caractéristiques", "Характеристики"),
+            ["hint.spells"] = L("Hechizos", "Spells", "Sorts", "Заклинания"),
+            ["equipped"] = L("EQUIPADO", "WORN", "ÉQUIPÉ", "НАДЕТО"),
+            ["bagged"] = L("BOLSA", "BAG", "SAC", "СУМКА"),
+            ["nothing"] = L("Nada.", "Nothing.", "Rien.", "Ничего."),
+            ["spellLevel"] = L("nivel {0}", "level {0}", "niveau {0}", "уровень {0}"),
+            ["stat.level"] = L("Nivel", "Level", "Niveau", "Уровень"),
+            ["stat.xp"] = L("Experiencia", "Experience", "Expérience", "Опыт"),
+            ["stat.life"] = L("Vida", "Life", "Vie", "Здоровье"),
+            ["stat.ap"] = L("PA", "AP", "PA", "ОД"),
+            ["stat.mp"] = L("PM", "MP", "PM", "ОП"),
+            ["stat.initiative"] = L("Iniciativa", "Initiative", "Initiative", "Инициатива"),
+            ["stat.prospecting"] = L("Prospección", "Prospecting", "Prospection", "Обыск"),
+            ["stat.wisdom"] = L("Sabiduría", "Wisdom", "Sagesse", "Мудрость"),
+            ["stat.strength"] = L("Fuerza", "Strength", "Force", "Сила"),
+            ["stat.intelligence"] = L("Inteligencia", "Intelligence", "Intelligence", "Интеллект"),
+            ["stat.chance"] = L("Suerte", "Chance", "Chance", "Удача"),
+            ["stat.agility"] = L("Agilidad", "Agility", "Agilité", "Ловкость"),
+            ["stat.vitality"] = L("Vitalidad", "Vitality", "Vitalité", "Живучесть"),
+            ["stat.range"] = L("Alcance", "Range", "Portée", "Дальность"),
+            ["stat.power"] = L("Potencia", "Power", "Puissance", "Мощь"),
+            ["stat.critical"] = L("Críticos", "Critical", "Coups critiques", "Шанс крит."),
+            ["stat.summons"] = L("Invocaciones", "Summons", "Invocations", "Лидерство"),
+            ["stat.resist"] = L("Resistencias", "Resistances", "Résistances", "Сопротивление"),
             ["stat.resistValues"] = L("Neutral {0}% · Tierra {1}% · Fuego {2}% · Agua {3}% · Aire {4}%",
                                       "Neutral {0}% · Earth {1}% · Fire {2}% · Water {3}% · Air {4}%",
-                                      "Neutre {0}% · Terre {1}% · Feu {2}% · Eau {3}% · Air {4}%"),
-            ["stat.points"] = L("Puntos por repartir", "Points to spend", "Points à répartir"),
-            ["stat.kamas"] = L("Kamas", "Kamas", "Kamas"),
+                                      "Neutre {0}% · Terre {1}% · Feu {2}% · Eau {3}% · Air {4}%",
+                                      "Нейтр. {0}% · Земля {1}% · Огонь {2}% · Вода {3}% · Воздух {4}%"),
+            ["stat.points"] = L("Puntos por repartir", "Points to spend", "Points à répartir", "Нераспределенные очки"),
+            ["stat.kamas"] = L("Kamas", "Kamas", "Kamas", "Камы"),
         };
 
         private static string T(string key, params object[] values)
@@ -351,24 +370,27 @@ namespace Heroes
 
         private static readonly Dictionary<int, string[]> Classes = new Dictionary<int, string[]>
         {
-            [1] = new[] { "Feca", "Feca", "Féca" }, [2] = new[] { "Osamodas", "Osamodas", "Osamodas" },
-            [3] = new[] { "Anutrof", "Enutrof", "Enutrof" }, [4] = new[] { "Sram", "Sram", "Sram" },
-            [5] = new[] { "Xelor", "Xelor", "Xélor" }, [6] = new[] { "Zurcarák", "Ecaflip", "Ecaflip" },
-            [7] = new[] { "Aniripsa", "Eniripsa", "Eniripsa" }, [8] = new[] { "Yopuka", "Iop", "Iop" },
-            [9] = new[] { "Ocra", "Cra", "Crâ" }, [10] = new[] { "Sadida", "Sadida", "Sadida" },
-            [11] = new[] { "Sacrógrito", "Sacrier", "Sacrieur" }, [12] = new[] { "Pandawa", "Pandawa", "Pandawa" },
-            [13] = new[] { "Tymador", "Rogue", "Roublard" }, [14] = new[] { "Zobal", "Masqueraider", "Zobal" },
-            [15] = new[] { "Steamer", "Foggernaut", "Steamer" }, [16] = new[] { "Selatrop", "Eliotrope", "Eliotrope" },
-            [17] = new[] { "Hipermago", "Huppermage", "Huppermage" }, [18] = new[] { "Uginak", "Ouginak", "Ouginak" },
-            [20] = new[] { "Forjalanza", "Forgelance", "Forgelance" },
+            [1] = new[] { "Feca", "Feca", "Féca", "Кефо" }, [2] = new[] { "Osamodas", "Osamodas", "Osamodas", "Озамодас" },
+            [3] = new[] { "Anutrof", "Enutrof", "Enutrof", "Кладопат" }, [4] = new[] { "Sram", "Sram", "Sram", "Рамс" },
+            [5] = new[] { "Xelor", "Xelor", "Xélor", "Скелор" }, [6] = new[] { "Zurcarák", "Ecaflip", "Ecaflip", "Орлешка" },
+            [7] = new[] { "Aniripsa", "Eniripsa", "Eniripsa", "Анирипса" }, [8] = new[] { "Yopuka", "Iop", "Iop", "Иоп" },
+            [9] = new[] { "Ocra", "Cra", "Crâ", "Кул" }, [10] = new[] { "Sadida", "Sadida", "Sadida", "Садида" },
+            [11] = new[] { "Sacrógrito", "Sacrier", "Sacrieur", "Жертвор" }, [12] = new[] { "Pandawa", "Pandawa", "Pandawa", "Пандаван" },
+            [13] = new[] { "Tymador", "Rogue", "Roublard", "Бандит" }, [14] = new[] { "Zobal", "Masqueraider", "Zobal", "Маскадер" },
+            [15] = new[] { "Steamer", "Foggernaut", "Steamer", "Паровик" }, [16] = new[] { "Selatrop", "Eliotrope", "Eliotrope", "Элиотроп" },
+            [17] = new[] { "Hipermago", "Huppermage", "Huppermage", "Гиппермаг" }, [18] = new[] { "Uginak", "Ouginak", "Ouginak", "Угинак" },
+            [20] = new[] { "Forjalanza", "Forgelance", "Forgelance", "Копейщик" },
         };
 
         private static string ClassOf(int breed)
-            => Classes.TryGetValue(breed, out var names) ? names[Language == "fr" ? 2 : Language == "en" ? 1 : 0] : "";
+            => Classes.TryGetValue(breed, out var names) ? names[Language == "fr" ? 2 : Language == "ru" ? 3 : Language == "es" ? 0 : 1] : "";
 
         // ─── The server ──────────────────────────────────────────────────────────────────
 
-        private static async Task<(int Code, JsonElement? Body)> AskAsync(string route, Dictionary<string, object> body = null)
+        /// <summary>Runs on the game's thread at its next frame.</summary>
+        internal static void OnUnity(Action action) => _toUnity.Enqueue(action);
+
+        internal static async Task<(int Code, JsonElement? Body)> AskAsync(string route, Dictionary<string, object> body = null)
         {
             body ??= new Dictionary<string, object>();
             body["token"] = _token;
@@ -404,7 +426,11 @@ namespace Heroes
                     _aiConfirmedEnabled = null;
                     _aiConfirmedMaster = 0;
                     if (_list is JsonElement l && l.TryGetProperty("characters", out var all))
+                    {
                         foreach (var one in all.EnumerateArray()) AskPortrait(Long(one, "id"));
+                        _groupIds = all.EnumerateArray().Where(one => Bool(one, "master") || Bool(one, "hero"))
+                            .Select(one => Long(one, "id")).ToArray();
+                    }
                     Render();
                     try { RenderPanel(); } catch (Exception ex) { MelonLogger.Warning($"[Heroes] The group panel: {ex.Message}"); }
                     try { WatchQuestLags(); } catch (Exception ex) { MelonLogger.Warning($"[Heroes] The quest alert: {ex.Message}"); }
@@ -776,7 +802,17 @@ namespace Heroes
             Task.Run(async () =>
             {
                 var (code, body) = await AskAsync("heroes/portrait", new Dictionary<string, object> { ["id"] = id });
-                if (code != 200 || body is not JsonElement b) return;
+                if (code != 200 || body is not JsonElement b)
+                {
+                    if (code != 404)
+                    {
+                        // Allow the next poll to retry transient failures without flooding
+                        // servers that do not ship the optional graphics bundles.
+                        await Task.Delay(15000);
+                        _toUnity.Enqueue(() => _asked.Remove(id));
+                    }
+                    return;
+                }
                 string png = Str(b, "png");
                 if (png.Length == 0) return;
                 byte[] bytes;
@@ -866,6 +902,7 @@ namespace Heroes
                 _footer.style.letterSpacing = new StyleLength(2f);
                 _footer.style.marginBottom = new StyleLength(0f);
                 footer.Add(_footer);
+                BuildFollowSwitch(footer);
                 window.Add(footer);
 
                 layer.Add(window);
@@ -893,6 +930,7 @@ namespace Heroes
             _grid = null;
             _footer = null;
             _say = null;
+            ForgetFollowSwitch();
             _aiControl = _aiButton = _aiMark = null;
             _aiStatus = null;
         }
@@ -908,22 +946,28 @@ namespace Heroes
         private static void Render()
         {
             RefreshAiControl();
+            RefreshFollowSwitch();
             if (_grid == null) return;
             if (_creating) { RenderCreation(); return; }
-            _grid.Clear();
-            if (_listCode == -1 && _list == null) { _grid.Add(Label(T("loading"))); return; }
-            if (_listCode == 0) { _grid.Add(Label(T("unreachable"))); return; }
-            if (_list is not JsonElement list || !list.TryGetProperty("characters", out var characters))
+            // Keep the live displayers attached when polling an unchanged list.
+            // A status page must invalidate the previous key even if the next list is identical.
+            if (_listCode != 200 || _list is not JsonElement list ||
+                !list.TryGetProperty("characters", out var characters) || !Bool(list, "on"))
             {
-                _grid.Add(Label(T("world")));
+                _grid.Clear();
+                _windowKey = null;
+                string status = _listCode == -1 && _list == null ? "loading" :
+                    _listCode == 0 ? "unreachable" :
+                    _list is JsonElement data && data.TryGetProperty("characters", out _) ? "off" : "world";
+                _grid.Add(Label(T(status)));
                 return;
             }
-            if (!Bool(list, "on")) { _grid.Add(Label(T("off"))); return; }
 
             // Drawn again only when something in it changed: taken off and put back, the client's
             // displayers stop moving.
             string key = Shape(list) + "|" + _portraits.Count + "|" + (_entities != null);
             if (key == _windowKey && _grid.childCount > 0) return;
+            _grid.Clear();
             _windowKey = key;
 
             int max = Int(list, "max");
@@ -1013,13 +1057,13 @@ namespace Heroes
             _aiMark.style.backgroundColor = new StyleColor(Gold);
             check.Add(_aiMark);
             _aiButton.Add(check);
-            var label = Label("Enable AI play", 12f, true);
+            var label = Label(T("ai.play"), 12f, true);
             label.pickingMode = PickingMode.Ignore;
             label.style.marginLeft = new StyleLength(6f);
             label.style.marginBottom = new StyleLength(0f);
             label.style.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
             _aiButton.Add(label);
-            _aiStatus = Label("OFF", 10f, true);
+            _aiStatus = Label(T("ai.off"), 10f, true);
             _aiStatus.pickingMode = PickingMode.Ignore;
             _aiStatus.style.width = new StyleLength(25f);
             _aiStatus.style.marginLeft = new StyleLength(5f);
@@ -1058,7 +1102,7 @@ namespace Heroes
             _aiButton.style.backgroundColor = new StyleColor(enabled
                 ? new UnityEngine.Color(0.35f, 0.49f, 0.10f, 1f) : new UnityEngine.Color(0.25f, 0.25f, 0.37f, 1f));
             _aiMark.style.display = new StyleEnum<DisplayStyle>(enabled ? DisplayStyle.Flex : DisplayStyle.None);
-            _aiStatus.text = _aiChanging ? "..." : available ? enabled ? "ON" : "OFF" : "N/A";
+            _aiStatus.text = _aiChanging ? "..." : available ? enabled ? T("ai.on") : T("ai.off") : T("ai.none");
         }
 
         private static void ChangeAiPlay()
@@ -1457,7 +1501,8 @@ namespace Heroes
             string where = place + ":" + id, key = look + (seated ? "|seated" : "|standing");
             if (_live.TryGetValue(where, out var known))
             {
-                if (known.Key == key && known.View != null)
+                // A detached, incomplete displayer cannot be revived by reattaching it.
+                if (known.Key == key && known.View != null && HasCharacter(known.View))
                 {
                     known.View.RemoveFromHierarchy();
                     return known.View;
@@ -2758,10 +2803,11 @@ namespace Heroes
             var picture = new VisualElement();
             picture.style.flexGrow = new StyleFloat(1f);
             picture.style.marginTop = picture.style.marginBottom = new StyleLength(10f);
-            // The client's own portrait, alive: seated when he is not in the world, standing when
-            // he is. The server's still drawing when the client's cannot be had.
-            // The drawn portrait under it until the live one has its character (WatchLive).
-            var live = LivePortrait("card", id, Str(who, "look"), seated: !connected);
+            // Headless worlds cannot draw a PNG. In that case use the same local
+            // character-selection renderer as the master, even for offline heroes.
+            // Only request the optional sitting animation with a still to fall back on.
+            bool seated = !connected && _portraits.ContainsKey(id);
+            var live = LivePortrait("card", id, Str(who, "look"), seated);
             bool alive = live != null && HasCharacter(live);
             if (_portraits.TryGetValue(id, out var portrait))
             {
@@ -2810,7 +2856,7 @@ namespace Heroes
         /// <summary>
         /// A Heroes button in the MENUS window's grid (BannerMenuBinding's gd_btnUis), in the free
         /// place after its last button, the size of the others; placed again every scan, as the
-        /// window is drawn again or resized, and put away when no place is free.
+        /// window is drawn again or resized, extending a full bar by one slot when possible.
         /// </summary>
         /// <remarks>
         /// Laid over the grid, not into one of its rows: the grid is a scroll view as wide as its
@@ -2824,7 +2870,7 @@ namespace Heroes
             if (_menuDocuments == null || clock >= _menuDocumentsUntil || _menuDocuments.Any(d => d == null))
             {
                 _menuDocuments = UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<UIDocument>());
-                _menuDocumentsUntil = clock + 5f;
+                _menuDocumentsUntil = clock + (_menuNamed?.panel == null ? 0.25f : 5f);
             }
             var documents = _menuDocuments;
 
@@ -2837,9 +2883,14 @@ namespace Heroes
                 var root = documents[i]?.TryCast<UIDocument>()?.rootVisualElement;
                 if (root != null) named = UQueryExtensions.Q(root, "gd_btnUis", (string)null);
             }
+            if (_menuNamed?.Pointer != named?.Pointer) _menuGrids = null;
             _menuNamed = named;
             if (named == null || named.panel == null || named.resolvedStyle.display == DisplayStyle.None
-                || named.resolvedStyle.visibility != Visibility.Visible || named.worldBound.width <= 4f) return;
+                || named.resolvedStyle.visibility != Visibility.Visible || named.worldBound.width <= 4f)
+            {
+                if (_menuButton != null) _menuButton.style.display = new StyleEnum<DisplayStyle>(DisplayStyle.None);
+                return;
+            }
 
             VisualElement host = null, model = null, other = null;
             (float, float, UnityEngine.Vector2) place = default;
@@ -2903,7 +2954,14 @@ namespace Heroes
             }
 
             placed:
-            // No free slot in sight: hidden, as the game's own buttons folded behind its «+» are.
+            // A compact bar can have every slot occupied, including its "+" button.
+            // Keep the shortcut accessible even when the overflow panel is closed.
+            if (host == null && directModel != null)
+            {
+                host = ExtendBar(named, directModel, out place);
+                model = directModel;
+                other = directOther;
+            }
             if (host == null)
             {
                 if (_menuButton != null) _menuButton.style.display = new StyleEnum<DisplayStyle>(DisplayStyle.None);
@@ -2927,6 +2985,30 @@ namespace Heroes
                 _dressedFor = slot;
                 Dress(_menuButton, model, other, slot);
             }
+        }
+
+        // The scroll viewport clips anything beyond its last slot. Anchor the extra
+        // button to the closest ancestor with room, keeping it inside the HUD.
+        private static VisualElement ExtendBar(VisualElement grid, VisualElement model,
+            out (float, float, UnityEngine.Vector2) place)
+        {
+            place = default;
+            var bar = grid.worldBound;
+            var slot = model.worldBound;
+            bool vertical = bar.height >= bar.width;
+            for (var parent = grid.hierarchy.parent; parent != null; parent = parent.hierarchy.parent)
+            {
+                var bounds = parent.worldBound;
+                float x = vertical ? bar.xMax - slot.width : bar.xMin - slot.width - 2f;
+                float y = vertical ? bar.yMax + 2f : bar.yMin;
+                if (vertical && y + slot.height > bounds.yMax) y = bar.yMin - slot.height - 2f;
+                if (!vertical && x < bounds.xMin) x = bar.xMax + 2f;
+                if (x < bounds.xMin || y < bounds.yMin ||
+                    x + slot.width > bounds.xMax || y + slot.height > bounds.yMax) continue;
+                place = (x - bounds.x, y - bounds.y, new UnityEngine.Vector2(slot.width, slot.height));
+                return parent;
+            }
+            return null;
         }
 
         private static VisualElement _menuButton;
@@ -3152,13 +3234,12 @@ namespace Heroes
                 _toldMenu = told;
                 MelonLogger.Msg($"[Heroes] MENUS {told}; weights {string.Join(",", sorted)}.");
             }
-            if (!seen) return null;
-
             // The look is copied off two plain slots -- no warning dot on them, which shows more.
             var plain = full.Where(s => weight[s] == usual).Take(2).ToList();
             model = plain.Count > 0 ? plain[0] : full[0];
             other = plain.Count > 1 ? plain[1] : full[1];
 
+            if (!seen) return null;
             var at = free.worldBound;
             var origin = grid.worldBound;
             return (at.x - origin.x, at.y - origin.y, new UnityEngine.Vector2(at.width, at.height));
@@ -3693,6 +3774,38 @@ namespace Heroes
             Patch("set_m_currentPageIndex", prefix: nameof(HeroPageWritten));
             Patch("RefreshPageIndex", prefix: nameof(PageArrowsIn), postfix: nameof(PageArrowsOut));
             Patch("get_m_updateUiFromSlaves", prefix: nameof(NotASlavesBar));
+
+            try
+            {
+                harmony.Patch(HarmonyLib.AccessTools.Method(typeof(Il2Cpp.fiw), nameof(Il2Cpp.fiw.bfoo)),
+                              prefix: new HarmonyLib.HarmonyMethod(typeof(HeroesMod).GetMethod(nameof(WeaponAimedByWhoPlays))));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[Heroes] The weapon's aim is not watched: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Harmony's prefix on the fight's «aim this spell» (fiw.bfoo of a dab: the spell, its caster;
+        /// Cpp2IL of 3.6.10.11): the weapon, spell 0, is aimed by whoever is being played. A hero's
+        /// spells carry the hero's id, but the client gives the weapon the logged-in character's:
+        /// UIActionBar.OnWeaponUpdate makes its shortcut again with that id each time the weapon in
+        /// slot 1 changes -- which the server does at a hero's turn --, and OnCac, its key, always
+        /// sends it. The range was then drawn around the master on the hero's turn.
+        /// </summary>
+        public static void WeaponAimedByWhoPlays(Il2Cpp.fiw __instance, Il2Cpp.dab __0)
+        {
+            try
+            {
+                if (!_heroesOn || __0 == null || __0.dhpd != 0) return;
+                long playing = __instance.dsni?.fkly?.fkkm ?? 0;
+                if (playing > 0) __0.dhpe = playing;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[Heroes] The weapon's aim: {ex.Message}");
+            }
         }
 
         /// <summary>The main bar, on its spells, while heroes are connected: the one whose pages are theirs to turn.</summary>
@@ -4944,6 +5057,30 @@ namespace Heroes
             }
         }
 
+        /// <summary>The master and his heroes, as the last list had them; read from the fight's drawing.</summary>
+        private static volatile long[] _groupIds = Array.Empty<long>();
+
+        /// <summary>
+        /// The state icons of the heroes. The client draws some states only for the character it takes
+        /// as its own (SpellStateData.iconVisibilityMask: 1 on himself, 2 cast by him, 3 by an ally):
+        /// a hero is somebody else to it, so his telefrags and marks were never drawn. The question is
+        /// asked for the own character whenever it was about one of the group.
+        /// </summary>
+        private static void InstallStateIcons()
+        {
+            try
+            {
+                var harmony = new HarmonyLib.Harmony("jondo.heroes.icons");
+                var prefix = new HarmonyLib.HarmonyMethod(typeof(HeroesMod).GetMethod(nameof(AskAsTheOwnCharacter)));
+                foreach (var method in typeof(BuffUiUtils).GetMethods().Where(m => m.Name == nameof(BuffUiUtils.IsStateIcon)))
+                    harmony.Patch(method, prefix: prefix);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[Heroes] The heroes' state icons: {ex.Message}");
+            }
+        }
+
         private static readonly int StateEvent = FourCC("STAT"), KeyboardState = FourCC("KEYS");
 
         private static int FourCC(string s) => (s[0] << 24) | (s[1] << 16) | (s[2] << 8) | s[3];
@@ -4990,6 +5127,25 @@ namespace Heroes
                 if (_creating) StopCreation();
                 else Close();
             }
+        }
+
+        /// <summary>BuffUiUtils.IsStateIcon(targetId, casterId, …): the group's are the own character's.</summary>
+        public static void AskAsTheOwnCharacter(ref long __0, ref long __1)
+        {
+            try
+            {
+                var group = _groupIds;
+                bool target = Array.IndexOf(group, __0) >= 0, caster = Array.IndexOf(group, __1) >= 0;
+                if (!target && !caster) return;
+                foreach (long id in group)
+                {
+                    if (!BuffUiUtils.ResolveTargetOnlyVisibility(id)) continue;
+                    if (target) __0 = id;
+                    if (caster) __1 = id;
+                    return;
+                }
+            }
+            catch { }
         }
 
         public static void SayOverUi(ref bool __result)

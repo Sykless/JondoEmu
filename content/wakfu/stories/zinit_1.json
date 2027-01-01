@@ -1,0 +1,63 @@
+{
+  "about": "Ours: Mount Zinit, chapter 1. Otomai and Mishell where the client's goals put them, the Silo by walking on it, and the inhibitors by their own sources.",
+  "npcs": [
+    {"name": "Otomai, on the Wild Beach", "kind": 5854, "world": 1118, "x": -5, "y": 5, "altitude": 0, "direction": 3, "dialog": 3849},
+    {"name": "Otomai, on the Lower Slope", "kind": 4273, "world": 1120, "x": 5, "y": 5, "altitude": 4, "direction": 3, "dialog": 3849},
+    {"name": "Mishell, in the Schnek Cave", "kind": 4305, "world": 1119, "x": 46, "y": -3, "altitude": 12, "direction": 3, "dialog": 3845},
+    {"name": "Nostalgic Gravedigger, in Harebourg Castle", "kind": 4308, "world": 1140, "x": 3, "y": 3, "altitude": 0, "direction": 3, "dialog": 0, "acts": {"849": {"when": "IsAchievementRunning(3095) and IsAchievementObjectiveComplete(6933) and IsAchievementObjectiveComplete(6934) and IsAchievementObjectiveComplete(6935) and not IsAchievementObjectiveComplete(6936)", "fight": 4308, "won": {"goals": [6936]}}}}
+  ],
+  "deeds": {
+    "9731": {"when": "IsAchievementRunning(3095) and IsAchievementObjectiveComplete(6937) and not IsAchievementObjectiveComplete(6938)", "scene": [2243, 18385], "cast": [4273], "sceneDurationMs": 84000, "then": {"goals": [6938]}},
+    "9802": {"takes": {"21697": 1}, "goals": [6899]}
+  },
+  "snares": [
+    {"world": 1120, "x": -14, "y": 26, "zone": 27675, "alongPath": true, "when": "IsAchievementRunning(3235) and not IsAchievementObjectiveComplete(6763) and IsAchievementComplete(1848)", "deed": {"goals": [6763]}},
+    {"world": 1119, "door": 27583, "x": -106, "y": -3, "reach": 0, "when": "IsAchievementObjectiveComplete(6929) and GetItemQuantity(21599) > 0 and not IsInFight()", "deed": {"goals": [6930], "travel": [1120, 5, -19, 0]}},
+    {"world": 1119, "x": -96, "y": -1, "zone": 27581, "alongPath": true, "when": "IsAchievementRunning(3094) and not IsAchievementObjectiveComplete(6929) and GetItemQuantity(21599) > 0", "deed": {"goals": [6929]}},
+    {"world": 1119, "x": 4, "y": -53, "reach": 0, "when": "GetRealLevel() >= 81 and not IsInFight()", "deed": {"travel": [1126, -14, -42, -11]}},
+    {"world": 1138, "x": -2, "y": -15, "zone": 27577, "alongPath": true, "when": "IsAchievementRunning(3224) and IsAchievementObjectiveComplete(6742) and IsAchievementObjectiveComplete(6743) and IsAchievementObjectiveComplete(6744) and not IsAchievementObjectiveComplete(6745)", "deed": {"fight": 4303, "won": {"goals": [6745]}}},
+    {"world": 986, "x": -4, "y": -14, "reach": 0, "when": "IsAchievementComplete(3013) and IsAchievementComplete(3091)", "deed": {"travel": [986, -5, -25, 0]}},
+    {"world": 986, "x": -6, "y": -27, "reach": 0, "when": "IsAchievementComplete(3013) and IsAchievementComplete(3091)", "deed": {"travel": [986, -4, -13, 0]}},
+    {"world": 1118, "x": -16, "y": 9, "reach": 2, "arriving": true, "when": "IsAchievementRunning(3092) and not IsAchievementObjectiveComplete(6448)", "deed": {"goals": [6448], "scene": [2235, 18319], "sceneEnd": 2, "then": {"goals": [6449]}}},
+    {"world": 1118, "x": -16, "y": 9, "reach": 1, "arriving": true, "when": "IsAchievementRunning(3092) and IsAchievementObjectiveComplete(6448) and not IsAchievementObjectiveComplete(6449)", "deed": {"scene": [2235, 18319], "sceneEnd": 2, "then": {"goals": [6449]}}},
+    {"world": 1118, "x": -9, "y": 2, "reach": 1, "when": "IsAchievementRunning(3092) and IsAchievementObjectiveComplete(6449) and not IsAchievementObjectiveComplete(6726)", "deed": {"goals": [6726]}},
+    {"world": 507, "x": 18, "y": 9, "reach": 6, "when": "IsAchievementRunning(3095) and not IsAchievementObjectiveComplete(6932)", "deed": {"goals": [6932]}},
+    {"world": 1120, "x": 5, "y": 5, "reach": 6, "when": "GetRealLevel() >= 140 and not IsAchievementActive(3278) and not IsAchievementComplete(3278)", "deed": {"quests": [3278]}},
+    {"world": 1120, "x": 5, "y": 5, "reach": 6, "when": "IsAchievementRunning(3375) and not IsAchievementObjectiveComplete(7107) and IsAchievementComplete(3322) and IsAchievementComplete(3323) and IsAchievementComplete(3324) and IsAchievementComplete(3325) and IsAchievementComplete(3326) and IsAchievementComplete(3327) and IsAchievementComplete(3328) and IsAchievementComplete(3329) and IsAchievementComplete(3330) and IsAchievementComplete(3331)", "deed": {"goals": [7107], "gives": {"22120": 1}}}
+  ],
+  "goals": {
+    "6447": {},
+    "6448": {},
+    "6449": {},
+    "7428": {"reach": 5},
+    "6439": {"world": 986},
+    "6922": {"kill": [4251]},
+    "6726": {},
+    "6932": {},
+    "6899": {},
+    "6936": {},
+    "7107": {},
+    "7108": {"kill": [4269]},
+    "7109": {"kill": [4293, 4297, 4292]}
+  },
+  "areas": [
+    {"name": "Gray XIII, on the Lower Slope", "world": 1120, "x": -94, "y": -33, "radius": 6, "groups": 1, "smallest": 1, "biggest": 1, "maxLevel": 200, "monsters": [4269]},
+    {"name": "Bwork invasion, on the Lower Slope", "world": 1120, "x": -40, "y": 30, "radius": 6, "groups": 2, "smallest": 2, "biggest": 4, "maxLevel": 200, "monsters": [4292, 4293, 4297]}
+  ],
+  "touches": [
+    {"world": 1120, "element": 27674, "when": "IsAchievementRunning(3231) and not IsAchievementObjectiveComplete(6761)", "deed": {"goals": [6760], "scene": [2243, 18387], "sceneDurationMs": 53000, "then": {"goals": [6761]}}},
+    {"element": 27575, "when": "IsAchievementRunning(3283) and not IsAchievementObjectiveComplete(6915)", "deed": {"fight": 4239, "with": [4237, 4238], "won": {"goals": [6915]}}},
+    {"element": 27578, "when": "IsAchievementRunning(3283) and not IsAchievementObjectiveComplete(6914)", "deed": {"fight": 3783, "with": [3784, 3783, 3784], "won": {"goals": [6914]}}}
+  ],
+  "replies": {
+    "9640": 3801,
+    "9639": 0,
+    "9754": 0
+  },
+  "ends": {
+    "9639": 6447,
+    "9713": 0,
+    "9720": 6923,
+    "9754": 6941
+  }
+}

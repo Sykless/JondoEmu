@@ -26,6 +26,9 @@ namespace Jondo.Unity.Server.Managers
     /// </summary>
     public static class Npcs
     {
+        /// <summary>The bones of somebody who is there and is not seen.</summary>
+        public const long NoFigure = 761;
+
         /// <summary>An NPC placed on a map.</summary>
         public sealed class Spawn
         {
@@ -69,11 +72,18 @@ namespace Jondo.Unity.Server.Managers
         /// its criterion holds.
         /// </summary>
         public static bool VisibleNow(Spawn spawn)
+            => VisibleAsThingsStand(spawn)
+               || !string.IsNullOrEmpty(spawn.Criterion) && QuestHoles.StillWaits(spawn, () => VisibleAsThingsStand(spawn));
+
+        internal static bool VisibleAsThingsStand(Spawn spawn)
         {
+            if (spawn.MapId == SkaleTraining.Room && SkaleTraining.IsRecruit(spawn.NpcId))
+                return SkaleTraining.Current(Managers.Quests.Log) == spawn.NpcId;
             if (!NpcHarvests.Visible(spawn.MapId, spawn.NpcId, Jondo.Unity.Server.Network.SessionContext.State.CharacterId)) return false;
             if (spawn.NpcId is 1527 or 1528 or 1529 && !KwismasRace.Visible(spawn,
                 Jondo.Unity.Server.Network.SessionContext.State.CharacterId, Managers.Quests.Log?.Run(KwismasRace.Quest))) return false;
             if (!FleasterHideAndSeek.Visible(spawn, Jondo.Unity.Server.Network.SessionContext.State.CharacterId)) return false;
+            if (!NpcWanderers.Visible(spawn.NpcId, spawn.MapId, Jondo.Unity.Server.Network.SessionContext.State.CharacterId)) return false;
             if (NpcSulks.Away(Jondo.Unity.Server.Network.SessionContext.State.CharacterId, spawn.NpcId)) return false;
             if (string.IsNullOrEmpty(spawn.Criterion)) return true;
             if (spawn.Criterion == RoomBeaten) return !MobSpawnManager.HasGroups(spawn.MapId);
@@ -382,7 +392,8 @@ namespace Jondo.Unity.Server.Managers
 
                     // A world without that NPC or that map: the row is for another client version.
                     // An empty set means the table could not be read, and then nothing is judged.
-                    if ((templates.Count > 0 && !templates.Contains(entrada.NpcId)) ||
+                    int quien = entrada.NpcIn(templates);
+                    if ((templates.Count > 0 && !templates.Contains(quien)) ||
                         (maps.Count > 0 && !maps.Contains(mapId)))
                     {
                         absent.Add($"{entrada.NpcId}@{mapId}");
@@ -396,7 +407,6 @@ namespace Jondo.Unity.Server.Managers
                     // in through this door. And with an empty shop, because their catalogue went to
                     // the one that absorbed them: on opening them the server says «has a shop
                     // action but sells nothing» and the player gets nothing.
-                    int quien = entrada.NpcId;
                     if (Vendors.IsAbsorbed(quien)) { absorbidos++; continue; }
 
                     if (!_byMap.TryGetValue(mapId, out var aqui))
@@ -578,6 +588,21 @@ namespace Jondo.Unity.Server.Managers
             get { lock (_byMap) return _byMap.Keys.ToArray(); }
         }
 
+        private sealed record SubAreas(Dictionary<long, List<Spawn>> Of, int Maps, ILookup<int, long> Index);
+        private static SubAreas? _subAreas;
+
+        /// <summary>The maps of a subarea that have some NPC placed.</summary>
+        internal static IEnumerable<long> MapsOfSubArea(int subAreaId)
+        {
+            var known = _subAreas;
+            if (known == null || !ReferenceEquals(known.Of, _byMap) || known.Maps != _byMap.Count)
+            {
+                var maps = Maps.ToArray();
+                _subAreas = known = new(_byMap, maps.Length, maps.ToLookup(map => MapManager.GetMapInfo(map)?.SubAreaId ?? 0));
+            }
+            return known.Index[subAreaId];
+        }
+
         /// <summary>
         /// A map that will have NPCs by turns -- the temple's rooms, a saint each day --, with its list
         /// from the start: a day's placement then replaces a list, it does not grow the table that
@@ -619,12 +644,7 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The NPCs on a map that are there for the character of the session. Empty if there are none.</summary>
         public static IReadOnlyList<Spawn> OnMap(long mapId)
         {
-            var all = Of(mapId);
-            foreach (var spawn in all)
-            {
-                if (!string.IsNullOrEmpty(spawn.Criterion)) return all.Where(VisibleNow).ToList();
-            }
-            return all;
+            return Of(mapId).Where(VisibleNow).ToList();
         }
 
         /// <summary>Who the negative the client has just clicked is -- if it is there for him.</summary>

@@ -22,7 +22,8 @@ namespace Jondo.Unity.Server
             // Started again by the one before it, to apply its settings: it waits for that one to be gone.
             WaitForThePreviousRun(args);
 
-            if (!Contract.CogerElSitio("JondoEmuServidor"))
+            TemporisHost.Identify(args);
+            if (!Contract.CogerElSitio(TemporisHost.InstanceName))
             {
                 Console.WriteLine("[!] There is already a Jondo server running in this session. This one closes.");
                 Thread.Sleep(2500);
@@ -30,11 +31,12 @@ namespace Jondo.Unity.Server
             }
 
             // The launcher's updater asks it to close this way before replacing its files.
-            using var stopSignal = Contract.ListenForStop("JondoEmuServidor", () => RequestShutdown("the updater asked"));
+            using var stopSignal = Contract.ListenForStop(TemporisHost.InstanceName, () => RequestShutdown("the updater asked"));
 
             try
             {
-                _headless = UI.ServerLaunch.Headless(args);
+                TemporisHost.WatchParent();
+                _headless = TemporisHost.Season != 0 || UI.ServerLaunch.Headless(args);
                 // A last stop when the process ends another way (a closed console window, a kill).
                 AppDomain.CurrentDomain.ProcessExit += (_, _) => StopServices();
                 Console.CancelKeyPress += (_, e) =>
@@ -148,7 +150,9 @@ namespace Jondo.Unity.Server
 
             // 1. Initialize Database and Map Manager
             Console.WriteLine("[+] Initializing Database...");
-            DatabaseManager.Initialize();
+            // Either database seeding or monster placement can be the first to need the maps.
+            var cells = new MapManager.CellPreload();
+            DatabaseManager.Initialize(cells);
 
             Console.WriteLine("[+] Initializing MobSpawnManager...");
             // In front of the monsters on purpose, and this was a real bug: the
@@ -157,7 +161,7 @@ namespace Jondo.Unity.Server
             // it read was what the PREVIOUS start had left written. Now it also puts the
             // boss in his last room, which without this does not exist.
             Managers.DungeonManager.Initialize();
-            Managers.MobSpawnManager.InitializeAndSpawnAll();
+            Managers.MobSpawnManager.InitializeAndSpawnAll(cells);
 
             Console.WriteLine("[+] Initializing Map Manager...");
             MapManager.Initialize();
@@ -193,6 +197,7 @@ namespace Jondo.Unity.Server
             Managers.Companions.Initialize();
             Managers.Bins.Initialize();
             Managers.Anomalies.Initialize();
+            Managers.AnomalyZones.Start();
             Managers.Houses.Initialize();
             Managers.HouseStore.Initialize();
             Managers.GuildChests.Initialize();
@@ -223,11 +228,12 @@ namespace Jondo.Unity.Server
 
             // After the NPCs on purpose: it reads their templates to know with which reply
             // each guardian offers the bundle and with which the key.
-            Managers.DungeonDoor.Initialize();
+            var replyTexts = Managers.NpcReplyTexts.Load();
+            Managers.DungeonDoor.Initialize(replyTexts);
             // Elmer's expeditions: his template and the catalogue, both read by now.
             Managers.Expeditions.Initialize();
             // Behind the NPCs too, and for the same reason: the bankers are found in their templates.
-            Managers.Bankers.Initialize();
+            Managers.Bankers.Initialize(replyTexts);
             Managers.NpcShops.Initialize();
             // After Npcs because the quests hang from their dialogues, and the catalogue is
             // Ankama's and does not change: it is read once and all the sessions share it.
@@ -302,12 +308,17 @@ namespace Jondo.Unity.Server
                     Console.WriteLine("[!] Public binding does not encrypt traffic. Use it only on " +
                                       "a trusted network or behind a VPN/tunnel.");
                 }
-                HaapiServer.Start(Launcher.ServerPorts.Haapi, () => Volatile.Read(ref activeClientMods), mods.ControlRoutes);
-                ZaapServer.Start(Launcher.ServerPorts.Zaap);
-                GameServerProxy.Start(Launcher.ServerPorts.Game);
-                GameNodeProxy.Start(Launcher.ServerPorts.GameNode);
-                ChatServer.Start(Launcher.ServerPorts.Chat);
-                Dofus2.Dofus2Frontend.Start();
+                var ports = TemporisHost.Ports;
+                HaapiServer.Start(ports.Haapi, () => Volatile.Read(ref activeClientMods), mods.ControlRoutes);
+                ZaapServer.Start(ports.Zaap);
+                GameServerProxy.Start(ports.Game);
+                GameNodeProxy.Start(ports.GameNode);
+                ChatServer.Start(ports.Chat);
+                if (TemporisHost.Season == 0)
+                {
+                    Dofus2.Dofus2Frontend.Start();
+                    Wakfu.WakfuFrontend.Start();
+                }
             }
             catch (Exception ex)
             {
@@ -358,6 +369,7 @@ namespace Jondo.Unity.Server
 
             // Osavora's seasons, one a week (OsavoraSeasonHandler).
             Handlers.OsavoraSeasonHandler.Start();
+            Network.QuestStateService.StartClock();
 
             // The simulated players, when the settings ask for them: they come in through the
             // ports just opened, as clients do (Bots.SimulatedPlayers).
@@ -387,6 +399,7 @@ namespace Jondo.Unity.Server
                 Console.ResetColor();
             }
 
+            await using var seasons = IsShuttingDown ? null : TemporisHost.Start(ServerSettings.Current, Paths.Root);
             await ShutdownRequested;
         }
 
@@ -468,7 +481,10 @@ namespace Jondo.Unity.Server
         {
             if (Interlocked.Exchange(ref _servicesStopped, 1) != 0) return;
             Console.WriteLine("[+] Stopping services...");
+            try { Managers.PlayTime.WriteAll(); } catch { }
             try { Bots.SimulatedPlayers.Stop(); } catch { }
+            try { Dofus2.Dofus2Bots.Stop(); } catch { }
+            try { Wakfu.WakfuFrontend.Stop(); } catch { }
             try { HaapiServer.Stop(); } catch { }
             try { ZaapServer.Stop(); } catch { }
             try { GameServerProxy.Stop(); } catch { }

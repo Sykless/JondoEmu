@@ -104,6 +104,12 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
         lock (_started) return _started.Any(host => Ids.Equals(host.Id, id) && host.Mod != null);
     }
 
+    internal Dictionary<string, bool> ActiveMods()
+    {
+        lock (_started)
+            return _started.Where(host => host.Mod != null).ToDictionary(host => host.Id, _ => true, Ids);
+    }
+
     /// <summary>
     /// Hands saved settings to a running package. True when it applied them all: its <see cref="IServerModHost.Settings"/>
     /// then returns them. False when it is not running, wants a restart, or failed (the failure is logged).
@@ -265,7 +271,8 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
         }
     }
 
-    internal static ServerModDescription[] ListInstalled(string directory)
+    /// <param name="server">The version that the server of that folder is built for; this one when it does not say.</param>
+    internal static ServerModDescription[] ListInstalled(string directory, GameVersion? server = null)
     {
         try
         {
@@ -282,7 +289,9 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
                     string? asset = Path.GetFileName(ReadString(manifest, "clientAsset"));
                     return new ServerModDescription(group.Key, name, ReadString(manifest, "version"),
                         ClientModManifest.IsDllName(asset) ? asset : null, schema, Author: ReadString(manifest, "author")?.Trim(),
-                        ServerFile: entry.IsLoose ? Path.GetFileName(entry.Path) : null);
+                        ServerFile: entry.IsLoose ? Path.GetFileName(entry.Path) : null,
+                        ForClient: ReadString(manifest, "clientAsset") is { } client && !entry.IsLoose
+                            ? ClientModCatalog.OtherClientOf(Path.Combine(entry.Path, client), server) : null, Games: ModGames.Read(manifest));
                 }).OfType<ServerModDescription>().ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -315,6 +324,17 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
     private static string? ReadString(JsonElement element, string key) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out var value) &&
         value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private Dictionary<string, string>? ReadLocalizedMetadata(JsonElement metadata, string key)
+    {
+        if (!metadata.TryGetProperty(key, out var value)) return null;
+        try { return value.Deserialize<Dictionary<string, string>>(); }
+        catch (JsonException ex)
+        {
+            log($"[Server mods] Could not read localized {key}: {ex.Message}");
+            return null;
+        }
+    }
 
     private sealed record InstalledMod(string Path, JsonElement? Manifest, bool IsLoose = false);
 
@@ -401,6 +421,7 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
     {
         "heroes" => " Stage it with: dotnet build Heroes.Server -p:StageServerMod=true",
         "headhunters" => " Stage it with: dotnet build Headhunters.Server -p:StageServerMod=true",
+        "stuffhelper" => " Stage it with: dotnet build ModSources/StuffHelper.Server -p:StageServerMod=true",
         _ => "",
     };
 
@@ -413,6 +434,13 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
             if (id == null || !ModId.IsMatch(id))
                 throw new InvalidDataException("Invalid ID in the ServerMods setting.");
             var matches = installedMods[id].ToArray();
+            // The seed shares the world's inventory transaction and is shipped in the server assembly.
+            bool seed = Ids.Equals(id, AscensionMod.Id);
+            if (seed)
+            {
+                if (matches.Length != 0) throw new InvalidDataException("ascension is a built-in mod ID.");
+                matches = [new InstalledMod(Path.Combine(directory, AscensionMod.Id), null)];
+            }
             if (matches.Length == 0)
             {
                 log($"[Server mods] {id}: package not found in '{directory}'; skipped.{StagingHint(id)}");
@@ -445,7 +473,7 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
             { Reloadable = manifest?.Reloadable == true };
             string? clientPath = null;
             if (manifest != null) ValidateManifestVersion(manifest);
-            var mod = installed.IsLoose
+            IServerMod mod = seed ? new AscensionMod() : installed.IsLoose
                 ? LoadAssembly(packageDirectory, installed.Path, null, host, modId, createMod)
                 : LoadPackage(installed.Path, manifest, host, createMod, out clientPath);
             mod.Initialize(host);
@@ -455,7 +483,14 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
             if (ClientModManifest.IsDllName(Path.GetFileName(clientPath)))
             {
                 string root = Path.GetDirectoryName(installed.Path);
-                host.ClientAsset = new ClientModCatalog.Asset(root, Path.GetRelativePath(root, clientPath));
+                var clientManifest = installed.Manifest.GetValueOrDefault();
+                host.ClientAsset = new ClientModCatalog.Asset(root, Path.GetRelativePath(root, clientPath))
+                {
+                    Id = modId,
+                    Description = ReadLocalizedMetadata(clientManifest, "description"),
+                    Title = clientManifest.TryGetProperty("settings", out var clientSettings)
+                        && clientSettings.ValueKind == JsonValueKind.Object ? ReadLocalizedMetadata(clientSettings, "title") : null,
+                };
             }
             string version = manifest == null ? "" : $" (version {manifest.Version})";
             log($"[Server mods] {label} initialized{version}.");
@@ -640,6 +675,7 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
             [typeof(ICompanionFightAutomation)] = Characters,
             [typeof(IPartyWorld)] = Characters,
             [typeof(IMovementWorld)] = Characters,
+            [typeof(IHarvestWorld)] = Characters,
             [typeof(IQuestWorld)] = Characters,
             [typeof(IAlignmentWorld)] = Alignment,
             [typeof(IWorldStorage)] = Alignment,
@@ -647,6 +683,7 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
             [typeof(IPlayerbotsWorld)] = new PlayerbotsWorld(),
             [typeof(IMarketplaceWorld)] = Marketplace,
             [typeof(IItemWorld)] = Items,
+            [typeof(IStorageWorld)] = new StorageWorld(),
         };
 
         private readonly object _settingsLock = new();
@@ -737,7 +774,10 @@ internal sealed class ServerModLoader(Action<string> log, bool failFast,
     }
 }
 
+/// <param name="ForClient">The client its client mod was built for, when it is not this server's: the game is not given it.</param>
+/// <param name="Games">The games it says it is for; see <see cref="ModGames"/>.</param>
 internal sealed record ServerModDescription(string Id, string? Name, string? Version, string? ClientAsset,
-    ServerModConfiguration? Configuration, bool IsStandalone = false, string? Author = null, string? ServerFile = null);
+    ServerModConfiguration? Configuration, bool IsStandalone = false, string? Author = null, string? ServerFile = null,
+    string? ForClient = null, string[]? Games = null);
 
 internal sealed record ServerModStartupIssue(bool Skipped, string Message);

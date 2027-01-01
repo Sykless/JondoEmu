@@ -53,6 +53,38 @@ public sealed record BakApiKeyTwinEvent(string Token) : GameEvent;
 
 public sealed record BakApiTokenRequest() : GameRequest;
 
+/// <summary>
+/// What the kama exchange is asked to do. 1 and 2 are read in the client's own handling of a result (it
+/// says the kamas were transferred, or asks again for the lists), 3, 4 and 6 were seen on the wire.
+/// </summary>
+public enum KamaExchangeAction { Unknown, CollectKamas, CancelOffer, OfferKamas, OfferOgrines, BuyKamas, BuyOgrines }
+
+/// <summary>9 is the one result the client takes for a success; what each of the others says is not known.</summary>
+public enum KamaExchangeResult
+{
+    Refused0, Refused1, Refused2, Refused3, Refused4, Refused5, Refused6, Refused7, Refused8, Success,
+    Refused10, Refused11, Refused12, Refused13, Refused14, Refused15
+}
+
+/// <summary>Kamas of the account waiting to be collected in the exchange.</summary>
+public sealed record KamaExchangeBuffer(long Id, long Amount);
+
+/// <summary>Sent on opening the exchange: the kamas waiting.</summary>
+public sealed record KamaExchangeBuffersRequest() : GameRequest;
+
+public sealed record KamaExchangeBuffersEvent(IReadOnlyList<KamaExchangeBuffer> Buffers) : GameEvent;
+
+/// <summary>The button that sends the kamas waiting to the bank.</summary>
+public sealed record KamaExchangeCollectRequest() : GameRequest;
+
+public sealed record KamaExchangeOrderRequest(long Kamas, KamaExchangeAction Action, int Rate, long Ogrines) : GameRequest;
+
+/// <summary>How an order ended: a success makes the client ask again for the offers.</summary>
+public sealed record KamaExchangeResultEvent(KamaExchangeAction Action, KamaExchangeResult Result) : GameEvent;
+
+/// <summary>How a purchase ended, with what was bought.</summary>
+public sealed record KamaExchangeBuyResultEvent(KamaExchangeResultEvent Outcome, long Amount, string Text) : GameEvent;
+
 public sealed record BaseFightStatistics(int KillCount, int BlockedDamage, int DamageTaken, int HealDone, int DamageDone, int HealTaken, int AppliedShield);
 
 public sealed record BidExchangerObject(int ObjectUid, IReadOnlyList<ObjectEffect> Effects, int ObjectGid, IReadOnlyList<long> Prices);
@@ -206,6 +238,14 @@ public sealed record CharacterSelectionRequest(long CharacterId) : GameRequest;
 /// <summary>The native selection screen returns the character's purchased remodel before entering the world.</summary>
 public sealed record CharacterSelectionWithRemodelRequest(Character Character, long CharacterId) : GameRequest;
 
+#if !JONDO_MODERN_PROTOCOL
+/// <summary>An Epic server's dead character picked again, behind the client's «recommencer ce personnage ?».</summary>
+public sealed record CharacterReplayRequest(long CharacterId) : GameRequest;
+
+/// <summary>The same with a purchased remodel to apply first.</summary>
+public sealed record CharacterReplayWithRemodelRequest(long CharacterId, Character Character) : GameRequest;
+#endif
+
 public sealed record CharacterSelectionSuccess(Character Character);
 
 public enum CharacterState { NotConnected, InRolePlay, InFight, UnknownState }
@@ -216,7 +256,7 @@ public enum CharacterStatusStatus { Offline, Available, Idle, Afk, Private, Solo
 
 public sealed record CharacterToRemodelInformation(int MandatoryChangeMask, int PossibleChangeMask);
 
-public enum ChatChannel { General, Team, Guild, Alliance, Group, Trade, Recruitment, Noob, Admin, Private, Information, Fight, Promotional, Arena, Community, Unknown15, Unknown16, Unknown17, Unknown18, Unknown19 }
+public enum ChatChannel { General, Team, Guild, Alliance, Group, Trade, Recruitment, Noob, Admin, Unknown9, Private, Fight, Promotional, Arena, Community, Unknown15, Unknown16, Unknown17, Unknown18, Unknown19 }
 
 public sealed record ChatChannelMessageEvent(int? OriginServerId, string SenderPrefix, string Date, string SenderName, long SenderCharacterId, long SenderAccountId, string Content, ChatChannel Channel, bool FromAdmin, ChatLinks? Links = null) : GameEvent;
 
@@ -648,7 +688,7 @@ public sealed record FightMapInformationPositionCaseCoords(MapCoordinates Value)
 public sealed record FightPingsRequest() : GameRequest;
 
 public sealed record FightMark(IReadOnlyList<FightMarkedCell> Cells, int MarkId, int SpellLevel, int SpellId,
-    int MarkImpactCell, bool Active, long AuthorId, FightMarkType MarkType, Team Team, int Param1, int Param2, int Param3);
+    int MarkImpactCell, bool Active, long AuthorId, FightMarkType MarkType, Team Team, int Param1, int Param2, int Param3, int MarkDataId = 0);
 
 public sealed record FightMonsterInformation(int CreatureGrade, int MonsterGid, int CreatureLevel);
 
@@ -1126,6 +1166,19 @@ public sealed record ObjectAveragePricesEvent(IReadOnlyList<ObjectAveragePrice> 
 public sealed record ObjectAveragePricesRequest() : GameRequest;
 
 public sealed record ObjectDeleteRequest(ObjectUidWithQuantity Object) : GameRequest;
+
+#if !JONDO_MODERN_PROTOCOL
+/// <summary>An item dragged out of the bag onto the map. The 3.8 clients no longer have any of these messages.</summary>
+public sealed record ObjectDropRequest(ObjectUidWithQuantity Object) : GameRequest;
+
+public sealed record ObjectOnGround(int Gid, int CellId);
+
+public sealed record ObjectGroundAddedEvent(ObjectOnGround Object) : GameEvent;
+
+public sealed record ObjectGroundRemovedEvent(int CellId) : GameEvent;
+
+public sealed record ObjectsGroundListEvent(IReadOnlyList<ObjectOnGround> Objects) : GameEvent;
+#endif
 
 public sealed record ObjectDeletedEvent(int ObjectUid) : GameEvent;
 
@@ -1916,6 +1969,14 @@ public sealed record SpellPositions(IReadOnlyList<int> Positions);
 public sealed record SpellPreset(IReadOnlyDictionary<int, SpellPositions> SpellPositionsById);
 
 public sealed record SpouseStatusEvent(bool HasSpouse) : GameEvent;
+public sealed record SpouseInformationRequest() : GameRequest;
+public sealed record SpouseJoinRequest() : GameRequest;
+public sealed record SpouseFollowRequest(bool Enabled) : GameRequest;
+public sealed record CompassResetEvent(CompassType Type, CompassType SecondaryType = CompassType.Simple) : GameEvent;
+public sealed record SpouseOnlineInformation(int SubAreaId, bool Following, int PvpGrade, long MapId, bool InFight);
+public sealed record SpouseInformationEvent(Alignment Alignment, SpouseOnlineInformation? Online, string Name,
+    EntityLook Look, int BreedId, Gender Gender, long CharacterId, AllianceInformation? Alliance, int Level,
+    long AccountId, GuildInformation? Guild) : GameEvent;
 
 public sealed record StagingEvent(int Progression, int Intensity, int StagingId) : GameEvent;
 
@@ -1925,9 +1986,35 @@ public sealed record SurrenderStateEvent(bool HasSurrenderPopup, bool CanLeave) 
 
 public sealed record TagInformation(TagObjectData? TagObjectData, TagStorageData? TagStorageData);
 
+/// <summary>One item of the bag and the sorting box it goes into or comes out of.</summary>
+public sealed record TagObject(int ObjectUid, string TagStorageUuid);
+
 public sealed record TagObjectData(IReadOnlyList<int> TagObjectUuids);
 
+public sealed record TagObjectsAddRequest(IReadOnlyList<TagObject> TagObjects) : GameRequest;
+
+/// <summary>The items that went into the box; none is a refusal.</summary>
+public sealed record TagObjectsAddResponse(IReadOnlyList<int> ObjectUids) : GameResponse;
+
+public sealed record TagObjectsRemoveRequest(IReadOnlyList<TagObject> TagObjects) : GameRequest;
+
+/// <summary>The items that came out of the box; none is a refusal.</summary>
+public sealed record TagObjectsRemoveResponse(IReadOnlyList<int> ObjectUids) : GameResponse;
+
+public sealed record TagStorageCreateRequest(string Name, int Picto) : GameRequest;
+
+/// <summary>The new box; an empty uuid is a refusal, as in the two answers below.</summary>
+public sealed record TagStorageCreateResponse(string TagStorageUuid) : GameResponse;
+
 public sealed record TagStorageData(string TagStorageUuid, string Name, int Picto);
+
+public sealed record TagStorageDeleteRequest(string TagStorageUuid) : GameRequest;
+
+public sealed record TagStorageDeleteResponse(string TagStorageUuid) : GameResponse;
+
+public sealed record TagStorageUpdateRequest(TagStorageData? TagStorageData) : GameRequest;
+
+public sealed record TagStorageUpdateResponse(string TagStorageUuid) : GameResponse;
 
 public sealed record TagStoragesRefreshEvent(IReadOnlyList<TagInformation> TagInformation) : GameEvent;
 
@@ -2013,6 +2100,11 @@ public sealed record UpdateLifePointsEvent() : GameEvent;
 
 public sealed record CharacterLifeStatusEvent(CharacterLifeStatus State, long PhoenixMapId) : GameEvent;
 
+#if !JONDO_MODERN_PROTOCOL
+/// <summary>The character died for good: the client opens its «Vous êtes mort !» window.</summary>
+public sealed record GameOverEvent() : GameEvent;
+#endif
+
 public enum CharacterLifeStatus { AliveAndKicking, Tombstone, Phantom }
 
 public sealed record ContextRefreshEntityLookEvent(EntityLook? Look, long EntityId) : GameEvent;
@@ -2058,3 +2150,12 @@ public sealed record TaxCollectorLootInformation(int Pods, long ItemsKamasValue)
 public sealed record TaxCollectorOrderedSpell(int SpellLevelId, int SlotId);
 
 public enum TaxCollectorState { StateCollecting, StateWaitingForHelp, StateFighting }
+
+// Reviewed against the native 3.6.10.11 and 3.8.2.5 consumers. Unresolved
+// result codes and secondary bulletin data stay available in the raw payload.
+public sealed record EquipmentViewContentEvent(IReadOnlyList<ObjectItemInventory> Objects, long Kamas) : GameEvent;
+public sealed record InventoryObjectsModifiedEvent(IReadOnlyList<ObjectItemInventory> Objects) : GameEvent;
+public sealed record ContactRemovedEvent(bool Success, AccountTag? Contact) : GameEvent;
+public sealed record GuildBulletinEvent(SocialNoticeInformation? BulletinInfo) : GameEvent;
+public sealed record GuildContributionResultEvent(long Kamas, int ContributionLeft) : GameEvent;
+public sealed record GuildBulletinSetRequest(string Content) : GameRequest;

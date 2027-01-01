@@ -91,9 +91,9 @@ public sealed class QuestStateFlowTests
                 Assert.Equal(2249, followed.Quests[0].Details!.StepId);
                 Assert.False(followed.Quests[0].Details!.Objectives.Single(objective => objective.ObjectiveId == 9655).ObjectivePending);
                 Assert.True(followed.Quests[0].Details!.Objectives.Single(objective => objective.ObjectiveId == 9656).ObjectivePending);
-                // 9680 is done and 9685 is reached; the two fights side by side can both be won,
-                // and the return to the master waits for them.
-                Assert.Equal(new[] { 9680, 9685, 9720, 10121 }, journal.ActiveQuests[0].Details!.Objectives.Select(objective => objective.ObjectiveId));
+                // 9680 is done and 9685, Ganymed's welcome, is reached; the two fights side by side
+                // behind it wait for it, as they do to be won.
+                Assert.Equal(new[] { 9680, 9685 }, journal.ActiveQuests[0].Details!.Objectives.Select(objective => objective.ObjectiveId));
             }
             Assert.All(codec.Frames, frame => Assert.Null(frame.Uid));
             Assert.Equal(0, codec.Decodes);
@@ -153,7 +153,7 @@ public sealed class QuestStateFlowTests
             await QuestEngine.SendMarksAsync(own.Session, mapId).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(RecordingCodec.Token(1), await Read(own));
         }
-        var first = Assert.Single(Assert.IsType<NpcsMapQuestStatusUpdateEvent>(codec.Frames[0].Content).MapInformation);
+        var first = Assert.Single(Assert.IsType<NpcsMapQuestStatusUpdateEvent>(codec.Frames[0].Content).MapInformation, map => map.MapId == mapId);
         Assert.Equal(mapId, first.MapId);
         Npcs.Spawn recruiter;
         using (SessionContext.Push(own.Session)) recruiter = Assert.Single(Npcs.OnMap(mapId), npc => npc.NpcId == 735);

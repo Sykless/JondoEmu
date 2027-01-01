@@ -58,6 +58,38 @@ namespace Jondo.Unity.Tests.Combat
         }
 
         [Fact]
+        public async Task Only_the_36_hall_lists_running_arena_matches_and_secret_still_blocks_entry()
+        {
+            if (!Jondo.Unity.Protocol.Game.Wire.GameCodec.JondoVersion.StartsWith("3.6.", StringComparison.Ordinal)) return;
+            var fight = Running();
+            fight.Reglas = FightRules.Koliseo;
+            fight.KoliseoMode = 1;
+            var (owner, frames) = SessionOn(81788928);
+            var away = new SessionState { CharacterId = 9_100_003, MapId = Map };
+            Assert.True(Active.TryAdd(FightId, fight));
+            try
+            {
+                using var ambient = SessionContext.Push(GameSession.SinSocket());
+                Assert.NotNull(FightHandler.WhyNotWatch(fight, owner.State, true));
+                fight.StartFight();
+                Assert.Null(FightHandler.WhyNotWatch(fight, owner.State, true));
+                Assert.NotNull(FightHandler.WhyNotWatch(fight, away, false));
+                Assert.NotNull(FightHandler.WhyNotWatch(fight, away, true));
+                Assert.Empty(FightHandler.FightsOnMap(Map));
+                await Dispatch(owner, new MapRunningFightsRequest(), -10);
+                var list = Assert.IsType<MapRunningFightsResponse>(Assert.Single(frames).Content);
+                var row = Assert.Single(list.Fights, x => x.FightExternalInformation?.FightId == FightId);
+                Assert.Equal(ArenaType.TwoVsTwo, row.ArenaType);
+                frames.Clear();
+                await Dispatch(owner, new MapRunningFightDetailsRequest(unchecked((ushort)FightId)), -11);
+                Assert.IsType<MapRunningFightDetailsResponse>(Assert.Single(frames).Content);
+                fight.SetOption(FightInstance.Rojos, FightInstance.OptionSecret, true);
+                Assert.Equal("the fight takes no spectators", FightHandler.WhyNotWatch(fight, owner.State, true));
+            }
+            finally { Active.TryRemove(FightId, out _); }
+        }
+
+        [Fact]
         public async Task The_map_fight_list_uses_light_teams_and_the_signed_request_id()
         {
             var fight = Running();
@@ -187,6 +219,37 @@ namespace Jondo.Unity.Tests.Combat
             }
         }
 
+        /// <summary>
+        /// A sequence with nothing in it stops the client for good: whoever watched a fight saw one step and no more.
+        /// </summary>
+        [Fact]
+        public async Task A_sequence_that_brings_a_client_nothing_is_not_told_to_it()
+        {
+            var (session, frames) = SessionOn(Map + 62);
+            var blow = new GameActionFightEvent(-1, 98, new FightActionCaseLifePointsLost(new(-2, 5, 0, 0, null)));
+
+            // The inner one is empty for it, the outer one is not.
+            await session.SendAsync(new SequenceStartEvent(SequenceType.Move));
+            await session.SendAsync(new SequenceStartEvent(SequenceType.Triggered));
+            await session.SendAsync(new SequenceEndEvent(11, -1));
+            Assert.Empty(frames);
+            await session.SendAsync(blow);
+            await session.SendAsync(new SequenceEndEvent(12, -1));
+            Assert.Equal(new[] { typeof(SequenceStartEvent), typeof(GameActionFightEvent), typeof(SequenceEndEvent) },
+                frames.Select(frame => frame.Content.GetType()));
+            Assert.Equal(SequenceType.Move, ((SequenceStartEvent)frames[0].Content).SequenceType);
+            Assert.Equal(12, ((SequenceEndEvent)frames[2].Content).ActionId);
+            frames.Clear();
+
+            // Nothing at all: not a word. Its own fighter's is told as it is, for that client answers it.
+            await session.SendAsync(new SequenceStartEvent(SequenceType.Spell));
+            await session.SendAsync(new SequenceEndEvent(13, -1));
+            Assert.Empty(frames);
+            await session.SendAsync(new SequenceStartEvent(SequenceType.Spell));
+            await session.SendAsync(new SequenceEndEvent(14, session.CharacterId));
+            Assert.Equal(2, frames.Count);
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -206,14 +269,27 @@ namespace Jondo.Unity.Tests.Combat
             fight.PlayTwiceARound(monster.Id, 100);
             fight.NextTurn();
             fight.NextTurn();
+            monster.Power = 30;
+            void Power(int amount, int start, int end, bool pending = false) => monster.Buffs.Poner(new()
+            {
+                EffectId = 138, Caracteristica = 25, Quien = player.Id, Cuanto = amount, MaxStacks = -1,
+                EmpiezaEnRonda = start, CaducaEnRonda = end, Pendiente = pending,
+            }, fight.SiguienteEmbrujo);
+            Power(10, 1, 2);
+            Assert.Single(monster.Buffs.Barrer(fight.RoundNumber));
+            Power(150, 2, 4);
+            Power(20, 3, 5);
+            Power(40, 1, 4, pending: true);
+            monster.Escudar(200, 4);
+            Assert.Equal(0, monster.PasarPorElEscudo(70));
             // Keep the fallen summon in the roster; it must not occupy a cell or turn slot.
             var fallen = new Fighter { Id = -3, TeamId = 0, MonsterId = 495, IsMonster = true,
                 Invocador = player.Id, CellId = 222, MaxHP = 50, CurrentHP = 0 };
             fight.Azul.Add(fallen);
             player.Buffs.Poner(new() { EffectId = 950, Estado = 3793, Quien = monster.Id, EffectUid = 299043,
-                HechizoOrigen = 25188, NivelOrigen = 2, Critico = true, CaducaEnRonda = -1 }, () => 1);
-            player.Buffs.Poner(new() { EffectId = 952, Pendiente = true }, () => 2);
-            fallen.Buffs.Poner(new() { EffectId = 950, Estado = 10 }, () => 3);
+                HechizoOrigen = 25188, NivelOrigen = 2, Critico = true, CaducaEnRonda = -1 }, fight.SiguienteEmbrujo);
+            player.Buffs.Poner(new() { EffectId = 952, Pendiente = true }, fight.SiguienteEmbrujo);
+            fallen.Buffs.Poner(new() { EffectId = 950, Estado = 10 }, fight.SiguienteEmbrujo);
             if (byPlayer)
                 fight.LastAnnouncedTurn = new(monster.Id, 0, fight.RoundNumber, 1000, DateTime.UtcNow, Carried: 41);
 
@@ -259,10 +335,19 @@ namespace Jondo.Unity.Tests.Combat
 
                 var sync = Assert.IsType<FightSynchronizeEvent>(board[7]).Fighters;
                 Assert.Equal(new[] { monster.Id, player.Id, fallen.Id }, sync.Select(actor => actor.ActorId));
+                var shown = Assert.Single(board.OfType<FightFighterShowEvent>(), e => e.Information.ActorId == monster.Id);
+                foreach (var actor in new[] { shown.Information, sync[0] })
+                {
+                    var rows = Assert.IsType<ActorInformationCaseFightActor>(actor.ActorInformation!.ActorCase)
+                        .Value.FightCharacteristics.Characteristics;
+                    long Total(int id) => Assert.IsType<CharacterCharacteristicCaseValue>(
+                        Assert.Single(rows, r => r.CharacteristicId == id).CharacteristicCase).Value.Total;
+                    Assert.Equal(180, Total(25));
+                    Assert.Equal(130, Total(96));
+                    Assert.Equal(-62, Total(97));
+                }
                 var creature = Assert.IsType<ActorInformationCaseFightActor>(sync[0].ActorInformation!.ActorCase).Value;
                 Assert.Equal(3, creature.Wave);
-                Assert.Equal(-62, Assert.IsType<CharacterCharacteristicCaseValue>(creature.FightCharacteristics.Characteristics
-                    .Single(stat => stat.CharacteristicId == 97).CharacteristicCase).Value.Total);
                 var summon = Assert.IsType<ActorInformationCaseFightActor>(sync[2].ActorInformation!.ActorCase).Value;
                 Assert.False(summon.SpawnInformation.Alive);
                 Assert.Equal(Team.Challenger, summon.SpawnInformation.Team);
@@ -282,7 +367,9 @@ namespace Jondo.Unity.Tests.Combat
                     Assert.Equal(41, turn.RemainingDeciseconds);
                     Assert.InRange(turn.TurnTimeOverrideDeciseconds!.Value, 1, 1041);
                 }
-                var effect = Assert.Single(Assert.Single(board.OfType<FightEffectsRefreshEvent>()).Effects);
+                var effects = Assert.Single(board.OfType<FightEffectsRefreshEvent>()).Effects;
+                Assert.Equal(2, effects.Count);
+                var effect = Assert.Single(effects, row => row.ActionId == 950);
                 Assert.Equal(monster.Id, effect.SourceId);
                 Assert.Equal(950, effect.ActionId);
                 Assert.Equal(player.Id, effect.Effect.TargetId);

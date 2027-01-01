@@ -28,6 +28,13 @@ namespace Jondo.Unity.World.Quests
         public bool IncludesObjective(int id)
             => QuestId switch
             {
+                // A simulation displays its assigned guardian and the return to its Tiwabbit.
+                2103 when Seed is >= 15508 and <= 15534 or 15709 or 15710 or >= 19102 and <= 19106 => id == Seed || id == 15535,
+                2104 when Seed is >= 15361 and <= 15387 or 15711 or >= 19096 and <= 19101 => id == Seed || id == 15388,
+                2105 when Seed is >= 15478 and <= 15504 or 15712 or 15713 or >= 19091 and <= 19095 => id == Seed || id == 15505,
+                // Lired's note points to one of four sculptors, each with a matching
+                // bouquet, drink and local workbench. Keep that choice on reconnect.
+                2108 when id is >= 15644 and <= 15663 => (id - 15644) / 5 == (Seed & 3),
                 // Sbab accepts either delivery. The handed-in one persists across reconnects.
                 399 when id == 9713 => !Done.Contains(9714),
                 399 when id == 9714 => !Done.Contains(9713),
@@ -172,8 +179,12 @@ namespace Jondo.Unity.World.Quests
             _count = count;
         }
 
-        /// <summary>The server's time, which a test can set to see a day or a week go by.</summary>
-        public static Func<DateTime> Clock { get; set; } = () => DateTime.Now;
+        /// <summary>
+        /// The server's time, which a test can set to see a day or a week go by. Moved by
+        /// <see cref="QuestCriterion.ClockShift"/> like the clock the criteria read, so the test
+        /// harness can also let the days between two quests pass.
+        /// </summary>
+        public static Func<DateTime> Clock { get; set; } = () => DateTime.Now + QuestCriterion.ClockShift;
 
         /// <summary>Where a started run's <see cref="QuestRun.Seed"/> comes from; a test can fix it.</summary>
         public static Func<int> SeedSource { get; set; } = () => Random.Shared.Next(1, int.MaxValue);
@@ -222,7 +233,8 @@ namespace Jondo.Unity.World.Quests
                 if (step == null) continue;
                 foreach (var objective in step.Objectives)
                 {
-                    if (objective.Id == objectiveId) return true;
+                    if (objective.Id == objectiveId)
+                        return run.QuestId is not (2103 or 2104 or 2105 or 2108) || run.IncludesObjective(objectiveId);
                 }
             }
             return false;
@@ -246,14 +258,40 @@ namespace Jondo.Unity.World.Quests
             return true;
         }
 
+        [ThreadStatic] private static (QuestLog Log, HashSet<int> Undone)? _rewound;
+
+        /// <summary>
+        /// The journal as it was when that objective was in hand, until it is given back: the later ones
+        /// of its step read as not done, whatever was ticked ahead of it. For the one who still has to
+        /// be asked about it (Server.Managers.QuestHoles): what is really done is not touched, and no
+        /// await may come in between.
+        /// </summary>
+        public IDisposable RewoundTo(int objectiveId)
+        {
+            var before = _rewound;
+            var later = _book.Step(_book.Objective(objectiveId)?.StepId ?? 0)?.Objectives
+                .SkipWhile(o => o.Id != objectiveId).Select(o => o.Id).ToHashSet() ?? new HashSet<int>();
+            _rewound = (this, later);
+            return new Rewind(before);
+        }
+
+        private sealed class Rewind : IDisposable
+        {
+            private readonly (QuestLog, HashSet<int>)? _before;
+            public Rewind((QuestLog, HashSet<int>)? before) => _before = before;
+            public void Dispose() => _rewound = _before;
+        }
+
         public bool ObjectiveDone(int objectiveId)
         {
-            foreach (var run in _runs.Values)
-            {
-                if (run.Done.Contains(objectiveId)) return true;
-                if (Passed(run, objectiveId)) return true;
-            }
+            if (_rewound is { } held && ReferenceEquals(held.Log, this) && held.Undone.Contains(objectiveId)) return false;
 
+            // An objective belongs to one quest. Going through every one the character has done, objective by
+            // objective, was most of what a veteran's map took to draw: each «Qo» of each placement and reply.
+            if (_book.Step(_book.Objective(objectiveId)?.StepId ?? 0) is { } step)
+                return _runs.TryGetValue(step.QuestId, out var own) && (own.Done.Contains(objectiveId) || Passed(own, objectiveId));
+            foreach (var run in _runs.Values)
+                if (run.Done.Contains(objectiveId)) return true;
             return false;
         }
 

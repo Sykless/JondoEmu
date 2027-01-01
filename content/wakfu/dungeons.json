@@ -1,0 +1,213 @@
+{
+  // The rooms of the dungeons and their doors are in the client's own maps. These are cells where one could walk around
+  // a closed door: they are closed with it.
+  "gaps": [
+    // Piou Lahoupe: openings along the two gated partitions, then the shortcuts into the royal pen.
+    { "world": 311, "cells": [
+      [24, -3], [24, 3], [24, 8], [24, 9], [24, 17], [24, 19],
+      [10, 5], [11, 5], [12, 5], [20, 5], [21, 5], [22, 5],
+      [18, 21], [19, 21], [21, 21], [22, 21]
+    ] },
+    { "world": 1372, "cells": [[28, -51]] },
+    { "world": 1416, "cells": [[-16, 19]] }
+  ],
+  // The Nox Machine: its list has Nox himself, but the quests and the hunts of that level name Protozetime as its boss.
+  "bosses": [
+    { "world": 1418, "boss": 5650 }
+  ],
+  // Where a boss waits, when the far end of its room is not it. Rushu: in the scene of the client that brings him in (2479, 21697) he leaps down from the
+  // ledge of his throne to this cell, and the fight is there; the far end of his room is that ledge, where nobody sees him.
+  "stands": [
+    { "world": 1332, "x": -49, "y": 7 }
+  ],
+  // Wagnar's Castle: "To gain access to the next room, all players must stay alive", in the client's texts and in its scene 1349, which says it when each fight
+  // begins and tells afterwards whether it was so. The Neo one has the same, which is ours.
+  "allAlive": [
+    { "world": 330, "scene": 1349, "asks": [10152, 10153], "kept": [10184, 10185], "broken": [10181, 10182] },
+    { "world": 1452, "scene": 1349, "asks": [10152, 10153], "kept": [10184, 10185], "broken": [10181, 10182] }
+  ],
+  // What goes along the edge of the fights: one of the client's areas of that kind (BATTLEGROUND_BORDER, 103 of them). What each one does and how it looks is
+  // in the client, which does not say where each is. That was found in three ways: by what the area names (states, monsters and other areas that only those of
+  // one dungeon use, or the very name of the dungeon), and by what players have written down of the edges of each dungeon (https://methodwakfu.com and
+  // https://wakfu.guide). One number is for all the rooms; otherwise they go in order, that of the boss last. The Neo dungeons have those of the old one, which is ours.
+  // What lies on the ground in the fight with a boss from the first turn on. Vampyro's spell Vampyrmortis and his states look for the "Lowered Platform" (area 314), which
+  // no spell lays; the client's maps have one raised slab in each of the two rooms, with a trigger of the map on it, and that is where it goes.
+  // The Soft Oak's spell 6666 brings the Polters out of the cells where there is an area 1391, that no spell lays either: one turn a "Rift" (1392) shows where, and
+  // the next one the Polter is there. The client says nothing of where they are, so these cells are ours: about ten steps from the trunk, on its open side.
+  // Rushu's vestiges: his scene turns each mark (area 1675) into one of the sixteen (Fights/Contest.cs), and no map says where the marks are. How many is by the
+  // sixteen there are and the four that he takes every five rounds, four times; the cells are ours, spread evenly over the ground of his fight.
+  "laid": [
+    { "world": 1332, "area": 1675, "x": -47, "y": 1 },
+    { "world": 1332, "area": 1675, "x": -43, "y": 1 },
+    { "world": 1332, "area": 1675, "x": -39, "y": 1 },
+    { "world": 1332, "area": 1675, "x": -35, "y": 1 },
+    { "world": 1332, "area": 1675, "x": -47, "y": 6 },
+    { "world": 1332, "area": 1675, "x": -43, "y": 6 },
+    { "world": 1332, "area": 1675, "x": -39, "y": 6 },
+    { "world": 1332, "area": 1675, "x": -35, "y": 6 },
+    { "world": 1332, "area": 1675, "x": -47, "y": 11 },
+    { "world": 1332, "area": 1675, "x": -43, "y": 11 },
+    { "world": 1332, "area": 1675, "x": -39, "y": 11 },
+    { "world": 1332, "area": 1675, "x": -35, "y": 11 },
+    { "world": 1332, "area": 1675, "x": -47, "y": 15 },
+    { "world": 1332, "area": 1675, "x": -43, "y": 15 },
+    { "world": 1332, "area": 1675, "x": -39, "y": 15 },
+    { "world": 1332, "area": 1675, "x": -35, "y": 15 },
+    { "world": 202, "area": 1391, "x": 0, "y": -45 },
+    { "world": 202, "area": 1391, "x": 0, "y": -41 },
+    { "world": 202, "area": 1391, "x": -3, "y": -39 },
+    { "world": 202, "area": 1391, "x": -6, "y": -37 },
+    { "world": 202, "area": 1391, "x": -9, "y": -35 },
+    { "world": 202, "area": 1391, "x": -12, "y": -36 },
+    { "world": 330, "area": 314, "x": 0, "y": -123 },
+    { "world": 1452, "area": 314, "x": 11, "y": -114 }
+  ],
+  "borders": [
+    // By the states, the areas or the monsters they name.
+    { "world": 358, "rooms": [364] },                                  // Moowolf's Lair: Lunar Crescent
+    { "world": 365, "rooms": [362] },                                  // Gobbalrog's Lair: Meteor
+    { "world": 483, "rooms": [501] },                                  // Trool Academy: Strings
+    { "world": 493, "rooms": [1339, 1342] },                           // Royal Pasturizer: Old Dungheap, and the one of its boss
+    { "world": 1450, "rooms": [1339, 1342] },
+    { "world": 510, "rooms": [1749] },                                 // Hagen Daz's Pot: Polar Ice
+    { "world": 516, "rooms": [495] },                                  // Frozen Tower: Energy Charge
+    { "world": 518, "rooms": [479] },                                  // YeCh'Ti'Wawa: Black Ice
+    { "world": 545, "rooms": [508] },                                  // Dragon Pig's Den: Provocation
+    { "world": 548, "rooms": [525] },                                  // Mussly Hammam: Bilbiweed
+    { "world": 549, "rooms": [513] },                                  // Dancehall Arena: Choreography
+    { "world": 912, "rooms": [1317] },                                 // Snapper Dungeon: Clear Water
+    { "world": 1079, "rooms": [1106] },                                // Villainy Vineyards: Staining Red
+    { "world": 1395, "rooms": [1834] },                                // Sandyoptera Mother-Hive: Everlasting Myotoxin, in the guides too
+    // By their name, that of the dungeon or of its boss.
+    { "world": 448, "rooms": [406] },                                  // Hushquarters: Whispering Falls
+    { "world": 517, "rooms": [477] },                                  // The Horned Glacier
+    { "world": 559, "rooms": [583] },                                  // Jelly Dungeon: Jellichance
+    { "world": 704, "rooms": [581] },                                  // Supervillains' Lair: Villainy
+    { "world": 1056, "rooms": [1085] },                                // Top of Giant Totem, of Sham Moon: Moon Crescent
+    { "world": 1127, "rooms": [431] },                                 // Whirlway Station: Whirlaway
+    { "world": 1257, "rooms": [1434] },                                // Blightopard Canyon: Blightozone
+    // By the players, and only one area of the client does what they tell.
+    { "world": 153, "rooms": [928] },                                  // Cro-Cave: two levels of the armour of the wind
+    { "world": 330, "rooms": [319, 318] },                             // Wagnar's Castle: ghouls, and one time in three death
+    { "world": 1452, "rooms": [319, 318] },
+    { "world": 467, "rooms": [422, 1747] },                            // Selachiis: bleeding, and wakfu for the boss
+    { "world": 477, "rooms": [511] },                                  // Rattagain: Orvalus Root Beer (the client has what it did switched off)
+    { "world": 716, "rooms": [624] },                                  // Bwork Dungeon: an artifact
+    { "world": 901, "rooms": [1122] },                                 // Raised Vault: four levels less of Putrefaction
+    { "world": 902, "rooms": [1117] },                                 // Larventura: Poisoning
+    { "world": 917, "rooms": [883, 882] },                             // Robowl: the deadly vortex is of the boss; that of the rooms goes by its place in the client's table
+    { "world": 955, "rooms": [1770] },                                 // Grand Orrok: Toaxin
+    { "world": 1130, "rooms": [1195] },                                // Badgeroxes: the monsters become enraged
+    { "world": 1131, "rooms": [1196] },                                // Or'Hodruin: fire, and a level of the Eternal Flame
+    { "world": 1204, "rooms": [1297] },                                // Mineral Tower of 186: the crystals go one step on
+    { "world": 1249, "rooms": [1251] },                                // Jolly Riktus: the Badskins shoot
+    { "world": 1268, "rooms": [1465] },                                // Arachnees: Tangled
+    { "world": 1283, "rooms": [467] },                                 // Tundrazors: Freezing
+    { "world": 1416, "rooms": [1931] },                                // Ferociraptors: a tenth of the health, in fire
+    // By the players, and which one of those that do the same is ours: 46 or 194 (two movement points), 1882 or 1207 (action points from one side to the other).
+    { "world": 311, "rooms": [46] },
+    { "world": 1460, "rooms": [46] },
+    { "world": 1086, "rooms": [46] },
+    { "world": 1459, "rooms": [46] },
+    { "world": 1087, "rooms": [194] },                                 // the Tofus: Quicksand, by its name; the others here have Mud
+    { "world": 1091, "rooms": [46] },
+    { "world": 1159, "rooms": [46] },
+    { "world": 1394, "rooms": [46] },
+    { "world": 1419, "rooms": [46] },
+    { "world": 1224, "rooms": [423, 46, 423, 46, 423, 0] },            // Crackler Dungeon: stones outside, mud in the mine; nothing is told of the boss
+    { "world": 154, "rooms": [44] },                                   // a wakfu point: Miss Ugly Tower, Mollusky, Gerbeans and Starvannah
+    { "world": 466, "rooms": [44] },
+    { "world": 1270, "rooms": [44] },
+    { "world": 1422, "rooms": [44] },
+    { "world": 1369, "rooms": [48] },                                  // Octopus Crew: four action points
+    { "world": 1372, "rooms": [1882] },
+    { "world": 1415, "rooms": [1882] },
+    { "world": 1418, "rooms": [1882, 0] }                              // Nox Machine: told of the first room alone
+  ],
+  // In the open the edge is that of the family of the monsters, wherever they are, as players of the game tell; the client has nowhere which one it is. A family has
+  // that of its own dungeon, above; these have none there, or are too few in it. A family that is in neither has none: we do not know it.
+  "families": [
+    { "family": 110, "area": 1117 },                                   // Nanny Larva: that of the larvae
+    { "family": 453, "area": 406 },                                    // the other Whisperers
+    { "family": 521, "area": 477 },                                    // Brrrblis with the Lurgi
+    { "family": 533, "area": 513 },                                    // the other Bilbiboyz
+    { "family": 536, "area": 513 },
+    { "family": 540, "area": 513 },
+    { "family": 982, "area": 46 },                                     // Mine Cracklers: mud, as in the mine of their dungeon
+    { "family": 561, "area": 596 },                                    // Zwombbits: Wotten Cawwot gives a state that only they have (2016)
+    { "family": 562, "area": 596 },
+    // By the way it is spelt, that of the Wabbits; which of the two is of the Guawds is ours.
+    { "family": 553, "area": 585 },
+    { "family": 554, "area": 585 },
+    { "family": 557, "area": 586 }
+  ],
+  // Who waits in each room, in the order in which one gets to them, the boss's group last. The client only says who is in each dungeon; how many of
+  // each kind stand together is what players of the game have written down (https://wakfu.wiki.gg/wiki/Dungeon and https://methodwakfu.com/donjons/, only the numbers).
+  // A room not in this list has a group drawn by lot, as before. The Neo dungeons have those of the old one, which is ours.
+  "groups": [
+    // The Soft Oak is its trunk and its two arms: his curse goes from one of the three to another as its armor is broken (state 5775 asks for them by number), the
+    // arms have no turn of their own, and https://wakfu.guide tells of nobody else but the Polters that come. An empty room has whoever comes by lot.
+    { "world": 202, "rooms": [[], [], [4874, 4875, 4876]] },
+    { "world": 1454, "rooms": [[], [], [5800, 5801, 5802]] },
+    { "world": 153, "rooms": [[1152, 1152, 1152, 1153, 1153, 1155, 1155], [1153, 1153, 1155, 1155, 1155, 1155], [3696, 1152, 1152, 1153, 1153, 1155, 1155, 1155]] },
+    { "world": 165, "rooms": [[4915, 4915, 4916, 4916, 4916, 4917, 4917], [4915, 4915, 4915, 4916, 4916, 4917, 4917, 4917], [4918, 4915, 4915, 4916, 4916, 4917, 4917, 4917]] },
+    { "world": 295, "rooms": [[4728, 4728, 4729, 4729, 4730, 4730], [4728, 4728, 4729, 4729, 4729, 4730, 4730], [4728, 4728, 4729, 4729, 4729, 4730, 4730, 4730], [4731, 4728, 4728, 4729, 4729, 4730, 4730, 4730]] },
+    { "world": 311, "rooms": [[88, 90, 87, 271, 272], [272, 272, 87, 88, 271, 90], [1187, 272, 272, 87, 88, 271, 90]] },
+    { "world": 325, "rooms": [[1777, 1777, 1777, 1778, 1778, 1779, 1779], [1786]] },
+    { "world": 330, "rooms": [[1827, 1827, 1827, 1827, 1827, 1827, 1827], [1825, 1825, 1825, 1825, 1827, 1828, 1828, 1828], [1836, 1827, 1827, 1827, 1827, 1827, 1827]] },
+    { "world": 466, "rooms": [[4239, 4239, 4237, 4237, 4238, 4238, 4238], [4239, 4239, 4239, 4237, 4237, 4237, 4238, 4238], [4240, 4239, 4239, 4239, 4237, 4237, 4238, 4238]] },
+    { "world": 467, "rooms": [[4241, 4241, 4242, 4242, 4242, 4243, 4243], [4241, 4241, 4242, 4242, 4242, 4243, 4243, 4243], [4244, 4241, 4241, 4241, 4242, 4242, 4243, 4243]] },
+    { "world": 477, "rooms": [[1787, 1787, 1787, 1789, 1789, 1789, 1790, 1790, 1790], [2313, 1787, 1787, 1789, 1789, 1790, 1790, 1790]] },
+    { "world": 493, "rooms": [[4755, 4756, 4756, 4756, 4757, 4757], [4755, 4755, 4756, 4756, 4756, 4757, 4757], [4758, 4755, 4755, 4756, 4756, 4757, 4757]] },
+    { "world": 496, "rooms": [[4749, 4749, 4749, 4750, 4750, 4751], [4749, 4749, 4749, 4749, 4750, 4750, 4751, 4751], [4754, 4749, 4749, 4750, 4750, 4750, 4751, 4751]] },
+    { "world": 510, "rooms": [[2339, 2339, 2340, 2340, 2340, 2341, 2341], [2339, 2339, 2340, 2340, 2340, 2341, 2341, 2342], [2343, 2339, 2340, 2341, 2342]] },
+    { "world": 515, "rooms": [[2344, 2344, 2345, 2345, 2345, 2346, 2346, 2347], [2348, 2344, 2344, 2345, 2346, 2346, 2347, 2347]] },
+    { "world": 516, "rooms": [[2350, 2350, 2351, 2351, 2352, 2352, 2353], [2350, 2350, 2351, 2351, 2352, 2352, 2353, 2353], [2354, 2350, 2351, 2351, 2352, 2352, 2353, 2353]] },
+    { "world": 517, "rooms": [[2359, 2359, 2360, 2360, 2361, 2361, 2362], [2363, 2359, 2359, 2359, 2359, 2361, 2361, 2362]] },
+    { "world": 518, "rooms": [[2364, 2364, 2365, 2365, 2366, 2366, 2367, 2367], [2368, 2364, 2364, 2365, 2365, 2366, 2367, 2367]] },
+    { "world": 548, "rooms": [[2460, 2460, 2462, 2463, 2463, 2461], [2460, 2460, 2460, 2462, 2462, 2463, 2463], [2464, 2460, 2460, 2462, 2462, 2463, 2461, 2461]] },
+    { "world": 549, "rooms": [[2465, 2465, 2466, 2466, 2467, 2467, 2468], [2465, 2465, 2466, 2466, 2467, 2467, 2468, 2468], [2469, 2465, 2466, 2466, 2467, 2467, 2468, 2468]] },
+    { "world": 559, "rooms": [[1339, 1340, 1341, 1341, 1358, 1358], [1339, 1339, 1340, 1340, 1341, 1341, 1358], [1345, 1339, 1339, 1340, 1341, 1341, 1358, 1358]] },
+    { "world": 712, "rooms": [[2765, 2765, 2766, 2766, 2764, 2764, 2767], [2768, 2765, 2766, 2764, 2764]] },
+    { "world": 716, "rooms": [[2770, 2770, 2771, 2771, 2771, 2772, 2772], [2770, 2770, 2771, 2771, 2772, 2772, 2772, 2773], [2774, 2770, 2770, 2771, 2772, 2772, 2772, 2773]] },
+    { "world": 806, "rooms": [[2973, 2974, 2974, 2975, 2975, 2988, 2988, 2988], [2977, 2973, 2974, 2974, 2975, 2988, 2988]] },
+    { "world": 854, "rooms": [[3090, 3091, 3091, 3092, 3092, 3093, 3093], [3094, 3090, 3091, 3092, 3092, 3093, 3093]] },
+    { "world": 901, "rooms": [[3212, 3212, 3214, 3214, 3214, 3215], [3212, 3212, 3214, 3214, 3215, 3215], [3216, 3212, 3212, 3214, 3214, 3215]] },
+    { "world": 909, "rooms": [[4909, 4909, 4911, 4911, 4911, 4912, 4912], [4909, 4909, 4909, 4911, 4911, 4912, 4912, 4912], [4913, 4909, 4909, 4909, 4911, 4911, 4912, 4912]] },
+    { "world": 911, "rooms": [[4760, 4760, 4761, 4762, 4766, 4766], [4760, 4760, 4761, 4761, 4762, 4766, 4766], [4763, 4760, 4761, 4761, 4762, 4762, 4766, 4766]] },
+    { "world": 955, "rooms": [[3568, 3568, 3568, 3571, 3571, 3573, 3573], [3587, 3568, 3568, 3568, 3571, 3571, 3573, 3573]] },
+    { "world": 965, "rooms": [[3732, 3732, 3733, 3733, 3734, 3734], [3732, 3732, 3733, 3733, 3733, 3734, 3734], [3735, 3732, 3732, 3732, 3734, 3734, 3734]] },
+    { "world": 1086, "rooms": [[39, 2, 1, 41], [39, 1, 41, 41, 3, 3], [44, 1, 41, 41, 3, 3]] },
+    { "world": 1087, "rooms": [[4, 5, 6, 6, 704], [4, 5, 6, 6, 704, 704], [1259, 4, 5, 5, 704, 704]] },
+    { "world": 1091, "rooms": [[4077, 4076, 4079, 4079, 4078], [4077, 4077, 4076, 4076, 4079, 4078], [4107, 4077, 4076, 4076, 4079, 4078, 4078]] },
+    { "world": 1126, "rooms": [[4246, 4246, 4246, 4247, 4247, 4247, 4248, 4248], [4251, 4246, 4246, 4247, 4247, 4248, 4248, 4248]] },
+    { "world": 1159, "rooms": [[4651, 4649, 4648, 4650]] },
+    { "world": 1224, "rooms": [[4511, 4511, 4510, 4512, 4512, 4512], [4879, 4879, 4880, 4880, 4880, 4878], [4511, 4511, 4510, 4510, 4512, 4512, 4512], [4879, 4879, 4879, 4878, 4878, 4878, 4880], [4511, 4511, 4511, 4510, 4510, 4512, 4512, 4512], [4519, 4512, 4512, 4511, 4511, 4510, 4510]] },
+    { "world": 1249, "rooms": [[1166, 1166, 1167, 1168, 1168, 1169], [1166, 1166, 1167, 1167, 1168, 1168, 1169, 1169], [4520]] },
+    { "world": 1266, "rooms": [[5111, 5111, 5112, 5112, 5113, 5113], [5111, 5111, 5111, 5112, 5112, 5113, 5113], [5111, 5111, 5111, 5112, 5112, 5113, 5113, 5113], [5114, 5111, 5111, 5112, 5112, 5113, 5113, 5113]] },
+    { "world": 1268, "rooms": [[5104, 5104, 5105, 5105, 5106, 5106], [5104, 5104, 5105, 5105, 5105, 5106, 5106, 5106], [5107, 5104, 5104, 5105, 5105, 5105, 5106, 5106]] },
+    { "world": 1296, "rooms": [[5239, 5239, 5238, 5238, 5238, 5240, 5240, 5240], [5241, 5239, 5239, 5238, 5238, 5238, 5240, 5240]] },
+    { "world": 1369, "rooms": [[5374, 5374, 5374, 5375, 5375, 5373, 5373], [5376, 5374, 5374, 5375, 5375, 5375, 5373, 5373]] },
+    { "world": 1371, "rooms": [[5385, 5385, 5386, 5386, 5387, 5387, 5387], [5385, 5385, 5385, 5386, 5386, 5386, 5387, 5387], [5388, 5385, 5385, 5385, 5386, 5386, 5387, 5387]] },
+    { "world": 1372, "rooms": [[5381, 5381, 5379, 5379, 5379, 5380, 5380], [5381, 5381, 5379, 5379, 5379, 5380, 5380, 5380], [5382, 5380, 5380, 5379, 5379, 5381, 5381, 5381]] },
+    { "world": 1373, "rooms": [[5397, 5397, 5398, 5398, 5398, 5399, 5399], [5397, 5397, 5398, 5398, 5398, 5399, 5399], [5397, 5397, 5397, 5398, 5398, 5399, 5399], [5400, 5397, 5397, 5398, 5398, 5398, 5399, 5399]] },
+    { "world": 1416, "rooms": [[5623, 5623, 5623, 5624, 5624, 5624, 5625, 5625], [5626, 5623, 5623, 5623, 5624, 5624, 5625, 5625]] },
+    { "world": 1493, "rooms": [[5925, 5925, 5927, 5927, 5934, 5934, 5926, 5926], [5928, 5925, 5927, 5927, 5934, 5934, 5926, 5926]] },
+    { "world": 1450, "rooms": [[4755, 4756, 4756, 4756, 4757, 4757], [4755, 4755, 4756, 4756, 4756, 4757, 4757], [5793, 4755, 4755, 4756, 4756, 4757, 4757]] },
+    { "world": 1452, "rooms": [[1827, 1827, 1827, 1827, 1827, 1827, 1827], [1825, 1825, 1825, 1825, 1827, 1828, 1828, 1828], [5796, 1827, 1827, 1827, 1827, 1827, 1827]] },
+    { "world": 1455, "rooms": [[5385, 5385, 5386, 5386, 5387, 5387, 5387], [5385, 5385, 5385, 5386, 5386, 5386, 5387, 5387], [5794, 5385, 5385, 5385, 5386, 5386, 5387, 5387]] },
+    { "world": 1456, "rooms": [[2344, 2344, 2345, 2345, 2345, 2346, 2346, 2347], [5799, 2344, 2344, 2345, 2346, 2346, 2347, 2347]] },
+    { "world": 1458, "rooms": [[4760, 4760, 4761, 4762, 4766, 4766], [4760, 4760, 4761, 4761, 4762, 4766, 4766], [5795, 4760, 4761, 4761, 4762, 4762, 4766, 4766]] },
+    { "world": 1459, "rooms": [[39, 2, 1, 41], [39, 1, 41, 41, 3, 3], [5791, 1, 41, 41, 3, 3]] },
+    { "world": 1460, "rooms": [[88, 90, 87, 271, 272], [272, 272, 87, 88, 271, 90], [5792, 272, 272, 87, 88, 271, 90]] }
+  ],
+  // The Sureberry Fields: seven in each room, never the same ones; the boss has seven with it.
+  "drawn": [
+    { "world": 910, "rooms": [[94, 95, 135, 1274, 1275], [94, 95, 135, 1274, 1275, 4544], [94, 95, 135, 1274, 1275, 4544]], "size": 7 }
+  ],
+  // The Celestial Prairies of the Ochre season: the client has the map, its doors, its key (33075) and the dates it is open, but no
+  // row for it among the dungeons. Who is in it goes by its quests ("Defeat the Celestial Gobball in the dungeon") and by their family (1160).
+  "unlisted": [
+    { "id": 9146, "level": 51, "entry": 235, "world": 146, "rooms": 4, "monsters": [5890, 5895, 5896, 5897, 5898, 5899, 5891] }
+  ]
+}

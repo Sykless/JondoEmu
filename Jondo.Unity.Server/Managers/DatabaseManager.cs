@@ -1,4 +1,5 @@
-﻿using Jondo.Unity.Launcher;
+using Jondo.Unity.Core;
+using Jondo.Unity.Launcher;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -18,7 +19,11 @@ namespace Jondo.Unity.Server
         public static readonly string WorldConnectionString = Paths.WorldConnectionString;
 
         public static void Initialize()
+            => Initialize(null);
+
+        internal static void Initialize(MapManager.CellPreload? cells)
         {
+            var timing = StartupTimings.Begin("db");
             _ = DefaultServerId;
             Console.WriteLine("[SQLite] Initializing databases...");
 
@@ -72,10 +77,14 @@ namespace Jondo.Unity.Server
             }
 
             // 2. And only now the backup, with both databases sound and before a single migration.
-            DatabaseBackups.CreateBeforeMigration();
+            timing?.Mark("world_check_and_repair");
+            if (cells == null) DatabaseBackups.CreateBeforeMigration();
+            else cells.DuringBackup(() => DatabaseBackups.CreateBeforeMigration());
+            timing?.Mark("backup");
 
             // 3. Initialize auth.db
             EnsureAuthDatabase();
+            timing?.Mark("auth");
 
             using (var worldConnection = new SqliteConnection(WorldConnectionString))
             {
@@ -213,7 +222,7 @@ namespace Jondo.Unity.Server
                     // Already exists.
                 }
 
-                SeedServers(worldConnection, DefaultServerId);
+                SeedServers(worldConnection, DefaultServerId, EpicMode.Enabled);
 
                 // Migration: last connection, shown per server on the character list.
                 try
@@ -356,9 +365,8 @@ namespace Jondo.Unity.Server
                 ";
                 createSpellChoices.ExecuteNonQuery();
 
-                // Each profession's experience. It is what the catalogue's comment had been promising
-                // for a while: the character's profession levels go apart from the catalogue, which is
-                // the client's and does not change.
+                // Legacy per-character profession table kept for migration/rollback; authoritative
+                // progress lives in AccountJobs keyed by (AccountId, ServerId, JobId).
                 var createJobs = worldConnection.CreateCommand();
                 createJobs.CommandText = @"
                     CREATE TABLE IF NOT EXISTS CharacterJobs (
@@ -366,6 +374,13 @@ namespace Jondo.Unity.Server
                         JobId INTEGER NOT NULL,
                         Experience INTEGER NOT NULL DEFAULT 0,
                         PRIMARY KEY (CharacterId, JobId)
+                    );
+                    CREATE TABLE IF NOT EXISTS AccountJobs (
+                        AccountId INTEGER NOT NULL,
+                        ServerId INTEGER NOT NULL,
+                        JobId INTEGER NOT NULL,
+                        Experience INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (AccountId, ServerId, JobId)
                     );
                 ";
                 createJobs.ExecuteNonQuery();
@@ -396,6 +411,8 @@ namespace Jondo.Unity.Server
                     );
                 ";
                 createDream.ExecuteNonQuery();
+
+                Marriages.Initialize(worldConnection);
 
                 // The dungeon challenges already achieved. They carry an achievement, and an achievement
                 // is done ONCE: once the challenge is met, it is never offered to that character again.
@@ -513,6 +530,7 @@ namespace Jondo.Unity.Server
                     );
                 ";
                 createSpellBarLevel.ExecuteNonQuery();
+                timing?.Mark("world_schema");
 
                 // The weapon is saved on the bar now; the bars saved without it get it once.
                 if (WeaponOnSpellBarMigration.Apply(worldConnection))
@@ -520,6 +538,9 @@ namespace Jondo.Unity.Server
 
                 if (ShortcutRowsMigration.Apply(worldConnection))
                     Console.WriteLine("[SQLite] Migration: general shortcuts are stored in typed rows.");
+
+                if (InventoryBoxesMigration.Apply(worldConnection))
+                    Console.WriteLine("[SQLite] Migration: the inventory's sorting boxes are saved.");
 
                 // Complete the colour migration before inserting any new characters:
                 // old databases still have a NOT NULL Look column to backfill and remove.
@@ -529,12 +550,16 @@ namespace Jondo.Unity.Server
 
                 if (ColorPalettePalettesMigration.Apply(worldConnection))
                     Console.WriteLine("[SQLite] Migration: Character color palette storage is up to date.");
+                timing?.Mark("migrations");
+
+                if (AccountJobsPerServerMigration.Apply(worldConnection, DefaultServerId))
+                    Console.WriteLine("[SQLite] Migration: profession experience is shared per account and server.");
 
                 // Seed default character if empty
                 var checkChar = worldConnection.CreateCommand();
                 checkChar.CommandText = "SELECT COUNT(*) FROM Characters WHERE Id = 13825558;";
                 long count = (long)checkChar.ExecuteScalar();
-                if (count == 0)
+                if (count == 0 && TemporisHost.Season == 0)
                 {
                     var seedChar = worldConnection.CreateCommand();
                     seedChar.CommandText = @"
@@ -640,6 +665,9 @@ namespace Jondo.Unity.Server
                         MapId INTEGER PRIMARY KEY,
                         SubAreaId INTEGER
                     );
+                    /* MapsOfSubArea reads a whole floor in MapId order. MapId is the rowid,
+                       so the index already orders equal subareas by map. */
+                    CREATE INDEX IF NOT EXISTS IX_MapSubareas_SubAreaId ON MapSubareas(SubAreaId);
                     CREATE TABLE IF NOT EXISTS MapMobs (
                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
                         MapId INTEGER NOT NULL,
@@ -676,16 +704,19 @@ namespace Jondo.Unity.Server
 
                 EnsureProfessionCatalogSchema(worldConnection);
                 EnsureInteractiveTeleportSchema(worldConnection);
+                timing?.Mark("seed_character_and_catalogue_schema");
 
                 // 5. Ensure Monsters, Mobs, Spells, and SpellLevels are seeded
-                EnsureMobsSeeded(worldConnection);
+                EnsureMobsSeeded(worldConnection, cells);
+                timing?.Mark("ensure_mobs");
                 EnsureSpellsSeeded(worldConnection);
+                timing?.Mark("ensure_spells");
 
-                if (count == 0)
+                if (count == 0 && TemporisHost.Season == 0)
                 {
                     Console.WriteLine("[SQLite] Seeded the default character.");
                 }
-                else
+                else if (TemporisHost.Season == 0)
                 {
                     // Migration: strip the leftover bracket/hash markers from the seeded name
                     using (var updateCmd = worldConnection.CreateCommand())
@@ -752,6 +783,7 @@ namespace Jondo.Unity.Server
                 }
             }
 
+            timing?.Mark("character_and_monster_repairs");
             Console.WriteLine("[SQLite] Databases initialized successfully.");
         }
 
@@ -867,6 +899,18 @@ namespace Jondo.Unity.Server
                                       $"{gameMasters} game master(s) from 3 to 4.");
                 }
 
+                // The game's session, for an accounts table made without it: changing a password clears it.
+                using (var column = authConnection.CreateCommand())
+                {
+                    column.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Accounts') WHERE name = 'GameToken' COLLATE NOCASE;";
+                    if (Convert.ToInt32(column.ExecuteScalar()) == 0)
+                    {
+                        column.CommandText = "ALTER TABLE Accounts ADD COLUMN GameToken TEXT;";
+                        column.ExecuteNonQuery();
+                        Console.WriteLine("[DatabaseManager] GameToken column added to Accounts.");
+                    }
+                }
+
                 // The LAUNCHER's session, which until now was the same token as the game's.
                 //
                 // And that broke by itself: on starting a client, the Zaap and the HAAPI give the
@@ -940,6 +984,8 @@ namespace Jondo.Unity.Server
                     Console.WriteLine($"[DatabaseManager] {puestas} account(s) with no subscription date; " +
                                       $"they are given a year.");
 
+                EnsureActiveColumn(authConnection);
+
                 // The test account, keka / test, administrator, on every installation (kept on purpose,
                 // 04/10/2026 and 12/12/2026): the bundled demo characters belong to it, and with it
                 // whoever downloads the emulator can try the administration commands and the admin
@@ -947,6 +993,7 @@ namespace Jondo.Unity.Server
                 // It is made an administrator only when it is created, and no other login is promoted
                 // at start: whoever runs a server for others lowers its role or changes its password by
                 // hand, and that stays (a deleted one comes back at the next start).
+                // A Temporis edition is an installation too, with accounts of its own.
                 if (!AccountExists(TestAccountLogin))
                 {
                     if (RegisterNewAccount(TestAccountLogin, TestAccountPassword, "Keka", "", out string reason,
@@ -1112,17 +1159,25 @@ namespace Jondo.Unity.Server
         }
 
         public static void EnsureMobsSeeded(SqliteConnection connection)
+            => EnsureMobsSeeded(connection, null);
+
+        private static void EnsureMobsSeeded(SqliteConnection connection, MapManager.CellPreload? cells)
         {
+            var timing = StartupTimings.Begin("seed");
             var checkCmd = connection.CreateCommand();
             checkCmd.CommandText = "SELECT COUNT(*) FROM MapMobs;";
             long count = (long)checkCmd.ExecuteScalar();
+            timing?.Mark("count", count);
             if (count > 0)
             {
                 // The subareas a newer client brings have their monsters and not one group yet.
                 var bare = SubareasWithoutGroups(connection);
+                timing?.Mark("subareas_without_groups", bare.Count);
                 if (bare.Count == 0) return;
-                MapManager.Initialize();
+                MapManager.Initialize(cells);
+                timing?.Mark("maps");
                 PopulateMapMobs(connection, bare);
+                timing?.Mark("populate_missing");
                 return;
             }
 
@@ -1234,17 +1289,21 @@ namespace Jondo.Unity.Server
                 }
             }
 
+            timing?.Mark("import");
             PopulateMapMobs(connection);
+            timing?.Mark("populate_all");
         }
 
         /// <summary>The subareas with monsters of their own and maps, none of which has a single group.</summary>
         private static HashSet<int> SubareasWithoutGroups(SqliteConnection connection)
         {
             using var command = connection.CreateCommand();
+            // Subtract occupied subareas once, rather than searching their maps again for every candidate map.
             command.CommandText = """
-                SELECT DISTINCT s.Id FROM Subareas s JOIN MapSubareas m ON m.SubAreaId = s.Id
+                SELECT s.Id FROM Subareas s JOIN MapSubareas m ON m.SubAreaId = s.Id
                 WHERE s.Monsters NOT IN ('[]', '{"Array":[]}')
-                  AND NOT EXISTS (SELECT 1 FROM MapSubareas o JOIN MapMobs g ON g.MapId = o.MapId WHERE o.SubAreaId = s.Id);
+                EXCEPT
+                SELECT m.SubAreaId FROM MapSubareas m JOIN MapMobs g ON g.MapId = m.MapId;
                 """;
             using var reader = command.ExecuteReader();
             var bare = new HashSet<int>();
@@ -1406,6 +1465,57 @@ namespace Jondo.Unity.Server
 
             /// <summary>What this account can do. See <see cref="Roles"/>.</summary>
             public int Role { get; set; } = Roles.PorDefecto;
+
+            /// <summary>Whether it may sign in. Only <see cref="AllAccounts"/> fills it; elsewhere, <see cref="IsAccountActive"/>.</summary>
+            public bool Active { get; set; } = true;
+        }
+
+        /// <summary>Whether each account may sign in. Those from before the column could, and still can.</summary>
+        internal static void EnsureActiveColumn(SqliteConnection connection)
+        {
+            using var look = connection.CreateCommand();
+            look.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Accounts') WHERE name = 'Active';";
+            if ((long)look.ExecuteScalar()! > 0) return;
+            using var add = connection.CreateCommand();
+            add.CommandText = "ALTER TABLE Accounts ADD COLUMN Active INTEGER NOT NULL DEFAULT 1;";
+            add.ExecuteNonQuery();
+            Console.WriteLine("[DatabaseManager] Active column added to Accounts; every account is active.");
+        }
+
+        /// <summary>Whether an account may sign in. False only when the database says so.</summary>
+        public static bool IsAccountActive(long accountId)
+        {
+            if (accountId <= 0) return true;
+            try
+            {
+                using var connection = new SqliteConnection(AuthConnectionString);
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT Active FROM Accounts WHERE Id = $id;";
+                command.Parameters.AddWithValue("$id", accountId);
+                return command.ExecuteScalar() is not 0L;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DatabaseManager] Could not read whether account {accountId} is active: {ex.Message}");
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Activates an account, or deactivates it and ends the launcher's and the game's stored sessions, in one write.
+        /// It throws when it cannot: whoever asked must not believe it was done.
+        /// </summary>
+        internal static void SetAccountActive(long accountId, bool active)
+        {
+            using var connection = new SqliteConnection(AuthConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = active
+                ? "UPDATE Accounts SET Active = 1 WHERE Id = $id;"
+                : "UPDATE Accounts SET Active = 0, LauncherToken = NULL, GameToken = NULL WHERE Id = $id;";
+            command.Parameters.AddWithValue("$id", accountId);
+            if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("No such account.");
         }
 
         public static bool ValidateAccountCredentials(string login, string password, string clientIp, out DbAccount? account, out string errorMessage)
@@ -1556,6 +1666,18 @@ namespace Jondo.Unity.Server
         /// </summary>
         public const long TestAccountId = 188940901;
 
+        /// <summary>Whether an account still has the password that every installation comes with, which anybody can read.</summary>
+        internal static bool HasTestPassword(long accountId)
+        {
+            using var connection = new SqliteConnection(AuthConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Password FROM Accounts WHERE Id = $id AND LOWER(Login) = $login;";
+            command.Parameters.AddWithValue("$id", accountId);
+            command.Parameters.AddWithValue("$login", TestAccountLogin);
+            return command.ExecuteScalar() is string stored && Managers.Claves.Comprueba(TestAccountPassword, stored, out _);
+        }
+
         /// <summary>Whether an account with that login exists, whatever its case.</summary>
         public static bool AccountExists(string login)
         {
@@ -1578,13 +1700,32 @@ namespace Jondo.Unity.Server
             return command.ExecuteScalar() is long id ? id : 0;
         }
 
+        internal static bool ValidPassword(string password) => password.Length is >= 3 and <= 32;
+
+        /// <summary>
+        /// Gives an account another password and ends the launcher's and the game's stored sessions, in one write.
+        /// It throws when it cannot: whoever asked must not believe it was changed.
+        /// </summary>
+        internal static void ChangePassword(long accountId, string password)
+        {
+            using var connection = new SqliteConnection(AuthConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE Accounts SET Password = $pass, LauncherToken = NULL, GameToken = NULL WHERE Id = $id;";
+            // Trimmed as when signing up and signing in.
+            command.Parameters.AddWithValue("$pass", Managers.Claves.Cifrar(password.Trim()));
+            command.Parameters.AddWithValue("$id", accountId);
+            if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("No such account.");
+        }
+
         /// <param name="id">
         /// The account's id, for the test account only: its characters in the shipped world.db
         /// belong to it. Zero, as for anybody who signs up, lets the table pick; one already taken
         /// does too.
         /// </param>
+        /// <param name="active">Whether it may sign in at once: <see cref="ServerSettings.NewAccountsActive"/> for somebody who signs up.</param>
         public static bool RegisterNewAccount(string login, string password, string nickname, string clientIp, out string errorMessage,
-                                              long id = 0)
+                                              long id = 0, bool active = true)
         {
             errorMessage = "";
 
@@ -1598,7 +1739,7 @@ namespace Jondo.Unity.Server
                 return false;
             }
 
-            if (password.Length < 3 || password.Length > 32)
+            if (!ValidPassword(password))
             {
                 errorMessage = "The password must be between 3 and 32 characters long.";
                 return false;
@@ -1608,7 +1749,12 @@ namespace Jondo.Unity.Server
 
             lock (AccountPublicIdentity.Gate)
             {
-            if (AccountPublicIdentity.ProtectedNickname(nickname))
+            if (!NameLetters.IsOneAlphabet(nickname))
+            {
+                errorMessage = "The public nickname must not mix the letters of two alphabets.";
+                return false;
+            }
+            if (AccountPublicIdentity.ProtectedNickname(nickname) || AccountPublicIdentity.PassesForAnother(nickname))
             {
                 errorMessage = "That public nickname is already used or reserved.";
                 return false;
@@ -1641,10 +1787,11 @@ namespace Jondo.Unity.Server
 
                 var insertCmd = connection.CreateCommand();
                 insertCmd.CommandText = id > 0
-                    ? "INSERT INTO Accounts (Id, Login, Password, Nickname, SubscriptionEnd) " +
-                      "VALUES ($id, $login, $pass, $nick, $hasta);"
-                    : "INSERT INTO Accounts (Login, Password, Nickname, SubscriptionEnd) " +
-                      "VALUES ($login, $pass, $nick, $hasta);";
+                    ? "INSERT INTO Accounts (Id, Login, Password, Nickname, SubscriptionEnd, Active) " +
+                      "VALUES ($id, $login, $pass, $nick, $hasta, $active);"
+                    : "INSERT INTO Accounts (Login, Password, Nickname, SubscriptionEnd, Active) " +
+                      "VALUES ($login, $pass, $nick, $hasta, $active);";
+                insertCmd.Parameters.AddWithValue("$active", active ? 1 : 0);
                 if (id > 0) insertCmd.Parameters.AddWithValue("$id", id);
                 insertCmd.Parameters.AddWithValue("$login", login);
                 insertCmd.Parameters.AddWithValue("$pass", Managers.Claves.Cifrar(password));
@@ -1797,6 +1944,34 @@ namespace Jondo.Unity.Server
             }
         }
 
+        /// <summary>Every account by login, with the nickname of its own row (see <see cref="AccountPublicIdentity.All"/>).</summary>
+        internal static List<DbAccount> AllAccounts()
+        {
+            var all = new List<DbAccount>();
+            using var connection = new SqliteConnection(AuthConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Id, Login, Nickname, Role, Active FROM Accounts ORDER BY LOWER(Login);";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                all.Add(new DbAccount { Id = reader.GetInt64(0), Login = reader.GetString(1), Nickname = reader.GetString(2), Role = reader.GetInt32(3), Active = reader.GetInt64(4) != 0 });
+            return all;
+        }
+
+        /// <summary>The accounts with a character whose name holds this text.</summary>
+        internal static HashSet<long> AccountsWithCharacterNamed(string text)
+        {
+            var owners = new HashSet<long>();
+            using var connection = new SqliteConnection(WorldConnectionString).WithNames();
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT DISTINCT AccountId FROM Characters WHERE INSTR(name_fold(Name), name_fold($text)) > 0;";
+            command.Parameters.AddWithValue("$text", text);
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) owners.Add(reader.GetInt64(0));
+            return owners;
+        }
+
         public static DbAccount? GetAccountById(long accountId)
         {
             if (accountId <= 0) return null;
@@ -1905,7 +2080,7 @@ namespace Jondo.Unity.Server
         /// exist. The ids and their category come from the real capture; the client resolves
         /// each server's name against its own data.
         /// </summary>
-        internal static void SeedServers(SqliteConnection connection, int serverId)
+        internal static void SeedServers(SqliteConnection connection, int serverId, bool epic = false)
         {
             if (serverId <= 0) throw new ArgumentOutOfRangeException(nameof(serverId));
             string language = ServerNames.ServerLanguage;
@@ -1955,9 +2130,10 @@ namespace Jondo.Unity.Server
             activate.CommandText = """
                 UPDATE Servers SET Joinable=0, IsDefault=0, Status=$closed
                     WHERE Id<>$id AND (Joinable<>0 OR IsDefault<>0);
-                UPDATE Servers SET Joinable=1, IsDefault=1, Status=$open, Name=$name, Type=1 WHERE Id=$id;
+                UPDATE Servers SET Joinable=1, IsDefault=1, Status=$open, Name=$name, Type=$type WHERE Id=$id;
                 """;
-            // The open server is always a classic one (category 1), whatever its ID: 295 is mono-account in the
+            activate.Parameters.AddWithValue("$type", epic ? 5 : 1);
+            // The open server is a classic one (category 1), or Epic (5) by its settings, whatever its ID: 295 is mono-account in the
             // capture, and a mono-account server limits how many accounts play at once.
             activate.Parameters.AddWithValue("$id", serverId);
             activate.Parameters.AddWithValue("$closed", ServerStatusNoJoin);
@@ -1971,7 +2147,9 @@ namespace Jondo.Unity.Server
 
         private static readonly HashSet<string> MigratedServerTables = new(StringComparer.OrdinalIgnoreCase)
         {
-            "Characters", "DeletedCharacterArchives", "BakKamaBuffers", "BakBids", "BakSales", "BakBuyReceipts"
+            "Characters", "DeletedCharacterArchives", "BakKamaBuffers", "BakBids", "BakSales", "BakBuyReceipts",
+            // An account's on that server: its jobs and its bank.
+            "AccountJobs", "BankAccounts", "BankItems"
         };
 
         private static string QuoteIdentifier(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
@@ -2083,7 +2261,30 @@ namespace Jondo.Unity.Server
                     IsDefault = true
                 });
             }
+            if (Jondo.Unity.Protocol.Game.Wire.GameCodec.JondoVersion.StartsWith("3.6.", StringComparison.Ordinal))
+                OfferLinkedClassic(list, ServerSettings.Current.LinkedClassicServerId);
             return list;
+        }
+
+        /// <summary>
+        /// The servers an account is told of: those that can be joined and those that hold a character of
+        /// its own. The rest are rows of the official list with nothing behind them, and the client may open
+        /// on one of those, offline and with a dead play button. All of them if none can be joined.
+        /// </summary>
+        internal static List<DbServer> ServersShownTo(IReadOnlyList<DbServer> servers, IReadOnlyList<DbCharacter> characters)
+            => servers.Any(s => s.Joinable)
+                ? servers.Where(s => s.Joinable || characters.Any(c => c.ServerId == s.Id)).ToList()
+                : servers.ToList();
+
+        // Do not persist a second Joinable flag. SeedServers uses the single
+        // persisted default as its migration source on subsequent boots.
+        internal static void OfferLinkedClassic(List<DbServer> servers, int linked)
+        {
+            if (linked is < 290 or > 294 || !servers.Any(s => s.IsDefault && s.Joinable)) return;
+            var extra = servers.FirstOrDefault(s => s.Id == linked && !s.IsDefault && s.Type == 1);
+            if (extra == null) return;
+            extra.Joinable = true;
+            extra.Status = ServerStatusOnline;
         }
 
         /// <summary>Checks that a server exists and accepts connections.</summary>
@@ -2115,6 +2316,12 @@ namespace Jondo.Unity.Server
             return GetCharactersByAccountId(connection, accountId, serverId);
         }
 
+        /// <summary>
+        /// The rows of the 2.x characters stay in Characters since they went to a database of their own
+        /// (<see cref="Dofus2.Dofus2WorldMove"/>), and say what they were then: nobody is told of them.
+        /// </summary>
+        internal static readonly string NotOf2x = $"ServerId IS NOT {Dofus2.Dofus2Settings.CharacterServerId}";
+
         internal static List<DbCharacter> GetCharactersByAccountId(SqliteConnection connection, long accountId, int serverId = 0)
         {
             var list = new List<DbCharacter>();
@@ -2125,7 +2332,7 @@ namespace Jondo.Unity.Server
                 "COALESCE(ServerId, $defaultServer), COALESCE(LastConnection, ''), " +
                 "COALESCE(HeadId, 0), Color1, Color2, Color3, Color4, Color5, Color6 " +
                 "FROM Characters WHERE AccountId = $accId" +
-                (serverId > 0 ? " AND COALESCE(ServerId, $defaultServer) = $serverId" : "") +
+                (serverId > 0 ? " AND COALESCE(ServerId, $defaultServer) = $serverId" : " AND " + NotOf2x) +
                 " ORDER BY Id;";
             command.Parameters.AddWithValue("$accId", accountId);
             command.Parameters.AddWithValue("$defaultServer", DefaultServerId);
@@ -2470,13 +2677,13 @@ namespace Jondo.Unity.Server
         {
             "CharacterItems", "CharacterSpellChoices", "CharacterSpellBar",
             "HavenBag", "HavenBagFurniture", "HavenBagChest",
-            "CharacterWardrobe", "CharacterAppearance", "CharacterOutfits", "CharacterJobs", "CharacterCrafterSettings",
+            "CharacterWardrobe", "CharacterAppearance", "CharacterOutfits", "CharacterCrafterSettings",
             "CharacterDreams",
             "CharacterChallenges", "CharacterQuests", "CharacterAchievements",
             "CharacterKeyring", "CharacterDungeonProgress", "CharacterElements",
-            "CharacterEnergy", "CharacterExperienceLimit",
+            "CharacterEnergy", "CharacterEpicDeaths", "CharacterExperienceLimit",
             "CharacterSavedPositions", "CharacterZaapDiscoveries", "CharacterPresets", "CharacterItemShortcuts", "CharacterPendingChanges",
-            "CharacterColorSlots", "CharacterColorPalettes",
+            "CharacterColorSlots", "CharacterColorPalettes", "CharacterInventoryBoxes", "CharacterInventoryBoxItems",
         };
 
         /// <summary>The ids of deleted characters, so that none is ever handed out again.</summary>
@@ -2721,6 +2928,54 @@ namespace Jondo.Unity.Server
             }
         }
 
+        /// <summary>The account and the server of a character, or zeros when there is no such character.</summary>
+        internal static (long AccountId, int ServerId) AccountAndServerOf(long characterId)
+        {
+            if (characterId <= 0) return default;
+            try
+            {
+                using var connection = new SqliteConnection(WorldConnectionString);
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT AccountId, IFNULL(ServerId, 0) FROM Characters WHERE Id = $id;";
+                command.Parameters.AddWithValue("$id", characterId);
+                using var reader = command.ExecuteReader();
+                return reader.Read() ? (reader.GetInt64(0), reader.GetInt32(1)) : default;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DatabaseManager] Could not read the account and server of {characterId}: {ex.Message}");
+                return default;
+            }
+        }
+
+        /// <summary>
+        /// The server an account has the most characters on, as an SQL expression over its id; $server, the
+        /// default one, breaks a tie and stands for an account without characters.
+        /// </summary>
+        internal static string MainServerSql(string accountId)
+            => $"IFNULL((SELECT owned.ServerId FROM Characters owned WHERE owned.AccountId = {accountId} AND owned.ServerId > 0 " +
+               "GROUP BY owned.ServerId ORDER BY COUNT(*) DESC, owned.ServerId = $server DESC, owned.ServerId LIMIT 1), $server)";
+
+        internal static int MainServerOf(long accountId)
+        {
+            try
+            {
+                using var connection = new SqliteConnection(WorldConnectionString);
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = $"SELECT {MainServerSql("$account")};";
+                command.Parameters.AddWithValue("$account", accountId);
+                command.Parameters.AddWithValue("$server", DefaultServerId);
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DatabaseManager] Could not read the server of account {accountId}: {ex.Message}");
+                return DefaultServerId;
+            }
+        }
+
         /// <summary>A character's head, the face the appearance window picked.</summary>
         public static bool SetCharacterHead(long characterId, int headId)
         {
@@ -2766,12 +3021,12 @@ namespace Jondo.Unity.Server
         {
             try
             {
-                using var connection = new SqliteConnection(WorldConnectionString);
+                using var connection = new SqliteConnection(WorldConnectionString).WithNames();
                 connection.Open();
                 var command = connection.CreateCommand();
-                command.CommandText = "UPDATE Characters SET Name = $n WHERE Id = $id AND NOT EXISTS " +
-                                      "(SELECT 1 FROM Characters WHERE Name = $n COLLATE NOCASE AND Id <> $id);";
-                command.Parameters.AddWithValue("$n", name);
+                command.CommandText = "UPDATE Characters SET Name = $name WHERE Id = $id AND NOT EXISTS " +
+                                      $"(SELECT 1 FROM Characters WHERE {NameFunctions.Alike} AND Id <> $id);";
+                command.Parameters.AddWithValue("$name", name);
                 command.Parameters.AddWithValue("$id", characterId);
                 return command.ExecuteNonQuery() > 0;
             }
@@ -2788,11 +3043,12 @@ namespace Jondo.Unity.Server
             if (string.IsNullOrWhiteSpace(name)) return 0;
             try
             {
-                using var connection = new SqliteConnection(WorldConnectionString);
+                using var connection = new SqliteConnection(WorldConnectionString).WithNames();
                 connection.Open();
                 var command = connection.CreateCommand();
-                command.CommandText = "SELECT Id FROM Characters WHERE Name = $n COLLATE NOCASE LIMIT 1;";
-                command.Parameters.AddWithValue("$n", name.Trim());
+                // Where two were called the same before, whoever is called exactly so.
+                command.CommandText = $"SELECT Id FROM Characters WHERE {NameFunctions.Same} ORDER BY Name <> $name LIMIT 1;";
+                command.Parameters.AddWithValue("$name", name.Trim());
                 return command.ExecuteScalar() is long id ? id : 0;
             }
             catch (Exception ex)
@@ -2808,11 +3064,11 @@ namespace Jondo.Unity.Server
             if (string.IsNullOrWhiteSpace(name)) return 0;
             try
             {
-                using var connection = new SqliteConnection(WorldConnectionString);
+                using var connection = new SqliteConnection(WorldConnectionString).WithNames();
                 connection.Open();
                 var command = connection.CreateCommand();
-                command.CommandText = "SELECT AccountId FROM Characters WHERE Name = $n COLLATE NOCASE LIMIT 1;";
-                command.Parameters.AddWithValue("$n", name.Trim());
+                command.CommandText = $"SELECT AccountId FROM Characters WHERE {NameFunctions.Same} ORDER BY Name <> $name LIMIT 1;";
+                command.Parameters.AddWithValue("$name", name.Trim());
                 return command.ExecuteScalar() is long accountId ? accountId : 0;
             }
             catch (Exception ex)
@@ -2831,13 +3087,13 @@ namespace Jondo.Unity.Server
             if (string.IsNullOrWhiteSpace(nickname)) return 0;
             try
             {
-                using var connection = new SqliteConnection(AuthConnectionString);
+                using var connection = new SqliteConnection(AuthConnectionString).WithNames();
                 connection.Open();
                 string sought = nickname.Trim();
                 long renamed = AccountPublicIdentity.Resolve(sought);
                 if (renamed > 0) return renamed;
                 using var command = connection.CreateCommand();
-                command.CommandText = "SELECT Id,Nickname FROM Accounts WHERE Nickname = $n COLLATE NOCASE;";
+                command.CommandText = "SELECT Id,Nickname FROM Accounts WHERE name_fold(Nickname) = name_fold($n);";
                 command.Parameters.AddWithValue("$n", sought);
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
@@ -2863,11 +3119,13 @@ namespace Jondo.Unity.Server
             var command = connection.CreateCommand();
             command.CommandText = @"
                 SELECT Name, Level, MapId, CellId, RemainingPoints, Vitality, Wisdom, Strength, Intelligence, Chance, Agility, Breed, Sex, Orientation, Kamas, Experience,
-                       ScrolledVitality, ScrolledWisdom, ScrolledStrength, ScrolledIntelligence, ScrolledChance, ScrolledAgility
+                       ScrolledVitality, ScrolledWisdom, ScrolledStrength, ScrolledIntelligence, ScrolledChance, ScrolledAgility,
+                       AccountId, COALESCE(ServerId, $defaultServer)
                 FROM Characters
                 WHERE Id = $charId;
             ";
             command.Parameters.AddWithValue("$charId", characterId);
+            command.Parameters.AddWithValue("$defaultServer", DefaultServerId);
 
             using var reader = command.ExecuteReader();
             if (reader.Read())
@@ -2875,6 +3133,7 @@ namespace Jondo.Unity.Server
                 Jondo.Unity.Server.Network.SessionContext.State.CharacterId = characterId;
                 Jondo.Unity.Server.Network.SessionContext.State.CharacterName = reader.GetString(0);
                 Jondo.Unity.Server.Network.SessionContext.State.CharacterLevel = reader.GetInt32(1);
+                Jondo.Unity.Server.Network.SessionContext.State.AccountLevels = SecondaryCharacters.OthersOf(connection, characterId);
                 // Load actual position from the database
                 Jondo.Unity.Server.Network.SessionContext.State.MapId = reader.GetInt64(2);
                 Jondo.Unity.Server.Network.SessionContext.State.CellId = reader.GetInt32(3);
@@ -2961,11 +3220,12 @@ namespace Jondo.Unity.Server
                 Jondo.Unity.Server.Network.SessionContext.State.Breed = reader.GetInt32(11);
                 Jondo.Unity.Server.Network.SessionContext.State.Sex = reader.GetInt32(12);
 
-                // The professions, which live in their own table because they belong to the character
-                // and not to the client's catalogue.
+                // Professions are shared per account and server (as in Dofus 3).
+                long jobAccountId = reader.GetInt64(22);
+                int jobServerId = reader.GetInt32(23);
                 var estado = Jondo.Unity.Server.Network.SessionContext.State;
                 estado.Jobs.Clear();
-                foreach (var par in LoadJobExperience(estado.CharacterId))
+                foreach (var par in LoadJobExperience(jobAccountId, jobServerId))
                 {
                     estado.Jobs[par.Key] = new Managers.JobExperience.Progress
                     {
@@ -3225,17 +3485,17 @@ namespace Jondo.Unity.Server
             command.ExecuteNonQuery();
         }
 
-        /// <summary>Is there already somebody with that name? Names are unique across the whole server.</summary>
+        /// <summary>Is there already somebody with that name, or with one that passes for it? Names are unique across the whole server.</summary>
         public static bool CharacterNameTaken(string name)
         {
             try
             {
-                using var connection = new SqliteConnection(WorldConnectionString);
+                using var connection = new SqliteConnection(WorldConnectionString).WithNames();
                 connection.Open();
 
                 var command = connection.CreateCommand();
-                command.CommandText = "SELECT COUNT(*) FROM Characters WHERE Name = $n COLLATE NOCASE;";
-                command.Parameters.AddWithValue("$n", name);
+                command.CommandText = $"SELECT COUNT(*) FROM Characters WHERE {NameFunctions.Alike};";
+                command.Parameters.AddWithValue("$name", name);
                 return command.ExecuteScalar() is long n && n > 0;
             }
             catch { return false; }
@@ -3368,6 +3628,7 @@ namespace Jondo.Unity.Server
                 }
 
                 transaction.Commit();
+                CharacterStatistics.Add(id, CharacterStatistics.CreatedAt, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                 return id;
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode == 19 && ex.Message.Contains("Characters.Id"))
@@ -3916,7 +4177,7 @@ namespace Jondo.Unity.Server
         /// The owner is required on purpose -- it has no default value -- so that a new call that forgets to
         /// pass it does not even compile.
         /// </summary>
-        public static bool SaveItemPosition(long uid, int position, long characterId)
+        public static bool SaveItemPosition(long uid, int position, long characterId, string? wornEffects = null)
         {
             if (characterId <= 0) return false;
 
@@ -3925,7 +4186,9 @@ namespace Jondo.Unity.Server
 
             var command = connection.CreateCommand();
             command.CommandText = "UPDATE CharacterItems SET Position = $pos " +
+                                  (wornEffects == null ? "" : ", Effects = $worn ") +
                                   "WHERE Uid = $uid AND CharacterId = $id;";
+            if (wornEffects != null) command.Parameters.AddWithValue("$worn", wornEffects);
             command.Parameters.AddWithValue("$pos", position);
             command.Parameters.AddWithValue("$uid", uid);
             command.Parameters.AddWithValue("$id", characterId);
@@ -4509,12 +4772,6 @@ namespace Jondo.Unity.Server
         // =========================================================================
 
         /// <summary>
-        /// Retrieves the real stats for a monster at a specific grade index from the Monsters table.
-        /// Returns null if the monster or grade is not found.
-        /// </summary>
-        private static Dictionary<int, int[]>? _monsterSpells;
-
-        /// <summary>
         /// The first monster -- the lowest id, the original before its dream or chaotic copies --
         /// whose spells hold every one of <paramref name="spells"/>, from MonsterTemplates; 0 if none.
         /// A trial's guardian is found so from the spells its choice gives.
@@ -4522,36 +4779,8 @@ namespace Jondo.Unity.Server
         public static int MonsterWithSpells(IReadOnlyCollection<int> spells)
         {
             if (spells.Count == 0) return 0;
-            if (_monsterSpells == null)
-            {
-                var all = new Dictionary<int, int[]>();
-                try
-                {
-                    using var connection = new SqliteConnection(WorldConnectionString);
-                    connection.Open();
-                    var cmd = connection.CreateCommand();
-                    cmd.CommandText = "SELECT Id, Data FROM MonsterTemplates;";
-                    using var reader = cmd.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        if (reader.IsDBNull(1)) continue;
-                        using var doc = System.Text.Json.JsonDocument.Parse(reader.GetString(1));
-                        if (!doc.RootElement.TryGetProperty("spells", out var list)) continue;
-                        if (list.ValueKind == System.Text.Json.JsonValueKind.Object && list.TryGetProperty("Array", out var inner)) list = inner;
-                        if (list.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
-                        all[reader.GetInt32(0)] = list.EnumerateArray()
-                            .Where(s => s.ValueKind == System.Text.Json.JsonValueKind.Number)
-                            .Select(s => s.GetInt32()).ToArray();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[DatabaseManager] Could not read the monsters' spells: {ex.Message}");
-                }
-                _monsterSpells = all;
-            }
-            foreach (var (monster, own) in _monsterSpells.OrderBy(m => m.Key))
-                if (spells.All(own.Contains)) return monster;
+            foreach (var monster in MonsterCatalogue.Current.All)
+                if (spells.All(monster.HasSpell)) return monster.Id;
             return 0;
         }
 
@@ -4587,6 +4816,7 @@ namespace Jondo.Unity.Server
             return below > 0 ? below : grades[0];
         }
 
+        /// <summary>A fresh, mutable sheet. Monsters supplies the placed grade and may add spells of its own.</summary>
         public static MonsterGradeStats? GetMonsterGradeStats(int monsterId, int gradeIndex)
         {
             using var connection = new SqliteConnection(WorldConnectionString);
@@ -4687,75 +4917,18 @@ namespace Jondo.Unity.Server
             }
             catch { }
 
-            // The Monsters.Spells column is empty for all 5134 monsters: the importer never filled
-            // it in. The spells are in MonsterTemplates.Data though, along with the grade that
-            // applies to each one. Without this the AI ended up with no spells and fell back to a
-            // made-up one with range 6, so no monster ever had a reason to move.
-            //
-            //   spells      : {"Array":[626, 4195]}
-            //   spellGrades : {"Array":["3,11;3,12;...", "1,11;1,12;..."]}
-            //
-            // spellGrades[i] describes the spell spells[i]: one "grade,level" entry per monster
-            // grade, separated by ';'.
-            //
-            // It is ALWAYS read. It used to sit behind an «if the list is empty», and that guard
-            // protected nothing: Monsters.Spells is '[]' in all 5,134 monsters, so the list could
-            // only be filled with the startingSpellId, which is not a spell. All the guard achieved
-            // was leaving without spells the monster whose grade carried that number. Repeating
-            // does have to be avoided, and the Contains below takes care of that.
+            // Always merge the template attacks, even when Monsters.Spells was populated.
+            // A startingSpellId is a behaviour level, not one of these spell ids.
+            if (MonsterCatalogue.Current.Find(monsterId) is { } template)
             {
-                try
+                foreach (var spell in template.Spells)
                 {
-                    var tplCmd = connection.CreateCommand();
-                    tplCmd.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $id;";
-                    tplCmd.Parameters.AddWithValue("$id", monsterId);
-                    string? tplJson = tplCmd.ExecuteScalar() as string;
-
-                    if (!string.IsNullOrEmpty(tplJson))
-                    {
-                        using var tplDoc = System.Text.Json.JsonDocument.Parse(tplJson);
-                        var tplRoot = tplDoc.RootElement;
-
-                        static List<System.Text.Json.JsonElement> UnwrapArray(System.Text.Json.JsonElement parent, string name)
-                        {
-                            if (!parent.TryGetProperty(name, out var prop)) return new List<System.Text.Json.JsonElement>();
-                            if (prop.ValueKind == System.Text.Json.JsonValueKind.Object && prop.TryGetProperty("Array", out var inner))
-                                prop = inner;
-                            if (prop.ValueKind != System.Text.Json.JsonValueKind.Array) return new List<System.Text.Json.JsonElement>();
-                            return prop.EnumerateArray().ToList();
-                        }
-
-                        var spellElems = UnwrapArray(tplRoot, "spells");
-                        var gradeElems = UnwrapArray(tplRoot, "spellGrades");
-
-                        for (int i = 0; i < spellElems.Count; i++)
-                        {
-                            if (spellElems[i].ValueKind != System.Text.Json.JsonValueKind.Number) continue;
-                            int sid = spellElems[i].GetInt32();
-                            if (sid <= 0) continue;
-
-                            int spellGrade = 1;
-                            if (i < gradeElems.Count && gradeElems[i].ValueKind == System.Text.Json.JsonValueKind.String)
-                            {
-                                string[] perGrade = (gradeElems[i].GetString() ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
-                                if (perGrade.Length > 0)
-                                {
-                                    string entry = perGrade[Math.Clamp(gradeIndex, 0, perGrade.Length - 1)];
-                                    string[] parts = entry.Split(',');
-                                    if (parts.Length > 0 && int.TryParse(parts[0], out int g))
-                                    {
-                                        if (g > 0) spellGrade = g;
-                                        else stats.SpellsAbsentAtGrade.Add(sid);
-                                    }
-                                }
-                            }
-
-                            if (!stats.SpellIds.Contains(sid)) stats.SpellIds.Add(sid);
-                            stats.SpellGrades[sid] = ExistingSpellGrade(connection, sid, spellGrade);
-                        }
-                    }
+                    if (spell.Id <= 0) continue;
+                    int grade = spell.At(gradeIndex);
+                    if (grade == 0) stats.SpellsAbsentAtGrade.Add(spell.Id);
+                    if (!stats.SpellIds.Contains(spell.Id)) stats.SpellIds.Add(spell.Id);
+                    stats.SpellGrades[spell.Id] = ExistingSpellGrade(connection, spell.Id, Math.Max(1, grade));
                 }
-                catch { }
             }
 
             if (stats.SpellIds.Count == 0)
@@ -5134,17 +5307,6 @@ namespace Jondo.Unity.Server
         }
 
         /// <summary>
-        /// A monster's loot table, already resolved for the given grade.
-        ///
-        /// It comes from MonsterTemplates.Data → drops[], where every entry carries the item and
-        /// its per-grade probability (<see cref="DropPercentForGrade"/>). Taking the Red Piwi as an example:
-        /// red piwi feather at 100 %, sesame seeds at 18 %, pouch of lemons at 3 %.
-        ///
-        /// Entries with criteria (`hasCriterions`) are conditional -- quest items mostly,
-        /// «Qa=385&amp;PO&lt;2269,10» -- and carry their criterion for the caller to answer for whoever
-        /// would receive them (PlayerCriteria): a database reader does not know the player.
-        /// </summary>
-        /// <summary>
         /// A monster's «souls»: its named capture stone or a quest-specific soul item, and
         /// the criterion it is given under (MonsterTemplates.Data → souls[]). Of the 409 monsters
         /// that have one, 103 carry a criterion -- the plants of «Plantas contra mediomuertos»
@@ -5153,81 +5315,25 @@ namespace Jondo.Unity.Server
         /// </summary>
         public static List<(int ObjectId, string Criterion)> GetMonsterSouls(int monsterId)
         {
-            var souls = new List<(int, string)>();
-            try
-            {
-                using var connection = new SqliteConnection(WorldConnectionString);
-                connection.Open();
-                var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $id;";
-                cmd.Parameters.AddWithValue("$id", monsterId);
-                string? json = cmd.ExecuteScalar() as string;
-                if (string.IsNullOrEmpty(json)) return souls;
-
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("souls", out var prop)) return souls;
-                if (prop.ValueKind == System.Text.Json.JsonValueKind.Object && prop.TryGetProperty("Array", out var inner)) prop = inner;
-                if (prop.ValueKind != System.Text.Json.JsonValueKind.Array) return souls;
-                foreach (var e in prop.EnumerateArray())
-                {
-                    if (!e.TryGetProperty("objectId", out var oid) || oid.GetInt32() <= 0) continue;
-                    string criterion = e.TryGetProperty("criterion", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String
-                        ? c.GetString() ?? "" : "";
-                    souls.Add((oid.GetInt32(), criterion));
-                }
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug($"[DatabaseManager] Error reading the souls of monster {monsterId}: {ex.Message}");
-            }
-            return souls;
+            return MonsterCatalogue.Current.Find(monsterId)?.Souls.ToList() ?? [];
         }
 
+        /// <summary>
+        /// A fresh loot table for the grade. Leave receiver criteria to PlayerCriteria;
+        /// a database reader does not know the player.
+        /// </summary>
         public static List<MonsterDrop> GetMonsterDrops(int monsterId, int gradeIndex)
         {
             var drops = new List<MonsterDrop>();
-            try
+            if (MonsterCatalogue.Current.Find(monsterId) is not { } template) return drops;
+            foreach (var row in template.Drops)
             {
-                using var connection = new SqliteConnection(WorldConnectionString);
-                connection.Open();
-
-                var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $id;";
-                cmd.Parameters.AddWithValue("$id", monsterId);
-                string? json = cmd.ExecuteScalar() as string;
-                if (string.IsNullOrEmpty(json)) return drops;
-
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("drops", out var dropsProp)) return drops;
-                if (dropsProp.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                    dropsProp.TryGetProperty("Array", out var inner)) dropsProp = inner;
-                if (dropsProp.ValueKind != System.Text.Json.JsonValueKind.Array) return drops;
-
-                foreach (var e in dropsProp.EnumerateArray())
-                {
-                    string criterion = "";
-                    if (e.TryGetProperty("hasCriterions", out var hc) && hc.GetInt32() != 0)
-                    {
-                        criterion = e.TryGetProperty("criterions", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String
-                            ? c.GetString() ?? ""
-                            : "";
-                        if (criterion.Length == 0) continue;   // a condition nobody wrote down: nobody meets it
-                    }
-                    if (!e.TryGetProperty("objectId", out var oid)) continue;
-
-                    double pct = DropPercentForGrade(e, gradeIndex);
-                    if (criterion.Length > 0 && AlmanaxActivityLoot.IsGuaranteed(monsterId, oid.GetInt32())) pct = 100;
-                    if (pct <= 0) continue;
-
-                    bool noProspecting = e.TryGetProperty("disableDropModificator", out var off)
-                                         && off.ValueKind == System.Text.Json.JsonValueKind.Number && off.GetInt32() != 0;
-                    drops.Add(new MonsterDrop { ObjectId = oid.GetInt32(), PercentDrop = pct, ReceiverCriterion = criterion,
-                                                NoProspecting = noProspecting });
-                }
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug($"[DatabaseManager] Error reading the loot table of monster {monsterId}: {ex.Message}");
+                if (row.Criterion == null) continue;
+                double pct = row.Criterion.Length > 0 && AlmanaxActivityLoot.IsGuaranteed(monsterId, row.ObjectId)
+                    ? 100 : row.Percent(gradeIndex);
+                if (pct > 0)
+                    drops.Add(new MonsterDrop { ObjectId = row.ObjectId, PercentDrop = pct,
+                        ReceiverCriterion = row.Criterion, NoProspecting = row.NoProspecting });
             }
             return drops;
         }
@@ -5246,16 +5352,8 @@ namespace Jondo.Unity.Server
         /// </remarks>
         internal static double DropPercentForGrade(System.Text.Json.JsonElement drop, int gradeIndex)
         {
-            if (drop.TryGetProperty("percentDropsForGrades", out var perGrade))
-            {
-                if (perGrade.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                    perGrade.TryGetProperty("Array", out var values)) perGrade = values;
-                if (perGrade.ValueKind == System.Text.Json.JsonValueKind.Array && perGrade.GetArrayLength() > 0)
-                    return perGrade[Math.Clamp(gradeIndex, 0, perGrade.GetArrayLength() - 1)].GetDouble();
-            }
-            if (drop.TryGetProperty("percentDropForGrade" + Math.Clamp(gradeIndex + 1, 1, 5), out var p)) return p.GetDouble();
-            if (drop.TryGetProperty("percentDropForGrade1", out var p1)) return p1.GetDouble();
-            return 0;
+            var chances = MonsterTemplate.Chances(drop);
+            return chances[Math.Clamp(gradeIndex, 0, chances.Length - 1)];
         }
 
         /// <summary>
@@ -5281,76 +5379,48 @@ namespace Jondo.Unity.Server
         public static List<MonsterDrop> GetMonsterGlobalDrops(int monsterId)
         {
             var drops = new List<MonsterDrop>();
-            try
-            {
-                using var connection = new SqliteConnection(WorldConnectionString);
-                connection.Open();
-
-                var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $id;";
-                cmd.Parameters.AddWithValue("$id", monsterId);
-                string? json = cmd.ExecuteScalar() as string;
-                if (string.IsNullOrEmpty(json)) return drops;
-
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("globalDrops", out var list)) return drops;
-                if (list.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                    list.TryGetProperty("Array", out var inner)) list = inner;
-                if (list.ValueKind != System.Text.Json.JsonValueKind.Array) return drops;
-
-                foreach (var e in list.EnumerateArray())
-                {
-                    if (!e.TryGetProperty("objectId", out var oid)) continue;
-                    int objectId = oid.GetInt32();
-
-                    // Rows with item -1: they do not hand out an item, they hand out an alteration, and
-                    // none of that is done. They are passed over instead of putting a nonexistent item in
-                    // the bag.
-                    if (objectId <= 0) continue;
-
-                    double pct = 0;
-                    if (e.TryGetProperty("minPercentDrop", out var min)) pct = min.GetDouble();
-                    if (pct <= 0) continue;
-
-                    string criterion = e.TryGetProperty("receiverCriterion", out var c)
-                        ? (c.GetString() ?? "") : "";
-
-                    drops.Add(new MonsterDrop
-                    {
-                        ObjectId = objectId,
-                        PercentDrop = pct,
-                        ReceiverCriterion = criterion,
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug($"[DatabaseManager] Error reading the global loot table of monster " +
-                                 $"{monsterId}: {ex.Message}");
-            }
+            if (MonsterCatalogue.Current.Find(monsterId) is not { } template) return drops;
+            foreach (var row in template.GlobalDrops)
+                drops.Add(new MonsterDrop { ObjectId = row.ObjectId, PercentDrop = row.Percent, ReceiverCriterion = row.Criterion });
             return drops;
         }
 
-        /// <summary>Stores a profession's experience. It is called on every gathering.</summary>
-        public static void SaveJobExperience(long characterId, int jobId, long experience)
+        /// <summary>
+        /// Stores a profession's experience for an account on a server and returns the
+        /// authoritative stored value. Normal gains pass <paramref name="allowDecrease"/> = false
+        /// so concurrent updates on the same account never regress progress.
+        /// </summary>
+        public static long SaveJobExperience(long accountId, int serverId, int jobId, long experience, bool allowDecrease = false)
         {
+            if (accountId <= 0) return experience;
+            if (serverId <= 0) serverId = DefaultServerId;
             try
             {
+                EnsureProgressionTables();
                 using var connection = new SqliteConnection(WorldConnectionString);
                 connection.Open();
                 using var command = connection.CreateCommand();
-                command.CommandText = @"
-                    INSERT INTO CharacterJobs (CharacterId, JobId, Experience)
-                    VALUES ($c, $j, $e)
-                    ON CONFLICT(CharacterId, JobId) DO UPDATE SET Experience = $e;";
-                command.Parameters.AddWithValue("$c", characterId);
+                command.CommandText = allowDecrease
+                    ? @"
+                        INSERT INTO AccountJobs (AccountId, ServerId, JobId, Experience)
+                        VALUES ($a, $s, $j, $e)
+                        ON CONFLICT(AccountId, ServerId, JobId) DO UPDATE SET Experience = $e
+                        RETURNING Experience;"
+                    : @"
+                        INSERT INTO AccountJobs (AccountId, ServerId, JobId, Experience)
+                        VALUES ($a, $s, $j, $e)
+                        ON CONFLICT(AccountId, ServerId, JobId) DO UPDATE SET Experience = MAX(AccountJobs.Experience, $e)
+                        RETURNING Experience;";
+                command.Parameters.AddWithValue("$a", accountId);
+                command.Parameters.AddWithValue("$s", serverId);
                 command.Parameters.AddWithValue("$j", jobId);
                 command.Parameters.AddWithValue("$e", experience);
-                command.ExecuteNonQuery();
+                return command.ExecuteScalar() is long saved ? saved : experience;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"[SQLite] Could not save job {jobId}: {ex.Message}");
+                return experience;
             }
         }
 
@@ -5659,6 +5729,13 @@ namespace Jondo.Unity.Server
                         CharacterId INTEGER NOT NULL,
                         EmoteId INTEGER NOT NULL,
                         PRIMARY KEY (CharacterId, EmoteId)
+                    );
+                    CREATE TABLE IF NOT EXISTS AccountJobs (
+                        AccountId INTEGER NOT NULL,
+                        ServerId INTEGER NOT NULL,
+                        JobId INTEGER NOT NULL,
+                        Experience INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (AccountId, ServerId, JobId)
                     );";
                 command.ExecuteNonQuery();
 
@@ -5879,18 +5956,22 @@ namespace Jondo.Unity.Server
             return all;
         }
 
-        /// <summary>A character's professions, to leave them in place on entering.</summary>
-        public static Dictionary<int, long> LoadJobExperience(long characterId)
+        /// <summary>An account's shared professions on a server, to leave them in place on entering.</summary>
+        public static Dictionary<int, long> LoadJobExperience(long accountId, int serverId)
         {
             var salida = new Dictionary<int, long>();
+            if (accountId <= 0) return salida;
+            if (serverId <= 0) serverId = DefaultServerId;
             try
             {
+                EnsureProgressionTables();
                 using var connection = new SqliteConnection(WorldConnectionString);
                 connection.Open();
                 using var command = connection.CreateCommand();
                 command.CommandText =
-                    "SELECT JobId, Experience FROM CharacterJobs WHERE CharacterId = $c;";
-                command.Parameters.AddWithValue("$c", characterId);
+                    "SELECT JobId, Experience FROM AccountJobs WHERE AccountId = $a AND ServerId = $s;";
+                command.Parameters.AddWithValue("$a", accountId);
+                command.Parameters.AddWithValue("$s", serverId);
                 using var reader = command.ExecuteReader();
                 while (reader.Read()) salida[reader.GetInt32(0)] = reader.GetInt64(1);
             }
@@ -6758,26 +6839,7 @@ namespace Jondo.Unity.Server
         /// in the dark.
         /// </summary>
         public static string MonsterAggressiveImmunity(int monsterTemplate)
-        {
-            try
-            {
-                using var connection = new SqliteConnection(WorldConnectionString);
-                connection.Open();
-                var query = connection.CreateCommand();
-                query.CommandText = "SELECT Data FROM MonsterTemplates WHERE Id = $m;";
-                query.Parameters.AddWithValue("$m", monsterTemplate);
-                if (query.ExecuteScalar() is not string data) return "";
-                using var doc = System.Text.Json.JsonDocument.Parse(data);
-                return doc.RootElement.TryGetProperty("aggressiveImmunityCriterion", out var criterion)
-                    ? criterion.GetString() ?? ""
-                    : "";
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug($"[DatabaseManager] Could not read the criterion of monster {monsterTemplate}: {ex.Message}");
-                return "";
-            }
-        }
+            => MonsterAggression.ProfileOf(monsterTemplate).Immunity ?? "";
 
         /// <summary>
         /// A subarea's name, in the client's language.

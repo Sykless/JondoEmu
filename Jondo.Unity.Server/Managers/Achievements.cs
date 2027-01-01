@@ -35,10 +35,10 @@ namespace Jondo.Unity.Server.Managers
     public static class Achievements
     {
         /// <summary>
-        /// The game type this server runs as, for <c>SC</c>: 0, "Clásico", in the client's
+        /// The game type this server runs as, for <c>SC</c>: 0, "Clásico", or 4, "Épico", in the client's
         /// server_game_types table. The achievements written for Temporis (5) do not apply here.
         /// </summary>
-        public const int ServerGameType = 0;
+        public static int ServerGameType => EpicMode.Enabled ? 4 : 0;
 
         /// <summary>
         /// The server's season, for <c>ST</c>: none, 0. Seasons belong to the Temporis servers
@@ -67,7 +67,9 @@ namespace Jondo.Unity.Server.Managers
             {
                 if (_book != null) return;
 
-                var book = new AchievementCatalogue(null, Console.WriteLine);
+                TemporisWaves.Start();
+                var book = new AchievementCatalogue(null, Console.WriteLine,
+                    OsatopiaSeason.Enabled ? TemporisWaves.Resolve : null);
                 _book = book;
 
                 if (!book.Ready)
@@ -142,8 +144,9 @@ namespace Jondo.Unity.Server.Managers
             // them, with who did it (the captured lists name up to four different characters). The
             // character's own row is preferred, then a paid one. One another character did is still
             // his to earn and be paid for (AchievementLog.Owner), as the game has had it since 2.45:
-            // only the items of the Donjons, Monstres and Événements ones are paid once per account.
-            long account = DatabaseManager.GetCharacterById(characterId)?.AccountId ?? 0;
+            // dungeon, monster, event and seasonal Ovaton items are paid once per account.
+            // On an Epic server each character has only his own.
+            long account = EpicMode.Enabled ? 0 : DatabaseManager.GetCharacterById(characterId)?.AccountId ?? 0;
             var rowsOf = account != 0
                 ? DatabaseManager.LoadAccountAchievements(account)
                 : DatabaseManager.LoadAchievements(characterId)
@@ -267,7 +270,10 @@ namespace Jondo.Unity.Server.Managers
             var state = SessionContext.State;
             if (book == null || Log == null) return;
 
+            await AerafalAuspices.EnterAsync(session, mapId);
+            await IvoryColumns.Arrived(session, subAreaId);
             var candidates = ArrivedOn(book, mapId, subAreaId);
+            await OsatopiaTrack.CheckAsync(session);
 
             if (state.AchievementLevelChecked != state.CharacterLevel)
             {
@@ -616,6 +622,12 @@ namespace Jondo.Unity.Server.Managers
 
             var earned = log.CheckAll(candidates.Distinct());
             await AchievementStateService.Live.AnnounceAsync(session, session, earned);
+
+            // Unity 3.6 hides the reward chest if only a seasonal badge remains.
+            // Use the ordinary payout path, scoped to this world's wave badges.
+            if (OsatopiaSeason.Enabled)
+                foreach (int id in earned.Where(TemporisWaves.IsBadge))
+                    await ClaimAsync(session, id);
         }
 
         // ─── The window ───────────────────────────────────────────────────────────
@@ -743,12 +755,12 @@ namespace Jondo.Unity.Server.Managers
                 owed.AddRange(log.Unclaimed().Where(Mine).OrderBy(i => i));
             }
 
-            // The items of the Donjons, Monstres and Événements ones are paid once per account: those
+            // For categories that pay items once per account, those
             // another character of it has already taken are not paid again.
             HashSet<int>? takenByOthers = null;
             bool ItemsTaken(int id)
             {
-                if (!_book.PaysItemsOncePerAccount(id)) return false;
+                if (EpicMode.Enabled || !_book.PaysItemsOncePerAccount(id)) return false;
                 takenByOthers ??= DatabaseManager.LoadAccountAchievements(session.AccountId)
                     .Where(r => r.Claimed && r.CharacterId != state.CharacterId)
                     .Select(r => r.Achievement).ToHashSet();
@@ -767,8 +779,15 @@ namespace Jondo.Unity.Server.Managers
                 var payout = log.Payout(id, earnedAt > 0 ? earnedAt : state.CharacterLevel,
                                         CombatExperience.BonusPercent(state));
                 bool itemsTaken = ItemsTaken(id);
+                bool wave = OsatopiaSeason.Enabled && TemporisWaves.IsBadge(id);
+                if (wave && Forgemagic.TemplateOf(20763) == null)
+                {
+                    await session.SendAsync(InfoMessages.Notice(Handlers.CommandTexts.Get(state.Language, "temporis.no_tempoton")));
+                    continue;
+                }
                 if (!log.MarkClaimed(id)) continue;
                 Titles.Grant(state.CharacterId, payout.Titles);
+                EarnedWardrobe.Grant(state.CharacterId, payout.Ornaments);
                 // Paid on his own row: every character of the account is paid for what he achieved.
                 DatabaseManager.SaveAchievement(state.CharacterId, id, claimed: true);
 
@@ -790,6 +809,9 @@ namespace Jondo.Unity.Server.Managers
                 if (payout.Experience > 0 || payout.Kamas > 0) CharacterRewards.Save();
 
                 await session.SendAsync(new Jondo.Unity.Protocol.Game.AchievementRewardResultEvent(true, id));
+                if (wave && !itemsTaken)
+                    await session.SendAsync(InfoMessages.Notice(Handlers.CommandTexts.Get(state.Language, "temporis.reward",
+                        id, payout.Items.Where(i => i.Item == 20763).Sum(i => i.Count))));
 
                 Console.WriteLine($"[Achievements] {state.CharacterName} claims {id}: {payout.Experience} " +
                                   $"experience, {payout.Kamas} kamas, {(itemsTaken ? 0 : payout.Items.Count)} item(s), " +
@@ -799,6 +821,7 @@ namespace Jondo.Unity.Server.Managers
                                       : "."));
             }
 
+            await OsatopiaTrack.CheckAsync(session);
             if (levelled) await AfterLevelAsync(session);
         }
 
@@ -839,13 +862,19 @@ namespace Jondo.Unity.Server.Managers
             {
                 "SC" => ServerGameType,
 
+                // The life and the energy he has left, and how many characters stand on his map: the
+                // spirits of «Terres sacrées» (2157) that only show to somebody at death's door.
+                "CL" => SessionContext.Current is { } living
+                    ? living.Combat.GetPlayerMaxHp() - RestingLife.MissingAt(S.CharacterId, DateTime.UtcNow) : null,
+                "CE" => Energy.Of(S.CharacterId),
+                "MK" => SessionRegistry.OnMap(S.MapId).Count,
+
                 // The server's season, the client's SeasonCriterion: the current one of the server's
                 // own seasons (Temporis), which a classic server has none of. «(SC!5|ST!5)» on the
                 // young's equipment the monsters drop keeps it from the fifth Temporis only.
                 "ST" => ServerSeason,
 
-                // Sv is the server-wide, week-long world quest where players gather items to open
-                // the Grozilla and Grasmera door. Its event ID and state are not mapped yet.
+                // Sv needs a key. Only the sheet for Bo Peye's wager is identified.
                 "Sv" => null,
 
                 // The date on the server's clock, Paris's, the client's DayCriterion and
@@ -871,6 +900,9 @@ namespace Jondo.Unity.Server.Managers
 
                 // Every account is subscribed here: its end date is a year away (Subscription).
                 "PZ" => 1,
+                // Same account policy as Dofus2ItemCriteria. The 3.6 client supplies Pz=0
+                // for Peltifera (2514) but does not define the server-side check.
+                "Pz" => 0,
 
                 // The client's AlwaysTrueCriterion (mw.ood): «BT=1» on 45 old quests.
                 "BT" => 1,
@@ -898,23 +930,38 @@ namespace Jondo.Unity.Server.Managers
             public long? Count(string op, long key, string flag) => op switch
             {
                 "PO" => Equipment.HowMany(SessionContext.Current, (int)key),
+                // How many characters stand on the map named, «MK>205521925,3».
+                // With a cell, only those who stand on it: «MK>205259265,306,0».
+                "MK" => int.TryParse(flag, out int plate)
+                    ? SessionRegistry.OnMap(key).Count(one => one.State.CellId == plate)
+                    : SessionRegistry.OnMap(key).Count,
                 // Worn, the client's «POE»: the Kama Baraka's Dados de la Suerte, the rikiki wand.
                 "POE" => Equipment.HowManyWorn(SessionContext.Current, (int)key),
 
                 // A world event going on (WorldEvents): «WE=230», Osavora's Repos.
                 "WE" => WorldEvents.IsActive((int)key, new DateTimeOffset(Almanax.Clock())) ? 1 : 0,
 
-                // Keep Sv unresolved until its world-quest event ID and state are mapped; guessing
+                "Nf" when key == FossilAmber.Mission =>
+                    FossilAmber.Available(S.CharacterId, new DateTimeOffset(QuestLog.Clock())) ? 0 : 1,
+
+                // Use the same week as the NPC dialogue in PlayerCriteria and quest 758.
+                "Sv" when key == 970 && flag == "" => VulkaniaWager.Sheet(QuestLog.Clock()),
+                // Keep the rest of Sv unresolved until its world-quest event ID and state are mapped; guessing
                 // here could turn the Grozilla and Grasmera door requirement into a false match.
                 "Sv" => null,
+                "PJ" when key == 0 && flag == "a" => S.Jobs.Values.Select(job => job.Level).DefaultIfEmpty(1).Max(),
 
                 // A content switch, on, or a yearly event while it runs (SeasonalEvents): «Sc=967», Halouine.
+                "Tw" => OsatopiaSeason.Enabled ? Tally("Tw", key) : 0,
+                // 4012 and 4013 are waves of Temporis, never on in a world without its season: taken for on, its
+                // achievements stood as almost finished for every beginner.
+                "Sc" when key is 4012 or 4013 => OsatopiaSeason.Enabled && TemporisWaves.Current >= key - 4010 ? 1 : 0,
                 "Sc" => SeasonalEvents.IsOn((int)key, Almanax.Clock()) ? 1 : 0,
 
                 // The days since an item held was received (its 805): «DD>7,31582».
-                "DD" => Equipment.DaysSinceReceived(SessionContext.Current, (int)key, DateTimeOffset.UtcNow),
-                "DH" => Equipment.HoursSinceReceived(SessionContext.Current, (int)key, DateTimeOffset.UtcNow),
-                "DM" => Equipment.MinutesSinceReceived(SessionContext.Current, (int)key, DateTimeOffset.UtcNow),
+                "DD" => Equipment.DaysSinceReceived(SessionContext.Current, (int)key, Jondo.Unity.World.Quests.QuestCriterion.Now),
+                "DH" => Equipment.HoursSinceReceived(SessionContext.Current, (int)key, Jondo.Unity.World.Quests.QuestCriterion.Now),
+                "DM" => Equipment.MinutesSinceReceived(SessionContext.Current, (int)key, Jondo.Unity.World.Quests.QuestCriterion.Now),
 
                 // An alteration carried, the client's «HA=88».
                 "HA" => Alterations.Has(S.CharacterId, (int)key) ? 1 : 0,
@@ -944,6 +991,14 @@ namespace Jondo.Unity.Server.Managers
                 // A mark among the character's used elements, the server's own («Ue!-1475001»): a
                 // Tamiter larva of «La risueña miaumiena» caught stays gone from its map, the
                 // reply that caught it having left the mark (DialogueChoice.Marks).
+                "Rh" when key == 2047 => TreasureHunts.Get(SessionContext.Current.CharacterId, TreasureHunts.Legendary)?.Legendary is >= 53 and <= 56 ? 1 : 0,
+                // The stuffed gull names one of the 41 areas. The persisted quest
+                // draw keeps the same clue and the same pack after a reconnect.
+                "Dk" when key is >= 1 and <= 41 => S.Quests?.Run(2091) is { Finished: false } run
+                    && 1 + (uint)run.Seed % 41 == key ? 1 : 0,
+                "Ak" when key is >= 1 and <= 10 => FossilAmber.Site(SessionContext.Current) + 1 == key ? 1 : 0,
+                "Ks" when key == 2514 => KolossiumSouls.Carried(SessionContext.Current) != null ? 1 : 0,
+                "Bp" when key == 714 => SainBallotin.Paired(S, false) ? 1 : 0,
                 "Ue" => S.ElementsUsed.Contains((int)key) ? 1 : 0,
 
                 AchievementCatalogue.ExploreKey => Tally(AchievementCatalogue.ExploreKey, key),

@@ -56,6 +56,13 @@ namespace Jondo.Unity.Server.Handlers
                 if (action.Kind == InteractiveActionKind.PassageMarker) return;
                 elementId = interactive.Element.Id;
             }
+            if (mapId == PandamoniumRitual.Map && elementId == PandamoniumRitual.Statue
+                && PandamoniumRitual.Refusal(session, DateTimeOffset.UtcNow) is { } message)
+            {
+                await session.SendAsync(new TextInformationEvent(TextInformationType.TextInformationMessage,
+                    InfoMessages.FreeText, [CommandTexts.Get(session.State.Language, message)]));
+                return;
+            }
             if (resolved && action.Kind == InteractiveActionKind.Offering)
             {
                 await OfferingHandler.UseAsync(session, interactive, action);
@@ -131,6 +138,7 @@ namespace Jondo.Unity.Server.Handlers
             }
 
             if (await VulkaniaShells.TryGatherAsync(session, mapId, elementId)) return;
+            if (await AerafalAuspices.TryUseAsync(session, mapId, elementId)) return;
 
             // A configured encounter harvest owns its click before any quest/scenery credit.
             if (await ScriptedElementHarvests.TryUseAsync(session, mapId, elementId)) return;
@@ -140,7 +148,7 @@ namespace Jondo.Unity.Server.Handlers
             if (await LinkedPlateCircuits.TryUseAsync(session, mapId, elementId)) return;
 
             var lectura = Readables.Of(mapId, elementId);
-            var said = InteractiveMessages.Of(mapId, elementId);
+            var said = InteractiveMessages.Of(mapId, elementId)?.ForPlayer(c => ItemCriteria.Holds(c));
             // A quest interior can share an owned house's street door (1730).
             // Only Enter can inspect the lock or return to the quest map.
             // Let the usual instance and owner checks handle all other uses.
@@ -234,12 +242,26 @@ namespace Jondo.Unity.Server.Handlers
                     && session.State.Quests?.ObjectivePending(fight.AfterClickObjective) == true)
                     pendingAfterClick.Add(fight.AfterClickObjective);
             QuestBinding? inspectedBinding = null;
+            QuestBinding? acceptedInspection = null;
             bool stayOnMap = false, inspectionCompleted = false;
             if (await Managers.Quests.OnInteractiveUsedAsync(session, mapId, elementId, skillInstanceId,
-                binding => { stayOnMap = binding.StayOnMap; inspectionCompleted = true; inspectedBinding = binding; },
-                binding => stayOnMap = binding.StayOnMap,
+                binding => { stayOnMap = binding.StayOnMap; inspectionCompleted = true; inspectedBinding = acceptedInspection = binding; },
+                binding => { stayOnMap = binding.StayOnMap; acceptedInspection = binding; },
                 () => stayOnMap = true))
             {
+                if (session.MapId == mapId && acceptedInspection != null &&
+                    MapStagings.OfInspection(mapId, elementId, acceptedInspection.QuestId, acceptedInspection.ObjectiveId) is { } scene)
+                {
+                    await MapStagings.PlayAsync(session, scene.Stagings);
+                    if (scene.Message > 0)
+                        await session.SendAsync(new TextInformationEvent(TextInformationType.TextInformationMessage, scene.Message, []));
+                    if (inspectionCompleted)
+                    {
+                        await MapStagings.PlayAsync(session, scene.CompletedStagings);
+                        if (scene.ThenNpc > 0 && Npcs.OnMap(mapId).FirstOrDefault(n => n.NpcId == scene.ThenNpc) is { } speaker)
+                            await NpcHandler.InteractAsync(session, new(Npcs.Talk, mapId, checked((int)speaker.ContextualId)));
+                    }
+                }
                 // An inspection can also reveal a native scene opening. Play only that
                 // physical consequence after its objective has validated, including when
                 // StayOnMap suppresses travel; do not replay hand-outs or other effects.
@@ -307,6 +329,16 @@ namespace Jondo.Unity.Server.Handlers
             // Something that only speaks (InteractiveMessages): a tombstone's epitaph, a statue, the
             // hourglass that sends you back out. After the quests, which take the element first when
             // it is one of their objectives; as the official server does it: in use, then the message.
+            // The bowl on Zamodasse can grant a key or lead to the red zaap.
+            // Keep the handout first when both are eligible.
+            if (said is { Gives.Length: > 0, Criterion.Length: > 0 }
+                && !ItemCriteria.Holds(said.Criterion)
+                && TeleportManager.TryGet(mapId, elementId, out var passage)
+                && passage.Criterion.Length > 0 && ItemCriteria.Holds(passage.Criterion))
+            {
+                await TeleportHandler.UseAsync(session, elementId, action.SkillId);
+                return;
+            }
             if (said != null)
             {
                 if (said.DepositMark != 0)
@@ -363,6 +395,8 @@ namespace Jondo.Unity.Server.Handlers
                         Interactives.ByElementId(mapId, elementId).Cell, said.Type);
                 }
                 if (said.Emote != 0) await Emotes.LearnAsync(session, said.Emote);
+                if (said.Stagings.Length > 0 && (said.Criterion.Length == 0 || ItemCriteria.Holds(said.Criterion)))
+                    await MapStagings.PlayAsync(session, said.Stagings);
                 Console.WriteLine($"[InteractiveMessages] Element {elementId} on {mapId} says {said.Message}.");
                 if (said.ToMap != 0 && complete) await TeleportHandler.ToMapAsync(session, said.ToMap, said.ToCell);
                 return;
@@ -413,7 +447,7 @@ namespace Jondo.Unity.Server.Handlers
                     await AlmanaxTempleHandler.UseAsync(session, interactive.Element, interactive.Type, action.SkillId);
                     break;
                 case InteractiveActionKind.Transport:
-                    await TransportTravelHandler.OpenAsync(session, interactive.Element, action.SkillId);
+                    await TransportTravelHandler.RideAsync(session, interactive.Element, action.SkillId);
                     break;
                 case InteractiveActionKind.Bin:
                     await BinHandler.OpenAsync(session, interactive.Element.Id, action.SkillId);
@@ -522,7 +556,7 @@ namespace Jondo.Unity.Server.Handlers
         /// .Gives): each one he carries none of, with «Has conseguido» after it (lqn 21), as a quest
         /// element's hand-out. A criterion not met is answered as an item's or a passage's is.
         /// </summary>
-        private static async Task HandOutAsync(GameSession session, long mapId, int elementId, InteractiveMessages.Said said)
+        internal static async Task HandOutAsync(GameSession session, long mapId, int elementId, InteractiveMessages.Said said)
         {
             if (said.Criterion.Length > 0 && !ItemCriteria.Holds(said.Criterion))
             {

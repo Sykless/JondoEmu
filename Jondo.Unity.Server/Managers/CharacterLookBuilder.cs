@@ -121,7 +121,7 @@ public static class CharacterLookBuilder
         int bodyId = overrides.BodyId ?? (owner > 0 ? Wardrobe.BodyOf(owner) : 0);
         var body = BuildBodyLook(breed, BodyTable.SkinFor(bodyId, character.Breed, character.Sex),
             HeadTable.SkinFor(overrides.HeadId ?? character.HeadId, character.Breed, character.Sex),
-            colors, scales, equipment, garments);
+            colors, scales, equipment, garments, character.Sex);
 
         // Apply custom skin with admin-only .skin command, if provided
         if (owner > 0 && TrialSkins.TryGetValue(owner, out int trial) && !body.Skins.Contains(trial))
@@ -174,11 +174,19 @@ public static class CharacterLookBuilder
         if (purpose == CharacterLookPurpose.Map && Phantoms.Is(character.Id))
             return MonsterMessages.Look(Phantoms.LookOf(character.Sex), false);
         if (purpose is not (CharacterLookPurpose.Normal or CharacterLookPurpose.Map)) return null;
+        // The ten chocolates turn the visitor into the gull (NPC 3718)
+        // until the toy at the bar identifies Droupik's hiding place.
+        var visitor = session ?? SessionContext.Actual;
+        if (purpose == CharacterLookPurpose.Map && visitor?.CharacterId == character.Id
+            && visitor.State.Quests?.Active(2091) == true && visitor.State.ElementsUsed.Contains(-2091034)
+            && !visitor.State.ElementsUsed.Contains(-2091035))
+            return MonsterMessages.Look("{1291}", false);
         if (Mutations.OfCharacter(session, character.Id) is { } mutation)
             return MonsterMessages.Look(mutation.Look, false);
         if (purpose == CharacterLookPurpose.Map)
         {
-            string? disguise = SlotLooks.DisguiseLook(SlotLooks.Of(session, character.Id));
+            string? disguise = DragonTransformations.Look(DragonTransformations.Current(character.Id))
+                ?? SlotLooks.DisguiseLook(SlotLooks.Of(session, character.Id));
             if (disguise != null) return MonsterMessages.Look(disguise, false);
         }
         return null;
@@ -187,7 +195,7 @@ public static class CharacterLookBuilder
     /// <summary>All state is explicit here: no session, wardrobe, equipment or size queries.</summary>
     private static EntityLook BuildBodyLook(BreedLookCatalog.BreedLook? breed, int bodySkin, int headSkin,
         IReadOnlyList<int> colors, IReadOnlyList<int> scales,
-        IReadOnlyList<(int Slot, int Template)> equipment, IReadOnlyList<Wardrobe.Worn> garments)
+        IReadOnlyList<(int Slot, int Template)> equipment, IReadOnlyList<Wardrobe.Worn> garments, int sex)
     {
         var skins = breed != null ? Ints(breed.Skins).ToList() : new List<int>();
         // The first skin selects the humanoid rig; the selected body must replace it in place.
@@ -219,7 +227,7 @@ public static class CharacterLookBuilder
         foreach (var garment in garments)
         {
             if (garment.Hidden || garment.Slot is Cosmetics.SlotMount or Cosmetics.SlotPet) continue;
-            foreach (int skin in Cosmetics.SkinsOf(garment.Gid, GarmentVariant(garment)))
+            foreach (int skin in Cosmetics.SkinsOf(garment.Gid, GarmentVariant(garment), sex))
                 if (skin > 0 && !skins.Contains(skin)) skins.Add(skin);
         }
         return new(colors, LookType, breed?.Bones ?? 1, scales, skins, []);

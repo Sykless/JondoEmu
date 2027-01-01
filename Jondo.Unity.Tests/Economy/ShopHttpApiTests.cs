@@ -35,6 +35,41 @@ public sealed class ShopHttpApiTests
         JsonSerializer.Serialize(new { account_id = account, payment = new { discriminator = "VIRTUAL",
             virtual_payment_request = new { payment_mode_id = mode, amount, currency } }, options = Array.Empty<object>() });
 
+    [Fact]
+    public async Task Public_pages_reuse_only_the_same_snapshot_and_honor_availability_and_authentication()
+    {
+        var catalog = Catalog(Item());
+        const string page = "catalog-pages:get";
+        var first = await Request(page, "POST", catalog: catalog);
+        Assert.Equal(200, first.StatusCode);
+        Assert.Same(first, await Request(page, "POST", account: 42, catalog: catalog));
+        Assert.Equal(401, (await Request(page, "POST", account: 0, catalog: catalog)).StatusCode);
+        Assert.NotSame(first, await Request(page, "POST", """{"limit":1}""", catalog: catalog));
+        Assert.NotSame(first, await Request(page, "POST", """{"page":2}""", catalog: catalog));
+        Assert.NotSame(first, await Request(page, "POST", """{"category_id":"2"}""", catalog: catalog));
+        Assert.NotSame(first, await Request(page, "POST", catalog: Catalog(Item())));
+        var timed = Catalog(Item() with { AvailableUntil = DateTimeOffset.UtcNow.AddMinutes(1) });
+        Assert.NotSame(await Request(page, "POST", catalog: timed), await Request(page, "POST", catalog: timed));
+    }
+
+    [Fact]
+    public async Task Native_menu_includes_all_categories_and_respects_explicit_limits()
+    {
+        var catalog = ShopCatalog.Load(Jondo.Unity.Launcher.Paths.ContentFile("shop/catalogue.json"));
+        using var menu = Read(await Request("categories", catalog: catalog));
+        var entries = menu.RootElement.GetProperty("values");
+        Assert.Equal(catalog.Categories.Count, entries.GetArrayLength());
+        Assert.All(catalog.Categories, c => Assert.True(short.TryParse(c.Id, out _)));
+        using var limited = Read(await Request("categories", catalog: catalog, query: new() { ["limit"] = "24" }));
+        Assert.Equal(24, limited.RootElement.GetProperty("values").GetArrayLength());
+        foreach (var (id, count) in new[] { (30173, 20), (30324, 99), (30300, 32), (30299, 93), (30400, 19), (30401, 9) })
+        {
+            using var page = Read(await Request("catalog-pages:get", "POST",
+                JsonSerializer.Serialize(new { category_id = id.ToString() }), catalog: catalog));
+            Assert.Equal(count, page.RootElement.GetProperty("articles").GetProperty("count").GetInt32());
+        }
+    }
+
     [Theory]
     [InlineData("categories", "GET")]
     [InlineData("articles", "GET")]
@@ -173,6 +208,21 @@ public sealed class ShopHttpApiTests
         Assert.Equal(6000, ogrines.GetProperty("amount").GetInt64());
         Assert.Equal(8000, ogrines.GetProperty("original_amount").GetInt64());
         Assert.Equal(999, catalog.Total([new("100", 1)], ShopCurrency.JondoCoins, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task The_subscribe_buttons_category_is_the_subscriptions_one()
+    {
+        var catalog = ShopCatalog.Parse(JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1, version = "subscribe", capturedAt = "2026-12-13T00:00:00Z",
+            categories = new object[] { new { id = "964", name = "Abonnements" } },
+            articles = new[] { Item() with { CategoryIds = ["964"] } }
+        }));
+        foreach (var route in new[] { "categories/848", "categories/848/promoteGroup" })
+            using (Read(await Request(route, catalog: catalog))) { }
+        using var page = Read(await Request("catalog-pages:get", "POST", """{"category_id":"848"}""", catalog: catalog));
+        Assert.Equal(1, page.RootElement.GetProperty("articles").GetProperty("count").GetInt32());
     }
 
     [Fact]

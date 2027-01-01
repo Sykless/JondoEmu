@@ -51,6 +51,9 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The refusal's message type: 0 information, 1 error (449 of the holes).</summary>
         public int RefusalType { get; init; }
 
+        /// <summary>The kamas the crossing costs, taken on arrival; zero for free.</summary>
+        public int Fare { get; init; }
+
         /// <summary>
         /// The next floor passage on the same cell, tried when this one's <see cref="Criterion"/>
         /// does not hold; null for none. One cell can lead to a different map for each quest that
@@ -564,6 +567,17 @@ namespace Jondo.Unity.Server.Managers
             LeaveTheStatuesToTheirWays(byElement, byMap, byCell);
             LeaveTheirWaysToTheTowerAndTheTemple(byElement, byMap, byCell);
 
+            // Persisted rows and authored overrides may predate the house catalogue.
+            // Enforce ownership on the final indexes as well as during catalogue import.
+            foreach (var route in byElement.Values.Where(r => IsHouse(r.SourceMapId, r.ElementId)).ToArray())
+            {
+                byElement.Remove((route.SourceMapId, route.ElementId));
+                if (byMap.TryGetValue(route.SourceMapId, out var routes)) routes.Remove(route);
+                if (byCell.TryGetValue((route.SourceMapId, route.SourceCellId), out var onCell)
+                    && ReferenceEquals(onCell, route)) byCell.Remove((route.SourceMapId, route.SourceCellId));
+                Console.WriteLine($"[Teleport] {route.SourceMapId}/{route.ElementId} left to the house handler.");
+            }
+
             _byElement = byElement;
             _byMap = byMap.ToDictionary(x => x.Key, x => (IReadOnlyList<InteractiveTeleport>)x.Value);
             _byCell = byCell;
@@ -634,6 +648,7 @@ namespace Jondo.Unity.Server.Managers
                 InsteadWhen = passage.InsteadWhen ?? "",
                 Refusal = passage.Refusal,
                 RefusalType = passage.RefusalType,
+                Fare = passage.Fare,
                 SourceVersion = "Jondo Studio",
                 Confidence = "authored",
             };

@@ -33,7 +33,7 @@ public sealed class KoliseoEnrolTests : IDisposable
         KoliseoQueue.ForgetEverything();
     }
 
-    private GameSession Player(out List<GameFrame> received, bool failOnLeave = false)
+    private GameSession Player(out List<GameFrame> received, bool failOnLeave = false, int serverId = 1)
     {
         var frames = received = [];
         var session = new GameSession(Wire, bytes =>
@@ -51,13 +51,79 @@ public sealed class KoliseoEnrolTests : IDisposable
             return Task.CompletedTask;
         });
         long id = 8_950_001_100 + _players.Count;
-        session.BindAccount(id, 1);
+        session.BindAccount(id, serverId);
         session.State.CharacterId = id;
         session.State.CharacterLevel = 200;
         session.EnterWorld();
         Assert.True(SessionRegistry.Register(session));
         _players.Add(session);
         return session;
+    }
+
+#if !JONDO_MODERN_PROTOCOL
+    [Fact]
+    public async Task Ranked_players_in_two_worlds_of_the_same_host_share_a_match()
+    {
+        var first = Player(out var a, serverId: 290);
+        var second = Player(out var b, serverId: 291);
+        await Dispatch(first, new ArenaRegisterRequest(ArenaType.OneVsOne));
+        await Dispatch(second, new ArenaRegisterRequest(ArenaType.OneVsOne));
+        Assert.IsType<ArenaFightPropositionEvent>(a[1].Content);
+        Assert.IsType<ArenaFightPropositionEvent>(b[1].Content);
+        var offer = KoliseoOffers.Of(first.CharacterId);
+        Assert.NotNull(offer);
+        Assert.Same(offer, KoliseoOffers.Of(second.CharacterId));
+    }
+#endif
+
+    [Theory]
+    [InlineData(ArenaType.OneVsOne)]
+    [InlineData(ArenaType.TwoVsTwo)]
+    [InlineData(ArenaType.ThreeVsThree)]
+    public async Task Ranked_registration_starts_at_level_twenty(ArenaType type)
+    {
+        var player = Player(out var frames);
+        player.State.CharacterLevel = 19;
+        await Dispatch(player, new ArenaRegisterRequest(type));
+        var error = Assert.IsType<TextInformationEvent>(Assert.Single(frames).Content);
+        Assert.Equal(326, error.MessageId);
+        Assert.Equal("20", Assert.Single(error.Parameters));
+        Assert.False(KoliseoQueue.Waits(player.CharacterId));
+        player.State.CharacterLevel = 20;
+        await Dispatch(player, new ArenaRegisterRequest(type));
+        Assert.Contains(frames, f => f.Content is ArenaRegistrationStatusEvent { Registered: true });
+    }
+
+    [Theory]
+    [InlineData(ArenaType.OneVsOne)]
+    [InlineData(ArenaType.TwoVsTwo)]
+    public async Task Ineligible_member_blocks_the_whole_party_before_queueing(ArenaType type)
+    {
+        var leader = Player(out var frames);
+        var member = Player(out _);
+        var party = Parties.Create(leader.CharacterId);
+        try
+        {
+            Assert.True(Parties.Invite(party, member.CharacterId, leader.CharacterId));
+            Assert.True(Parties.Accept(party, member.CharacterId));
+            member.State.CharacterName = "Archer";
+            member.State.CharacterLevel = 19;
+            await Dispatch(leader, new ArenaRegisterRequest(type));
+            var error = Assert.IsType<TextInformationEvent>(Assert.Single(frames).Content);
+            Assert.Equal(327, error.MessageId);
+            Assert.Equal(new[] { "Archer", "20" }, error.Parameters);
+            Assert.False(KoliseoQueue.Waits(leader.CharacterId));
+            Assert.False(KoliseoQueue.Waits(member.CharacterId));
+
+            frames.Clear();
+            member.State.CharacterLevel = 20;
+            KoliseoOffers.Ban(member.CharacterId, DateTime.UtcNow.AddMinutes(2));
+            await Dispatch(leader, new ArenaRegisterRequest(type));
+            Assert.Equal(642, Assert.IsType<TextInformationEvent>(Assert.Single(frames).Content).MessageId);
+            Assert.False(KoliseoQueue.Waits(leader.CharacterId));
+            Assert.False(KoliseoQueue.Waits(member.CharacterId));
+        }
+        finally { Parties.Dissolve(party); }
     }
 
     private static async Task Dispatch(GameSession session, GameRequest request, int uid = -9)

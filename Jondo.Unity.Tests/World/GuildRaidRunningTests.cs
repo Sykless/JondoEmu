@@ -310,6 +310,22 @@ namespace Jondo.Unity.Tests.World
         /// rolled, it goes into the pool once, and it does not go into the bags.
         /// </summary>
         [Fact]
+        public async Task Salt_rolls_once_per_monster_not_once_per_winner()
+        {
+            if (!Jondo.Unity.Protocol.Game.Wire.GameCodec.JondoVersion.StartsWith("3.6.", StringComparison.Ordinal)) return;
+            var (_, raid) = await Launched(Raids.Gigalodon);
+            raid.Add(7001);
+            raid.Add(7002);
+            var loot = new Dictionary<long, Dictionary<int, int>> { [7001] = new() { [32465] = 1 }, [7002] = new() };
+            var rolls = new Queue<double>(new[] { 29.99, 30.0, 90.0 });
+            Assert.Equal(1, GuildRaidManager.ShareFightSalt(2, loot, new[] { 8324, 8324, 8324 }, rolls.Dequeue));
+            Assert.Empty(rolls);
+            Assert.Equal(1, GuildRaidManager.SaltOf(7002));
+            Assert.Equal(1, loot[7001][32465]);
+            Assert.All(loot.Values, bag => Assert.Equal(1, bag[Luminomachine.SaltItem]));
+        }
+
+        [Fact]
         public async Task The_salt_is_the_raid_s_pool()
         {
             var (_, raid) = await Launched(Raids.Gigalodon);
@@ -329,6 +345,65 @@ namespace Jondo.Unity.Tests.World
             Assert.True(GuildRaidManager.SpendSalt(7001, 3));
             Assert.Equal(0, GuildRaidManager.SaltOf(7001));
             Assert.Equal(0, GuildRaidManager.VariablesOf(raid)[Luminomachine.SaltVariable]);
+        }
+
+        [Fact]
+        public async Task The_displayed_salt_after_spending_counts_for_members_inside_the_raid()
+        {
+            var (_, raid) = await Launched(Raids.Gigalodon);
+            raid.Add(7001);
+            raid.Add(7002);
+            // 7003 is on the board but has not entered.
+            raid.Add(RaidInstance.SaltVariable, 99);
+            Assert.True(GuildRaidManager.SpendSalt(7002, 1));
+            Assert.True(GuildRaidSaltDeposits.IntoThePool(7001, 1));
+            var before = RaidEntryMessages.RunningState(raid);
+            Assert.Equal(99, before.Variables[Luminomachine.SaltVariable]);
+            Assert.Empty(GuildRaidSaltDeposits.EligibleForSalt(raid, before.Variables));
+
+            Assert.True(GuildRaidSaltDeposits.IntoThePool(7001, 1));
+            var atThreshold = RaidEntryMessages.RunningState(raid);
+            Assert.Equal(100, atThreshold.Variables[Luminomachine.SaltVariable]);
+            Assert.Equal(new long[] { 7001, 7002 }, GuildRaidSaltDeposits.EligibleForSalt(raid, atThreshold.Variables));
+            Assert.Empty(GuildRaidSaltDeposits.EligibleForSalt(raid, before.Variables));
+
+            raid.Remove(7002);
+            Assert.True(GuildRaidManager.SpendSalt(7001, 1));
+            var loot = new Dictionary<long, Dictionary<int, int>> { [7001] = new() { [Luminomachine.SaltItem] = 3 } };
+            Assert.Equal(3, GuildRaidManager.ShareFightSalt(2, loot));
+            var above = RaidEntryMessages.RunningState(raid);
+            Assert.Equal(102, above.Variables[Luminomachine.SaltVariable]);
+            Assert.Equal(new long[] { 7001 }, GuildRaidSaltDeposits.EligibleForSalt(raid, above.Variables));
+        }
+
+        [Fact]
+        public async Task Another_raid_with_the_same_variable_cannot_grant_salt()
+        {
+            var (_, raid) = await Launched(Raids.EternalGardens);
+            raid.Add(7001);
+            var variables = new Dictionary<int, int> { [Luminomachine.SaltVariable] = 100 };
+            Assert.Empty(GuildRaidSaltDeposits.EligibleForSalt(raid, variables));
+        }
+
+        [Fact]
+        public void Salt_is_earned_only_once_and_requires_level_190()
+        {
+            if (!File.Exists(Jondo.Unity.Launcher.Paths.AchievementsJson)) return;
+            var session = GameSession.SinSocket();
+            using var ambient = SessionContext.Push(session);
+            var state = session.State;
+            state.CharacterId = 9_460_400_011;
+            var catalogue = new Jondo.Unity.World.Achievements.AchievementCatalogue();
+            state.Achievements = new Jondo.Unity.World.Achievements.AchievementLog(catalogue, new Achievements.CharacterFacts()) { Owner = state.CharacterId };
+            state.CharacterLevel = 190;
+            Assert.False(state.Achievements.Holds(9054));
+            Assert.Contains(9054, catalogue.WaitingOn("Ue", GuildRaidSaltDeposits.SaltMark));
+            state.ElementsUsed.Add(GuildRaidSaltDeposits.SaltMark);
+            state.CharacterLevel = 189;
+            Assert.False(state.Achievements.Holds(9054));
+            state.CharacterLevel = 190;
+            Assert.True(state.Achievements.Check(9054).Earned);
+            Assert.False(state.Achievements.Check(9054).Earned);
         }
 
         [Fact]

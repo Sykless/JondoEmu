@@ -43,10 +43,14 @@ namespace Jondo.Unity.Server.Handlers
         internal sealed class Reward
         {
             public long Xp { get; set; }
+
+            /// <summary>What the higher characters of his account multiplied it by (<see cref="SecondaryCharacters"/>).</summary>
+            public int ExperienceMultiplier { get; set; } = 1;
             public long Kamas { get; set; }
             public Dictionary<int, int> Loot { get; set; } = new();
             public bool SoulCaptureSettled { get; set; }
             public int? CapturedSoulStone { get; set; }
+            public Jondo.Unity.Protocol.Game.FightLineageExperienceData? Lineage { get; set; }
 
             /// <summary>The perfect pieces of the random loot inside <see cref="Loot"/>, with their exo.</summary>
             public List<RandomLoot.Drop> Perfect { get; set; } = new();
@@ -82,11 +86,20 @@ namespace Jondo.Unity.Server.Handlers
             return (long)Math.Floor((double)total * Math.Max(1, prospecting) / sum);
         }
 
-        /// <summary>Prospecting: a hundred, a tenth of chance, and what the gear gives.</summary>
+        /// <summary>Use the same chance and temporary bonuses as the character sheet.
+        /// Round once after adding all sources of chance, including scrolled points.</summary>
         internal static int ProspectingOf(GameSession session)
+            => ProspectingFrom(session.State.TotalChance, Equipment.Bonuses(session),
+                               Alterations.Bonuses(session.CharacterId));
+
+        internal static int ProspectingFrom(int chance, IReadOnlyDictionary<int, long> gear,
+                                              IReadOnlyDictionary<int, long> temporary)
         {
-            Equipment.Bonuses(session).TryGetValue(Stat.Prospecting, out long fromGear);
-            return (int)Math.Clamp(100L + session.State.TotalChance / 10 + fromGear, int.MinValue, int.MaxValue);
+            long Bonus(int id) => gear.GetValueOrDefault(id) + temporary.GetValueOrDefault(id);
+            long Total(int id) => Bonus(id) + (id == Stat.Chance ? chance : 0);
+            long prospecting = CharacteristicCatalogue.Default.BaseValueOf(Stat.Prospecting)
+                + CharacteristicRules.GivenByCharacteristics(Stat.Prospecting, Total) + Bonus(Stat.Prospecting);
+            return (int)Math.Clamp(prospecting, int.MinValue, int.MaxValue);
         }
 
         /// <summary>
@@ -107,7 +120,8 @@ namespace Jondo.Unity.Server.Handlers
         // A revived Calciné still belongs to the original group. Roll once for each
         // member, including repeated templates, and never for a summon or an illusion.
         internal static IEnumerable<Fighter> PayingMonsters(FightInstance fight)
-            => fight.Rojo.Where(m => m.IsMonster && m.BeatenAsGroupMember && !m.EsIlusion);
+            => fight.Rojo.Where(m => m.IsMonster && m.BeatenAsGroupMember && !m.EsIlusion
+                && (!Withdrew(fight) || (!m.IsAlive && m.MonsterId != Managers.Gargandias.Titan)));
 
         /// <summary>
         /// The shares of a won fight against monsters, for every player who won it: each one's
@@ -173,8 +187,7 @@ namespace Jondo.Unity.Server.Handlers
                 extra = extra * (100 + Almanax.BonusPercent(Almanax.BonusType.ChallengeBonus,
                     Almanax.ForFight(fight.RoleplayMapId, paying.Select(m => m.MonsterId), Array.Empty<int>(), inDungeon))) / 100;
             long xpBase = paying.Sum(m => (long)m.XpReward);
-            long xpAlone = ServerSettings.WithBonus(ConElExtra(xpBase, extra), ServerSettings.Current.ExperienceBonusPercent);
-            long kamasAlone = ServerSettings.WithBonus(ConElExtra(paying.Sum(m => 10L + (m.Level * 5L)), extra),
+            long kamasAlone = ServerSettings.WithBonus(paying.Sum(m => 10L + (m.Level * 5L)),
                                                        ServerSettings.Current.KamasBonusPercent);
             int strongest = paying.Count == 0 ? 0 : paying.Max(m => m.Level);
             int monsterLevels = paying.Sum(m => m.Level);
@@ -185,15 +198,16 @@ namespace Jondo.Unity.Server.Handlers
             for (int i = 0; i < winners.Count; i++)
             {
                 var (fighter, session) = winners[i];
+                var bonus = ChallengeHandler.BonusFor(session.State, extra);
                 Dictionary<int, int> loot;
                 var perfect = new List<RandomLoot.Drop>();
                 var own = new Dictionary<int, int>();
                 if (dream != null) using (SessionContext.Push(session)) loot = DreamLootOf(fight, dream);
-                else using (SessionContext.Push(session)) loot = RollLoot(fight, extra, perfect, own);
+                else using (SessionContext.Push(session)) loot = RollLoot(fight, bonus.Drop, perfect, own);
 
                 // A dream pays its own, the same to everyone. Elsewhere the group is the players of
                 // his side who are still in the fight -- standing or not --, not who walked out.
-                long xp = xpAlone;
+                long xp = ServerSettings.WithBonus(ConElExtra(xpBase, bonus.Experience), ServerSettings.Current.ExperienceBonusPercent);
                 if (shared)
                 {
                     var levels = fight.Aliados(fighter.Id)
@@ -209,7 +223,7 @@ namespace Jondo.Unity.Server.Handlers
                     xp = CombatExperience.WithCharacterBonus(xp, CombatExperience.BonusPercent(session.State));
                     if (CombatExperience.FightsUnderOwnPrism(fighter.Id, fight.RoleplayMapId))
                         xp = CombatExperience.WithCharacterBonus(xp, CombatExperience.AlliancePrismBonusPercent);
-                    xp = ServerSettings.WithBonus(ConElExtra(xp, extra), ServerSettings.Current.ExperienceBonusPercent);
+                    xp = ServerSettings.WithBonus(ConElExtra(xp, bonus.Experience), ServerSettings.Current.ExperienceBonusPercent);
                     using (SessionContext.Push(session)) xp = WithAlmanaxExperience(xp, paying, fight.RoleplayMapId, inDungeon);
                     // An open anomaly's zone: its 120 % (AnomalyHandler.ZoneBonusAt).
                     int zoneBonus = AnomalyHandler.ZoneBonusAt(fight.RoleplayMapId);
@@ -229,10 +243,22 @@ namespace Jondo.Unity.Server.Handlers
                 else if (dream != null)
                     xp = DreamExperienceFor(xp, dream.Difficulty, session.State);
                 // And last, as the client cuts its tooltip: the limit he set on what he earns.
+                if (dream == null && inDungeon && MercenaryRewards.Active(fighter.Id, fight.RoleplayMapId))
+                {
+                    xp = ServerSettings.WithBonus(xp, MercenaryRewards.Bonus);
+                    var dungeon = DungeonManager.OfRoom(fight.RoleplayMapId);
+                    if (dungeon.LastRoom == fight.RoleplayMapId && paying.Any(m => dungeon.Bosses.Contains(m.MonsterId)) &&
+                        MercenaryRewards.Finish(fighter.Id, dungeon) is > 0 and var chest)
+                    {
+                        loot[chest] = loot.GetValueOrDefault(chest) + 1;
+                        own[chest] = own.GetValueOrDefault(chest) + 1;
+                    }
+                }
                 xp = ExperienceLimit.ApplyFor(fighter.Id, xp);
                 plan[fighter.Id] = new Reward
                 {
                     Xp = xp,
+                    ExperienceMultiplier = SecondaryCharacters.Multiplier(session.State),
                     Kamas = dream != null ? 0 : shared ? KamasShare(kamasAlone, prospectings[i], prospectings) : kamasAlone,
                     Loot = loot,
                     Perfect = perfect,
@@ -241,7 +267,8 @@ namespace Jondo.Unity.Server.Handlers
             }
             if (dream == null) RouteSharedLoot(plan);
             // A Gigalodón fight's salt goes into the raid's pool, the same amount for every winner.
-            if (dream == null) GuildRaidManager.ShareFightSalt(fight.FightId, plan.ToDictionary(p => p.Key, p => p.Value.Loot));
+            if (dream == null) GuildRaidManager.ShareFightSalt(fight.FightId, plan.ToDictionary(p => p.Key, p => p.Value.Loot),
+                PayingMonsters(fight).Select(m => m.MonsterId), TirarPorcentaje);
             _rewards[fight.FightId] = plan;
 
             if (dream != null)
@@ -350,17 +377,31 @@ namespace Jondo.Unity.Server.Handlers
                 if (session == null) continue;
 
                 var anywhere = Almanax.Where.Anywhere;
-                var loot = KoliseoRewards.Botin();
+                var table = ServerSettings.Current.KoliseoPayouts;
+                int mode = fight.KoliseoMode;
+                bool estimate = ServerSettings.Current.EstimateKoliseoPayouts;
+                int league = (estimate || table is { Count: > 0 }) && mode is >= 0 and <= 2
+                    ? KoliseoLadder.Of(fighter.Id, mode, session.State.CharacterLevel).League : -1;
+                var payout = KoliseoRewards.Resolve(table, mode, league, estimate);
+                var loot = new Dictionary<int, int>();
+                if (payout.Ovatons > 0) loot[KoliseoRewards.Vitoricha] = payout.Ovatons;
                 long xp;
                 using (SessionContext.Push(session))
                 {
                     xp = ExperienceLimit.ApplyFor(fighter.Id,
                         Almanax.WithBonus(Almanax.BonusType.KoliseoExperience,
-                            KoliseoRewards.Experiencia(session.State.CharacterLevel), anywhere));
-                    loot[KoliseoRewards.Kolicha] = (int)Almanax.WithBonus(Almanax.BonusType.KoliseoTokens,
-                        loot[KoliseoRewards.Kolicha], anywhere);
+                            SecondaryCharacters.WithMultiplier(KoliseoRewards.Experiencia(session.State.CharacterLevel, payout.XpBasisPoints), session.State), anywhere));
+                    if (payout.Tokens > 0)
+                        loot[KoliseoRewards.Kolicha] = (int)Almanax.WithBonus(Almanax.BonusType.KoliseoTokens,
+                            payout.Tokens, anywhere);
                 }
-                plan[fighter.Id] = new Reward { Xp = xp, Kamas = KoliseoRewards.KamasPorVictoria, Loot = loot };
+                // «Le Kolizéum ne rapporte pas d'expérience» on an Epic server: there is no life to lose in it.
+                if (EpicMode.Enabled) xp = 0;
+                plan[fighter.Id] = new Reward
+                {
+                    Xp = xp, ExperienceMultiplier = SecondaryCharacters.Multiplier(session.State),
+                    Kamas = payout.Kamas, Loot = loot,
+                };
             }
             if (plan.Count > 0) _rewards[fight.FightId] = plan;
         }

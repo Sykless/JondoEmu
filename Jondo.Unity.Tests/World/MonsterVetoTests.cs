@@ -161,6 +161,80 @@ namespace Jondo.Unity.Tests.World
             }
         }
 
+        /// <summary>
+        /// The time elementals of quest 2064 stand in three written groups of Astrub, shown to whoever has the
+        /// quest. The groups drawn afterwards took them in with the city's own monsters, for everybody to see.
+        /// </summary>
+        [Fact]
+        public void A_replenished_group_never_draws_the_monsters_of_a_written_quest_group()
+        {
+            if (!World()) return;
+            const long elementals = 191104000, written = -2064001;
+            const string criterion = "Qa=2064";
+            int astrub = MapManager.GetMapInfo(elementals)!.SubAreaId;
+            long wild = MapManager.Maps.Values.Where(map => map.SubAreaId == astrub && !MobSpawnManager.IsVetoed(map.MapId)
+                    && MobSpawnManager.LoadedGroups(map.MapId) > 0
+                    && MobSpawnManager.GetMobsForMap(map.MapId).All(group => group.Criterion.Length == 0))
+                .Min(map => map.MapId);
+            try
+            {
+                var drawn = new HashSet<int>();
+                for (int i = 0; i < 60; i++)
+                {
+                    // Nobody comes when all it drew was a monster that stands elsewhere already.
+                    if (MobSpawnManager.RespawnOneGroup(wild) is not { } group) continue;
+                    drawn.UnionWith(group.Members.Select(member => member.Monster.Id));
+                    MobSpawnManager.RemoveMobGroup(wild, group.MobId);
+                }
+                Assert.NotEmpty(drawn);
+                Assert.DoesNotContain(drawn, monster => MobSpawnManager.QuestOnly(wild, monster));
+
+                // The quest's own group stays, and comes back with its criterion once beaten.
+                Assert.Equal(criterion, MobSpawnManager.GetMobsForMap(elementals).Single(group => group.MobId == written).Criterion);
+                MobSpawnManager.RemoveMobGroup(elementals, written);
+                var back = Assert.IsType<MobSpawnManager.MobGroup>(MobSpawnManager.RestoreWritten(elementals, written));
+                Assert.Equal(criterion, back.Criterion);
+                Assert.Contains(back.Members, member => member.Monster.Id == 5769);
+            }
+            finally
+            {
+                MobSpawnManager.RestoreMap(wild);
+                MobSpawnManager.RestoreMap(elementals);
+            }
+        }
+
+        /// <summary>A beaten group's replacement had an Al Howin Gobball in it in December, seen by whoever was there.</summary>
+        [Fact]
+        public void A_group_that_comes_back_leaves_the_monsters_of_a_shut_event_out()
+        {
+            if (!World()) return;
+
+            long corner = MapManager.Maps.Values.Where(map => map.SubAreaId == 5 && !MobSpawnManager.IsVetoed(map.MapId)
+                    && MobSpawnManager.LoadedGroups(map.MapId) > 0)
+                .Min(map => map.MapId);
+            try
+            {
+                foreach (var mode in new[] { EventMode.Off, EventMode.On })
+                {
+                    EventSettings.UseForTests(new EventSettings { Halouine = mode, EventMonsterChance = 100 });
+                    var drawn = new HashSet<int>();
+                    for (int i = 0; i < 80; i++)
+                    {
+                        if (MobSpawnManager.RespawnOneGroup(corner) is not { } group) continue;
+                        drawn.UnionWith(group.Members.Select(member => member.Monster.Id));
+                        MobSpawnManager.RemoveMobGroup(corner, group.MobId);
+                    }
+                    Assert.NotEmpty(drawn);
+                    Assert.Equal(mode == EventMode.On, drawn.Contains(793));
+                }
+            }
+            finally
+            {
+                EventSettings.UseForTests(null);
+                MobSpawnManager.RestoreMap(corner);
+            }
+        }
+
         [Theory]
         [InlineData(188483076L)] // Astrub Underground
         [InlineData(72091650L)] // Dragon Pig's Maze
@@ -315,6 +389,49 @@ namespace Jondo.Unity.Tests.World
         }
 
         [Fact]
+        public void A_narrow_floor_keeps_its_draw_order_and_is_not_changed_by_the_caller()
+        {
+            const long map = -900001;
+            int[] floor = { 321, 180, 277, 153 };
+            Assert.True(MapManager.WalkableCells.TryAdd(map, floor.ToHashSet()));
+            try
+            {
+                var choices = MobSpawnManager.GetGroupCells(map);
+                Assert.Equal(floor, choices);
+                choices.Reverse();
+                choices.RemoveAt(0);
+                Assert.Equal(floor, MobSpawnManager.GetGroupCells(map));
+                Assert.Equal(floor, MapManager.WalkableCells[map]);
+            }
+            finally
+            {
+                MapManager.WalkableCells.Remove(map);
+            }
+        }
+
+        [Fact]
+        public void Bonta_groups_stay_on_the_street_outside_the_mount_pen()
+        {
+            if (!World()) return;
+            const long map = 212601346;
+            var floor = MapManager.WalkableCells[map].ToHashSet();
+            Assert.Contains(230, floor); // A decorative mount, walkable but fenced in.
+            var street = new HashSet<int> { 93 };
+            var queue = new Queue<int>(street);
+            while (queue.TryDequeue(out int cell))
+                foreach (var next in Jondo.Unity.World.Maps.MapGeometry.GetNeighbors(cell))
+                    if (floor.Contains(next) && street.Add(next)) queue.Enqueue(next);
+            Assert.DoesNotContain(230, street);
+            var spots = MobSpawnManager.GetGroupCells(map);
+            Assert.True(spots.Count >= 3);
+            Assert.All(spots, cell => Assert.Contains(cell, street));
+            MobSpawnManager.PlaceOnWalkableCells();
+            var groups = MobSpawnManager.GetMobsForMap(map);
+            Assert.NotEmpty(groups);
+            Assert.All(groups, group => Assert.Contains(group.CellId, street));
+        }
+
+        [Fact]
         public void The_seeded_groups_stand_on_walkable_cells()
         {
             if (!World()) return;
@@ -336,6 +453,25 @@ namespace Jondo.Unity.Tests.World
             Assert.NotEmpty(shore);
             Assert.All(shore, g => Assert.Contains(g.CellId, MapManager.WalkableCells[KwismasShore]));
             Assert.Empty(MobSpawnManager.MapsWithGroupsOffTheFloor());
+
+            var placed = shore.Select(g => (g.MobId, g.CellId)).ToArray();
+            MobSpawnManager.RestoreMap(KwismasShore);
+            Assert.Equal(placed, MobSpawnManager.GetMobsForMap(KwismasShore).Select(g => (g.MobId, g.CellId)));
+        }
+
+        [Theory]
+        [InlineData(90704643)] // 15,22: the harbour of Sufokia, water under the bridge
+        [InlineData(88083720)] // 7,15: the river of Amakna's forest
+        [InlineData(90707715)] // 21,22: its one roomy cell is in the water
+        public void The_groups_keep_out_of_the_water(long mapId)
+        {
+            if (!World()) return;
+            MobSpawnManager.PlaceOnWalkableCells();
+            var ground = MapManager.FightWalkableCells[mapId];
+            var groups = MobSpawnManager.GetMobsForMap(mapId);
+            Assert.NotEmpty(groups);
+            Assert.All(groups, g => Assert.Contains(g.CellId, ground));
+            Assert.All(MobSpawnManager.GetGroupCells(mapId), c => Assert.Contains(c, ground));
         }
     }
 }

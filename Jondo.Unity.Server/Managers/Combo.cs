@@ -26,9 +26,9 @@ namespace Jondo.Unity.Server.Managers
     /// so the combo made the bomb look bigger and hit exactly the same.
     ///
     /// The level is read from the STATE and not from the accumulated buffs on purpose. The ladder
-    /// leaves exactly one state on the bomb, so the state is single-valued and self-correcting;
-    /// the 1027 buffs pile up one per step, and adding them would make Combo IV worth
-    /// 20+40+60 = 120% instead of 60%.
+    /// leaves exactly one state on the bomb, so the state is single-valued and self-correcting.
+    /// The 1027 goes the same way: each step takes the previous row off and puts its own, signed by
+    /// the bomb, so the client's preview replaces it too instead of adding both.
     ///
     /// Measured in "tymador-explobomba resiliente": three bombs over eight rounds, each one gets
     /// ONE combo on the round it is summoned and TWO every round after, without exception.
@@ -73,6 +73,29 @@ namespace Jondo.Unity.Server.Managers
             Build();
             return _percentByLevel.TryGetValue(level, out int percent) ? percent : 0;
         }
+
+        /// <summary>
+        /// What the combo adds to the explosion of each bomb of a network: the bonuses of ALL of them,
+        /// added up.
+        /// </summary>
+        /// <remarks>
+        /// The class sheet: «Le bonus de Combo de chaque Bombe est appliqué aux autres Bombes dans la
+        /// zone, ce qui augmente considérablement les dommages de chaque Bombe» (fr text 1103151). The
+        /// client's preview takes the 1027 off every bomb of the network and puts them on the Rogue
+        /// before any goes off (gzi.bmve, hak.bnci), and multiplies by their sum (hal.bndb, stat 94).
+        /// And the official server deals it so: water bombs at VII, VI and III (120 + 100 + 40) hit
+        /// for 122 where one with no combo hits for 34, the one at III as hard as the one at VI; three
+        /// at XV, for 401 and 448 out of 34 and 38.
+        /// </remarks>
+        public static int PercentOfNetwork(IEnumerable<Fighter> network) => network.Sum(PercentOf);
+
+        /// <summary>
+        /// What the combo adds to a wall: half of that sum, over the bombs walled together. In the
+        /// captures, III + III + I burn at +40 %, V + III + I at +60 % and XVI + XV + XIV at +520 %;
+        /// half of the highest alone would be 20, 40 and 180.
+        /// </summary>
+        public static double PercentOfWall(IEnumerable<Fighter> everybody, Fighter owner, int cell)
+            => PercentOfNetwork(BombWalls.Holding(everybody, owner, cell)) / 2.0;
 
         /// <summary>
         /// Whether a row of this spell is part of a bomb's combo: the ladder's state, the bonus

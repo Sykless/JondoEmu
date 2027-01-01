@@ -111,6 +111,7 @@ namespace Jondo.Unity.Server.Handlers
             var dungeon = DungeonManager.AtEntrance(mapId, npcId);
             if (dungeon == null || dungeon.FirstRoom == 0) return false;
 
+            if (ServerSettings.Current.UnlimitedDungeonKeys) return false;
             return !dungeon.OnKeyring
                    || FindInBag(session, Keyring, 1) == 0
                    || !DungeonKeyring.FreeEntryLeft(session.CharacterId, dungeon.Id, DateTime.Now);
@@ -129,7 +130,7 @@ namespace Jondo.Unity.Server.Handlers
             var dungeon = DungeonManager.AtEntrance(mapId, npcId);
             if (dungeon == null || dungeon.FirstRoom == 0 || dungeon.Required.Count == 0) return false;
 
-            return dungeon.Required.All(r => FindInBag(session, r.Item, r.Count) == 0);
+            return !ServerSettings.Current.UnlimitedDungeonKeys && dungeon.Required.All(r => FindInBag(session, r.Item, r.Count) == 0);
         }
 
         /// <summary>Those replies without the guardian's key and keyring ones that could not open his door now, on any line of his.</summary>
@@ -228,7 +229,7 @@ namespace Jondo.Unity.Server.Handlers
                 await Quests.OnKeyHandedOverAsync(session, state.OpenDialogueNpcId, item);
             }
 
-            if (method == EntryMethod.Keyring)
+            if (method == EntryMethod.Keyring && !ServerSettings.Current.UnlimitedDungeonKeys)
                 Console.WriteLine($"[Dungeon] {dungeon.Name}: goes in with the keyring. The free entry " +
                                   $"comes back on {DungeonKeyring.NextReset(DateTime.Now):dd/MM}.");
 
@@ -287,6 +288,18 @@ namespace Jondo.Unity.Server.Handlers
         }
 
         /// <summary>
+        /// The reply that calls the party, for a keeper whose replies shown lack it: his own, offered to whoever has
+        /// somebody to call. Zero when there is nothing to add. That it is not offered to one alone is INFERRED.
+        /// </summary>
+        internal static long PartyCallReply(GameSession session, int npcId, long mapId, IReadOnlyCollection<long> shown)
+        {
+            var door = DungeonDoor.For(npcId);
+            if (door.PartyCall == 0 || shown.Any(door.PartyCalls.Contains) || DungeonManager.AtEntrance(mapId, npcId) == null) return 0;
+            return Parties.IsInParty(session.CharacterId) && Parties.Of(session.CharacterId) is { } party
+                && Parties.MembersOf(party).Count > 1 ? door.PartyCall : 0;
+        }
+
+        /// <summary>
         /// «Teletransportar a los miembros del grupo.»: the guardian brings every other member of the
         /// speaker's party to his door (<see cref="DungeonDoor.PartyCallWording"/>).
         /// </summary>
@@ -312,8 +325,16 @@ namespace Jondo.Unity.Server.Handlers
                 if (member == state.CharacterId) continue;
                 var target = SessionRegistry.FindByCharacter(member);
                 if (target == null || !target.HasTransport) continue;
-                // We hold the caller's turn. Concurrent party calls must never wait on each other.
-                using var turn = await target.TryEnterTurnAsync(TimeSpan.Zero);
+                // One in a fight of its own leaves it and comes by itself.
+                if (target.State.IsInFight && Bots.SimulatedPlayers.ManagedBot(member)?.ComeToDoor(door) == true)
+                {
+                    called++;
+                    continue;
+                }
+                // We hold the caller's turn. Concurrent party calls must never wait on each other; a simulated
+                // player calls nobody, and is always at something: it is given a moment to finish it.
+                using var turn = await target.TryEnterTurnAsync(Bots.SimulatedPlayers.IsSimulated(target.AccountId)
+                    ? TimeSpan.FromSeconds(1) : TimeSpan.Zero);
                 if (turn == null || !target.IsInWorld || target.CharacterId != member
                     || SessionRegistry.FindByCharacter(member) != target || Parties.Of(member) != party
                     || Parties.Of(session.CharacterId) != party || !Parties.IsInParty(member)
@@ -412,19 +433,21 @@ namespace Jondo.Unity.Server.Handlers
         /// <paramref name="room"/>, where the group one comes to complete is. False when the key
         /// is gone by now.
         /// </summary>
-        internal static async Task<bool> EnterByMatchAsync(GameSession session, DungeonManager.Dungeon dungeon, long room = 0)
+        internal static async Task<bool> EnterByMatchAsync(GameSession session, DungeonManager.Dungeon dungeon, long room = 0, bool randomEntry = false)
         {
             var state = session.State;
             bool freeEntryLeft = dungeon.OnKeyring && DungeonKeyring.FreeEntryLeft(state.CharacterId, dungeon.Id, DateTime.Now);
             var method = Chosen(session, dungeon, new DungeonDoor.Options(), 0, freeEntryLeft) ?? EntryMethod.Key;
             bool freeEntry = method == EntryMethod.Keyring && freeEntryLeft;
-            if (!TryTakeTheKey(session, dungeon, method, freeEntry, out long uid, out int item))
+            long uid = 0;
+            int item = 0;
+            if (!randomEntry && !TryTakeTheKey(session, dungeon, method, freeEntry, out uid, out item))
             {
                 await TellAsync(session, Refusal(session, dungeon, method, false, freeEntryLeft, DateTime.Now));
                 return false;
             }
             long to = room != 0 && dungeon.Rooms.Contains(room) ? room : dungeon.FirstRoom;
-            var admission = await CommitAdmissionAsync(session, dungeon, to, uid, method == EntryMethod.Keyring,
+            var admission = await CommitAdmissionAsync(session, dungeon, to, uid, !randomEntry && method == EntryMethod.Keyring,
                 weigh: true, warnOnFailure: false);
             if (admission == null) return false;
             if (uid != 0)
@@ -596,6 +619,26 @@ namespace Jondo.Unity.Server.Handlers
             return await LeaveAsync(session, DungeonManager.Get(id));
         }
 
+        /// <summary>
+        /// Tells who reaches a room after a boss that nobody sees them out of on which side its
+        /// door is: such a room has no NPC, and the client's map panel does not know it either.
+        /// </summary>
+        internal static async Task TellTheWayOutAsync(GameSession session)
+        {
+            if (DungeonExitRooms.At(session.MapId) is not { Npc: 0 }) return;
+            int[] door = DungeonExitRooms.DoorsOf(session.MapId);
+            if (door.Length == 0) return;
+            await session.SendAsync(new TextInformationEvent(TextInformationType.TextInformationMessage,
+                InfoMessages.FreeText, [CommandTexts.Get(session.State.Language, "dungeon.door." + SideOf(door))]));
+        }
+
+        /// <summary>The side of the screen those cells are on: rows of fourteen, forty of them.</summary>
+        internal static string SideOf(int[] cells)
+        {
+            double across = cells.Average(cell => cell % 14) / 13 - 0.5, down = cells.Average(cell => cell / 14) / 39 - 0.5;
+            return Math.Abs(across) > Math.Abs(down) ? (across > 0 ? "right" : "left") : (down > 0 ? "bottom" : "top");
+        }
+
         private static async Task<bool> LeaveAsync(GameSession session, DungeonManager.Dungeon? dungeon)
         {
             long exit = dungeon == null ? 0 : Expeditions.WayOut(dungeon, session.CharacterId);
@@ -627,6 +670,14 @@ namespace Jondo.Unity.Server.Handlers
         /// </remarks>
         internal static bool NamesItsDoors(int npcId, long mapId)
             => NpcDialogues.For(npcId, mapId)?.Lines.Any(line => line.Choices.Any(c => c.Door.Length > 0)) == true;
+
+        /// <summary>
+        /// Whether the line a guardian opens with has no door on it although his conversation has one:
+        /// he is telling the character to come closer, and nothing is opened or resumed from there.
+        /// </summary>
+        internal static bool OnlySaysToComeCloser(Jondo.Unity.World.Content.NpcDialogue? tree,
+            Jondo.Unity.World.Content.DialogueLine? opening)
+            => tree?.OpensADoor == true && opening?.Choices.Any(c => c.Door.Length > 0) != true;
 
         /// <summary>
         /// Whether the guardian's written conversation on that map has resume replies of its own
@@ -741,6 +792,22 @@ namespace Jondo.Unity.Server.Handlers
         {
             uid = 0;
             item = 0;
+
+            if (ServerSettings.Current.UnlimitedDungeonKeys)
+            {
+                // The door asks for nothing, but a quest that wants this key handed to the keeper
+                // still takes it: with no key changing hands its objective would never tick.
+                if (method == EntryMethod.Key)
+                    foreach (var (wanted, count) in dungeon.Required)
+                    {
+                        if (!Quests.AwaitsKey(session, session.State.OpenDialogueNpcId, wanted)) continue;
+                        uid = FindInBag(session, wanted, count);
+                        if (uid == 0) continue;
+                        item = wanted;
+                        break;
+                    }
+                return true;
+            }
 
             if (method == EntryMethod.Keyring)
                 return dungeon.OnKeyring && freeEntry && TryTheKeyring(session, out item);

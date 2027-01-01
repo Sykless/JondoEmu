@@ -31,13 +31,13 @@ namespace Jondo.Unity.Tests.World
 
         public void Dispose() => _package.Dispose();
 
-        // Test sessions must never share their persistent account slots.
+        // Test sessions must never share their persistent account slots, including across test processes.
         // The shop restores the production character-slot cap; using the
         // same historical account for every xUnit instance previously
         // exhausted its slots across independent Heroes tests, causing
         // EnterWorld() to fail with CharacterId == 0. Unique fixture
         // account IDs preserve the real cap without weakening game rules.
-        private static long _nextFixtureAccount = 8_960_000_000;
+        private static long _nextFixtureAccount = 8_960_000_000_000L + Random.Shared.NextInt64(1_000_000_000L) * 64;
         private readonly long Account = System.Threading.Interlocked.Add(
             ref _nextFixtureAccount, 64);
         /// <summary>
@@ -860,6 +860,83 @@ namespace Jondo.Unity.Tests.World
             }
         }
 
+        /// <summary>The time elementals of quest 2064, on the map of a hero who has it and a master who does not.</summary>
+        [Fact]
+        public async Task Switching_removes_the_monster_group_only_the_previous_character_sees()
+        {
+            const long map = 191104000, elementals = -2064001;
+            const int quest = 2064, objective = 14882;
+            QuestEngine.Load();
+            Npcs.Initialize();
+            MapManager.Initialize();
+            MobSpawnManager.InitializeAndSpawnAll();
+            Assert.Contains(MobSpawnManager.GetMobsForMap(map), group => group.MobId == elementals);
+            string tag = Guid.NewGuid().ToString("N")[..6];
+            long master = Character(Account + 47, "Sin-" + tag, 8);
+            long hero = Character(Account + 47, "Con-" + tag, 9);
+            DatabaseManager.SaveQuestProgress(hero,
+                new DatabaseManager.QuestRow(quest, QuestEngine.Book!.Objective(objective)!.StepId, "", false));
+            var codec = new Recording();
+            await using var pipe = await ClientPipe.OpenAsync(Account + 47, master, map, "Sin-" + tag, codec);
+            using var reading = new System.Threading.CancellationTokenSource();
+            var drain = Task.Run(async () =>
+            {
+                var buffer = new byte[65536];
+                try { while (await pipe.FromServer.ReadAsync(buffer, reading.Token) > 0) { } }
+                catch (OperationCanceledException) { }
+            });
+            try
+            {
+                using (SessionContext.Push(pipe.Session))
+                {
+                    DatabaseManager.LoadCharacter(master);
+                    QuestEngine.LoadFrom(master);
+                }
+                pipe.Session.State.MapId = map;
+                Assert.Equal("ok", _package.Groups.Connect(pipe.Session, hero));
+                bool visible = false;
+                foreach (var (target, sees) in new[] { (hero, true), (master, false), (hero, true), (master, false) })
+                {
+                    int before = codec.Frames.Count;
+                    Assert.Equal("ok", await _package.Groups.SwitchAsync(pipe.Session, target));
+                    foreach (var frame in codec.Frames.Skip(before))
+                    {
+                        if (frame.Content is ContextRemoveElementEvent removed && removed.ElementId == elementals) visible = false;
+                        if (frame.Content is MapComplementaryInformationEvent snapshot)
+                            visible |= snapshot.Actors.Any(actor => actor.ActorId == elementals);
+                    }
+                    Assert.Equal(sees, visible);
+                }
+
+#if !JONDO_MODERN_PROTOCOL // the 3.8 clients have no message for it
+                // And what lies on the ground, which the same snapshot takes away.
+                var lying = new GroundItems.Lying(13729, 3, "", 300);
+                var ground = GroundItems.Under(pipe.Session.State);
+                GroundItems.PutBack(ground, lying);
+                try
+                {
+                    int before = codec.Frames.Count;
+                    Assert.Equal("ok", await _package.Groups.SwitchAsync(pipe.Session, hero));
+                    var sent = codec.Frames.Skip(before).Select(frame => frame.Content).ToList();
+                    int shown = sent.FindIndex(content => content is ObjectsGroundListEvent list
+                        && list.Objects.Contains(new ObjectOnGround(lying.Gid, lying.CellId)));
+                    Assert.True(shown > sent.FindLastIndex(content => content is MapComplementaryInformationEvent));
+                }
+                finally { GroundItems.Take(ground, lying); }
+#endif
+            }
+            finally
+            {
+                reading.Cancel();
+                await drain;
+                _package.Groups.DisconnectAll(hero);
+                _package.Groups.DisconnectAll(master);
+                SessionRegistry.Unregister(pipe.Session);
+                DatabaseManager.DeleteCharacter(hero, Account + 47);
+                DatabaseManager.DeleteCharacter(master, Account + 47);
+            }
+        }
+
         /// <summary>
         /// The followed box across a switch: the client keeps it and adds an iel's quests to it, so
         /// a quest both follow is not sent again -- with quests shared, each Tab showed them once
@@ -1229,6 +1306,69 @@ namespace Jondo.Unity.Tests.World
             }
         }
 
+        /// <summary>
+        /// Tab in the middle of a harvest: nobody gets anything, the client is told the use is over, and the
+        /// resource is whole again for the one taken in hand, who gathers it for himself.
+        /// </summary>
+        [Fact]
+        public async Task Switching_heroes_in_the_middle_of_a_harvest_frees_the_resource()
+        {
+            string tag = Guid.NewGuid().ToString("N")[..6];
+            if (MapManager.Maps.Count == 0) MapManager.Initialize();
+            Interactives.Initialize();
+            Resources.Initialize();
+            var resource = MapManager.Maps.Keys.OrderBy(id => id).SelectMany(Resources.On)
+                .Where(r => !r.IsCopy && r.LevelMin <= 1 && r.Yield == 0 && r.JobId != WorkshopHandler.BaseJob)
+                .Skip(5).First();
+            long master = Character(Account + 40, "Siega-" + tag, 8);
+            long hero = Character(Account + 40, "Trilla-" + tag, 9);
+            var codec = new Recording();
+            await using var pipe = await ClientPipe.OpenAsync(Account + 40, master, resource.MapId, "Siega-" + tag, codec);
+            using var reading = new System.Threading.CancellationTokenSource();
+            var drain = Task.Run(async () =>
+            {
+                var buffer = new byte[65536];
+                try { while (!reading.IsCancellationRequested && await pipe.FromServer.ReadAsync(buffer, reading.Token) > 0) { } }
+                catch { }
+            });
+            try
+            {
+                using (SessionContext.Push(pipe.Session)) DatabaseManager.LoadCharacter(master);
+                pipe.Session.State.MapId = resource.MapId;
+                pipe.Session.State.CellId = Enumerable.Range(0, 560).First(cell => GatheringHandler.InReach(cell, resource));
+                Assert.Equal("ok", _package.Groups.Connect(pipe.Session, hero));
+                int instance = Interactives.SkillInstanceOf(resource.ElementId);
+                int Held(long character) => DatabaseManager.LoadInventory(character)
+                    .Where(item => item.ItemId == resource.ItemId).Sum(item => item.Quantity);
+
+                await GatheringHandler.GatherAsync(pipe.Session, resource.ElementId, resource.SkillId, instance);
+                Assert.Equal(ResourceState.Busy, Resources.StateOf(resource.MapId, resource.ElementId));
+                int before = codec.Frames.Count;
+
+                Assert.Equal("ok", await _package.Groups.SwitchAsync(pipe.Session, hero));
+
+                Assert.Null(pipe.Session.State.Harvest);
+                Assert.Equal(ResourceState.Full, Resources.StateOf(resource.MapId, resource.ElementId));
+                var sent = codec.Frames.Skip(before).Select(f => f.Content).ToList();
+                Assert.Single(sent.OfType<InteractiveUseEndedEvent>());
+                Assert.Contains(sent.OfType<StatedElementUpdatedEvent>(),
+                    e => e.StatedElement!.ElementId == resource.ElementId && e.StatedElement.State == (int)ResourceState.Full);
+
+                await GatheringHandler.GatherAsync(pipe.Session, resource.ElementId, resource.SkillId, instance);
+                await Task.Delay(Resources.GatherTenths * 100 + 1500);
+                Assert.Equal(ResourceState.Depleted, Resources.StateOf(resource.MapId, resource.ElementId));
+                Assert.True(Held(hero) > 0);
+                Assert.Equal(0, Held(master));
+            }
+            finally
+            {
+                reading.Cancel();
+                _package.Groups.DisconnectAll(hero);
+                _package.Groups.DisconnectAll(master);
+                SessionRegistry.Unregister(pipe.Session);
+            }
+        }
+
         /// <summary>The real codec, keeping what it encodes.</summary>
         private sealed class Recording : Jondo.Unity.Protocol.Game.IGameCodec
         {
@@ -1297,7 +1437,7 @@ namespace Jondo.Unity.Tests.World
             });
             try
             {
-                int start = cells[0], end = cells[cells.Count / 2];
+                int start = cells.First(), end = cells.ElementAt(cells.Count / 2);
                 pipe.Session.State.CellId = start;
                 Assert.Equal("ok", _package.Groups.Connect(pipe.Session, first));
                 Assert.Equal("ok", _package.Groups.Connect(pipe.Session, second));
@@ -1782,6 +1922,111 @@ namespace Jondo.Unity.Tests.World
             }
         }
 
+#if JONDO_PROTOCOL_DECEMBER
+        // Bellaphone and CharacterLineagesEvent belong to 3.8, not the stable 3.6 codec.
+        [Theory]
+        [InlineData(21, true, false, 1000)]
+        [InlineData(8, true, false, 1000)]
+        [InlineData(21, true, true, 1000)]
+        [InlineData(21, false, false, 1000)]
+        [InlineData(21, true, false, 0)]
+        public async Task A_Bellaphone_hero_earns_his_own_lineage_once_and_persists_it(
+            int mastersBreed, bool victory, bool disconnect, int monsterExperience)
+        {
+            string tag = Guid.NewGuid().ToString("N")[..6];
+            long master = Character(Account, "Lignee-M" + tag, mastersBreed);
+            long hero = Character(Account, "Lignee-H" + tag, 21);
+            const int mastersLineage = 5, herosLineage = 6;
+            Assert.NotEmpty(Lineages.OfBreed(21));
+            Assert.True(Lineages.Follow(hero, 21, mastersLineage));
+            Lineages.Earn(hero, 21, 123);
+            Assert.True(Lineages.Follow(hero, 21, herosLineage));
+            long before = Lineages.Of(herosLineage).Experience[1] - 1;
+            Lineages.Earn(hero, 21, before);
+            if (mastersBreed == 21) Assert.True(Lineages.Follow(master, 21, mastersLineage));
+
+            var codec = new Recording();
+            await using var pipe = await ClientPipe.OpenAsync(Account, master, Map, "Lignee-M" + tag, codec);
+            using (SessionContext.Push(pipe.Session)) DatabaseManager.LoadCharacter(master);
+            using var reading = new System.Threading.CancellationTokenSource();
+            var drain = Task.Run(async () =>
+            {
+                var buffer = new byte[65536];
+                try { while (await pipe.FromServer.ReadAsync(buffer, reading.Token) > 0) { } }
+                catch (OperationCanceledException) { }
+            });
+            try
+            {
+                Assert.Equal("ok", _package.Groups.Connect(pipe.Session, hero));
+                var participant = CompanionSessions.SessionOf(hero)!;
+                long characterXp = participant.State.Experience;
+                long mastersCharacterXp = pipe.Session.State.Experience;
+                var fight = await OpenFightAsync(pipe);
+                Assert.Equal(2, fight.PeopleIn(FightInstance.Azules));
+                if (disconnect)
+                {
+                    _package.Groups.MasterLeft(pipe.Session);
+                    _package.Groups.Regroup(pipe.Session);
+                }
+                fight.CancelPlacementTimer();
+                fight.StartFight();
+                var monster = Assert.Single(fight.Rojo);
+                monster.XpReward = monsterExperience;
+                if (victory) monster.CurrentHP = 0;
+                else foreach (var fighter in fight.Azul) fighter.CurrentHP = 0;
+
+                using var context = SessionContext.Push(pipe.Session);
+                Assert.True(await FightHandler.CheckFightOverAsync(pipe.ToClient, fight));
+                await FightHandler.HandleCombatConfirmationAsync(pipe.Session, new FightTurnReadyRequest(false));
+                Assert.Null(FightHandler.FightById(fight.FightId));
+                long paid = participant.State.Experience - characterXp;
+                if (victory && monsterExperience > 0) Assert.True(paid > 0);
+                else Assert.Equal(0, paid);
+
+                long expected = before + paid;
+                Assert.Equal(expected, Lineages.For(hero, 21).ExperienceOf(herosLineage));
+                Assert.Equal(123, Lineages.For(hero, 21).ExperienceOf(mastersLineage));
+                Assert.Equal(herosLineage, Lineages.FollowedBy(hero, 21));
+                if (paid > 0) Assert.Equal(2, Lineages.For(hero, 21).Level);
+
+                var end = Assert.Single(codec.Frames.Select(f => f.Content).OfType<FightEndEvent>());
+                var row = Assert.Single(end.Results, r => r.Fighter.FighterId == hero);
+                var sheet = Assert.IsType<FighterListEntryCaseCharacter>(row.Fighter.FighterCase).Value;
+                var experience = Assert.Single(sheet.Additional.Select(a => a.AdditionalData)
+                    .OfType<FightResultAdditionalDataCaseExperienceData>()).Value;
+                Assert.Equal(paid, experience.ExperienceFightDelta);
+                if (paid > 0)
+                {
+                    Assert.NotNull(experience.Lineage);
+                    Assert.Equal(herosLineage, experience.Lineage.LineageId);
+                    Assert.Equal(before, experience.Lineage.PreviousExperience);
+                    Assert.Equal(expected, experience.Lineage.Experience);
+                }
+                else Assert.Null(experience.Lineage);
+
+                // Reload from SQLite, not just the lineage cache, then repeat settlement requests.
+                Lineages.Forget(hero);
+                Assert.Equal(expected, Lineages.For(hero, 21).ExperienceOf(herosLineage));
+                long masterPaid = pipe.Session.State.Experience;
+                await FightHandler.HandleCombatConfirmationAsync(pipe.Session, new FightTurnReadyRequest(false));
+                Assert.True(await FightHandler.CheckFightOverAsync(pipe.ToClient, fight));
+                Assert.Equal(expected, Lineages.For(hero, 21).ExperienceOf(herosLineage));
+                Assert.Equal(characterXp + paid, participant.State.Experience);
+                Assert.Equal(masterPaid, pipe.Session.State.Experience);
+                if (mastersBreed == 21)
+                    Assert.Equal(masterPaid - mastersCharacterXp, Lineages.For(master, 21).ExperienceOf(mastersLineage));
+            }
+            finally
+            {
+                await RemoveFightAsync(pipe);
+                _package.Groups.DisconnectAll(master);
+                reading.Cancel();
+                await drain;
+            }
+        }
+
+#endif
+
         private static async Task<FightInstance> OpenFightAsync(ClientPipe pipe, bool solo = false)
         {
             using var context = SessionContext.Push(pipe.Session);
@@ -1814,14 +2059,9 @@ namespace Jondo.Unity.Tests.World
                 var read = Jondo.Protocol.NetworkMessage.ReadFrameAsync(pipe.FromServer);
                 if (await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(500))) != read) return texts;
                 byte[] frame = await read;
-                string opcode = ConnectionProtocol.ReadOpcode(frame) ?? "";
-                if (opcode != Op.Lqn) continue;
-                byte[] payload = ConnectionProtocol.ReadPayload(frame, opcode) ?? Array.Empty<byte>();
-                var fields = ProtoMessage.Parse(payload).Fields;
-                long type = fields.Find(f => f.FieldNumber == 1)?.VarIntValue ?? 0;
-                long id = fields.Find(f => f.FieldNumber == 2)?.VarIntValue ?? 0;
-                if (type != 0 || id != 0) continue;
-                texts.Add(System.Text.Encoding.UTF8.GetString(payload));
+                var decoded = new Jondo.Unity.Protocol.Game.Wire.GameCodec().Decode(frame);
+                if (decoded.Content is TextInformationEvent { MessageId: 0 } message && (int)message.MessageType == 0)
+                    texts.AddRange(message.Parameters);
             }
         }
 

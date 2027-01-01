@@ -81,6 +81,8 @@ namespace Jondo.Unity.Server.Handlers
                 return;
             }
             if (cells.Count == 0) return;
+            FollowerWalks.Live.PlayerSetsOff(session.CharacterId, session.MapId, cells,
+                FollowerWalks.GaitOf(session, cells.Count, request.Cautious));
 
             await map.SendAsync(new GameMapMovementEvent(cells, session.CharacterId, request.Cautious));
 
@@ -193,6 +195,7 @@ namespace Jondo.Unity.Server.Handlers
             using var context = SessionContext.Push(session);
             int cell = request.CellId;
             var state = session.State;
+            FollowerWalks.Live.PlayerIsAt(session.CharacterId, state.MapId, cell);
             if (cell < 0 || InteractiveTriggers.IsBlocked(state.MapId, cell) ||
                 (!InteractiveTriggers.IsOpened(state.MapId, cell) &&
                  (!MapManager.WalkableCells.TryGetValue(state.MapId, out var walkable) || !walkable.Contains(cell))))
@@ -205,6 +208,20 @@ namespace Jondo.Unity.Server.Handlers
             if (stopped >= 0) state.CrossedCells.RemoveRange(stopped + 1, state.CrossedCells.Count - stopped - 1);
             else state.CrossedCells.Clear();
             DatabaseManager.SaveCurrentCharacter();
+        }
+
+        /// <summary>
+        /// The character turns where it stands (jqs), and everybody on the map sees it (jsd). The sign
+        /// Bonoboru is looked for from («Présence d'esprits») asks which way he faces.
+        /// </summary>
+        internal static async Task TurnAsync(GameSession session, MapChangeOrientationRequest request)
+        {
+            var state = session.State;
+            if (state.IsInFight || state.PendingMovementCellId >= 0 || (uint)request.Direction > 7) return;
+            state.Orientation = (int)request.Direction;
+            DatabaseManager.SaveCurrentCharacter();
+            await SessionRegistry.SendToAsync(session.Map.Recipients(fightId: 0),
+                new MapChangeOrientationEvent(state.CharacterId, request.Direction));
         }
 
         // ─── jqi: may I leave? ──────────────────────────────────────────────────
@@ -242,10 +259,18 @@ namespace Jondo.Unity.Server.Handlers
             // on the cell and so deprived edge exits of their jsq. Here a cell without a passage
             // goes on exactly to the usual jqk.
             bool completed = TryTakeCompletedMovement(session.State, out long mapId, out int cellId);
+            if (completed) FollowerWalks.Live.PlayerIsAt(session.CharacterId, mapId, cellId);
             int[] crossed = session.State.CrossedCells.ToArray();
             session.State.CrossedCells.Clear();
-            if (!completed || stream == null)
+            if (stream == null)
                 return;
+            // Cancelled walks retain only the cells really crossed. A safe endpoint
+            // must not erase a fire crossing earlier in this walk (or before a cancel).
+            if (await SourceMemoryFlames.WalkedAsync(session, completed ? mapId : session.MapId, crossed)) return;
+            if (!completed) return;
+#if !JONDO_MODERN_PROTOCOL
+            await GroundItemHandler.PickUpAsync(session, cellId);
+#endif
             if (InteractiveTriggers.IsBlocked(mapId, cellId))
             {
                 Console.WriteLine($"[Move] Passage on {mapId}:{cellId} is blocked by a closed interactive.");
@@ -274,6 +299,9 @@ namespace Jondo.Unity.Server.Handlers
             while (route != null && route.Criterion.Length > 0 && !Managers.ItemCriteria.Holds(route.Criterion))
                 route = route.Otherwise;
             if (route == null)
+                return;
+            // Nobody pays a crossing for walking by: a passage with a fare is taken by using it, not by its cell.
+            if (route.Fare > 0)
                 return;
             // A client retaining an old open drawing cannot walk through a closed
             // linked-circuit face. The existing local-gate behaviour is unchanged.
@@ -396,7 +424,7 @@ namespace Jondo.Unity.Server.Handlers
 
             int arrival = graphLanding >= 0
                 ? graphLanding
-                : Landing(target, Jondo.Unity.Server.Network.SessionContext.State.CellId, way);
+                : InThePartEntered(target, here, Landing(target, Jondo.Unity.Server.Network.SessionContext.State.CellId, way));
             int measuredFacing = -1;
             if (Managers.MeasuredArrivals.TryGet(target, SessionContext.State.MapId, out int measuredCell, out int facing))
             {
@@ -405,12 +433,7 @@ namespace Jondo.Unity.Server.Handlers
             }
             var previousMap = session.Map;
 
-            // The map changes: whatever was open on the previous one stops being open.
-            NpcHandler.Forget();
-            WorkshopHandler.Forget();
-            // A marketplace left open is closed on the client too: forgetting it here alone left its
-            // window up, and every sale or purchase made in it after the walk was dropped in silence.
-            if (session.State.Marketplace != null) await MarketplaceHandler.CloseAsync(session);
+            await OpenWindows.CloseAllAsync(session);
 
             Jondo.Unity.Server.Network.SessionContext.State.MapId = target;
             Jondo.Unity.Server.Network.SessionContext.State.CellId = arrival;
@@ -497,6 +520,7 @@ namespace Jondo.Unity.Server.Handlers
 
             long oldMapId = session.MapId;
             var previousMap = session.Map;
+            await OpenWindows.CloseAllAsync(session);
             session.State.MapId = targetMapId;
             session.State.CellId = arrival;
             DatabaseManager.SaveCurrentCharacter();
@@ -556,6 +580,11 @@ namespace Jondo.Unity.Server.Handlers
                 if (asked != 0 && scroll.BottomMapId == asked) return Way.Down;
             }
 
+            // A corner belongs to a side and to the top or bottom, and the client's guess tells them apart even when
+            // it is not the map next door: no map of the client has the id after or before its own at a side, only at
+            // the bottom and at the top. The seer's tent at the Trool fair is left by its bottom left corner.
+            if (cell / 14 >= 38 && asked == from + 1) return Way.Down;
+            if (cell / 14 <= 1 && asked == from - 1) return Way.Up;
             return FromEdge(cell);
         }
 
@@ -798,6 +827,21 @@ namespace Jondo.Unity.Server.Handlers
             };
 
             return SafeBorderLanding(map, arrival is >= 0 and < 560 ? arrival : cell);
+        }
+
+        /// <summary>
+        /// The landing, or the nearest cell to it of the part of the map its border leads into, where
+        /// the map is cut in two and the cell across the border is in the other part
+        /// (<see cref="Managers.MeasuredArrivals.PartEnteredFrom"/>).
+        /// </summary>
+        internal static int InThePartEntered(long map, long from, int landing)
+        {
+            int inside = Managers.MeasuredArrivals.PartEnteredFrom(map, from);
+            var standable = inside < 0 ? null : (IReadOnlyCollection<int>?)MapManager.GetStandable(map) ?? MapManager.GetFightWalkable(map);
+            if (standable == null || !standable.Contains(inside)) return landing;
+            var part = LeadingInland(standable, new[] { inside }, Jondo.Unity.World.Maps.MapGeometry.GetNeighbors);
+            return part.Contains(landing) ? landing
+                : part.OrderBy(cell => ScreenDistance(landing, cell)).ThenBy(cell => cell).First();
         }
 
         internal static int SafeBorderLanding(long map, int arrival)

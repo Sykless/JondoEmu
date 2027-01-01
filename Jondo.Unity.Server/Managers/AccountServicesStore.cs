@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Jondo.Unity.Core;
+using Jondo.Unity.Server.Database;
 using Microsoft.Data.Sqlite;
 using Jondo.Unity.Launcher;
 
@@ -54,7 +56,7 @@ internal sealed class AccountServicesStore
 
     private SqliteConnection Open()
     {
-        var connection = new SqliteConnection(_world);
+        var connection = new SqliteConnection(_world).WithNames();
         try
         {
             connection.Open();
@@ -286,6 +288,27 @@ internal sealed class AccountServicesStore
         }
     }
 
+    /// <summary>
+    /// An administrator's change: free, and at any time, but with the same names refused. The owner's own delay
+    /// stays what it was.
+    /// </summary>
+    internal AccountPublicIdentity.Identity Rename(long account, string nickname)
+    {
+        lock (AccountPublicIdentity.Gate)
+        {
+            string legacy = AccountName(account);
+            nickname = nickname.Trim().Normalize(NormalizationForm.FormC);
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+            ValidateNickname(connection, transaction, account, legacy, nickname, _clock(), cooldown: false);
+            var before = AccountPublicIdentity.Read(connection, transaction, account);
+            var after = new AccountPublicIdentity.Identity(account, nickname, before?.Tag ?? LegacyTag(account), before?.ChangedUtc ?? 0);
+            AccountPublicIdentity.Apply(connection, transaction, account, after.Nickname, after.Tag, after.ChangedUtc);
+            transaction.Commit();
+            return after;
+        }
+    }
+
     private ShopArticle Offer(string kind, DateTimeOffset now)
     {
         string id = kind switch { "nickname" => "9402", "restoreCharacter" => "1205",
@@ -311,20 +334,21 @@ internal sealed class AccountServicesStore
     }
 
     private void ValidateNickname(SqliteConnection connection, SqliteTransaction transaction, long account,
-        string legacy, string nickname, DateTimeOffset now)
+        string legacy, string nickname, DateTimeOffset now, bool cooldown = true)
     {
         if (!AccountPublicIdentity.ValidName(nickname)) throw new ShopException(400, "nickname_invalid");
         var identity = AccountPublicIdentity.Read(connection, transaction, account);
         string normalized = AccountPublicIdentity.Normalize(nickname);
         if (normalized == AccountPublicIdentity.Normalize(identity?.Nickname ?? legacy))
             throw new ShopException(409, "nickname_unchanged");
-        if (identity is not null && now.ToUnixTimeSeconds() < identity.ChangedUtc + (long)NicknameCooldown.TotalSeconds)
+        if (cooldown && identity is not null && now.ToUnixTimeSeconds() < identity.ChangedUtc + (long)NicknameCooldown.TotalSeconds)
             throw new ShopException(409, "nickname_cooldown");
         using (var taken = connection.CreateCommand())
         {
             taken.Transaction = transaction;
-            taken.CommandText = "SELECT 1 FROM AccountPublicIdentities WHERE NormalizedName=$name AND AccountId<>$account;";
+            taken.CommandText = "SELECT 1 FROM AccountPublicIdentities WHERE (NormalizedName=$name OR name_look(Nickname)=name_look($nickname)) AND AccountId<>$account;";
             taken.Parameters.AddWithValue("$name", normalized);
+            taken.Parameters.AddWithValue("$nickname", nickname);
             taken.Parameters.AddWithValue("$account", account);
             if (taken.ExecuteScalar() is not null) throw new ShopException(409, "nickname_taken");
         }
@@ -340,12 +364,12 @@ internal sealed class AccountServicesStore
             {
                 long other = reader.GetInt64(0);
                 string current = AccountPublicIdentity.Read(connection, transaction, other)?.Nickname ?? reader.GetString(1);
-                if (AccountPublicIdentity.Normalize(current) == normalized) throw new ShopException(409, "nickname_taken");
+                if (NameLetters.IsAlike(current, nickname)) throw new ShopException(409, "nickname_taken");
             }
         }
         using var reserved = connection.CreateCommand();
         reserved.Transaction = transaction;
-        reserved.CommandText = "SELECT 1 FROM AccountServiceQuotes WHERE ReservedName=$name AND AccountId<>$account "
+        reserved.CommandText = "SELECT 1 FROM AccountServiceQuotes WHERE name_look(ReservedName)=name_look($name) AND AccountId<>$account "
             + "AND ReceiptId IS NULL AND ExpiresUtc>$now LIMIT 1;";
         reserved.Parameters.AddWithValue("$name", normalized);
         reserved.Parameters.AddWithValue("$account", account);
@@ -376,7 +400,7 @@ internal sealed class AccountServicesStore
     private static bool NameTaken(SqliteConnection connection, SqliteTransaction? transaction, string name)
     {
         using var command = connection.CreateCommand(); command.Transaction = transaction;
-        command.CommandText = "SELECT 1 FROM Characters WHERE Name=$name COLLATE NOCASE LIMIT 1;";
+        command.CommandText = $"SELECT 1 FROM Characters WHERE {NameFunctions.Alike} LIMIT 1;";
         command.Parameters.AddWithValue("$name", name); return command.ExecuteScalar() is not null;
     }
     private static string RestorationName(SqliteConnection connection, SqliteTransaction transaction, string original, string? requested)

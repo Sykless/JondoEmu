@@ -42,9 +42,10 @@ namespace Jondo.Unity.Server.Managers
             public IReadOnlyList<(int Monster, int Grade)> DrawMonsters(Random? random = null)
             {
                 if (MonsterPool.Count == 0 || MonsterCount <= 0) return Monsters;
-                var drawn = new List<(int Monster, int Grade)>();
+                // Fixed members (e.g. the nightmare anchor) accompany the random guards.
+                var drawn = new List<(int Monster, int Grade)>(Monsters);
                 var dice = random ?? Random.Shared;
-                for (int i = 0; i < MonsterCount; i++) drawn.Add(MonsterPool[dice.Next(MonsterPool.Count)]);
+                for (int i = 0; i < MonsterCount && drawn.Count < 8; i++) drawn.Add(MonsterPool[dice.Next(MonsterPool.Count)]);
                 return drawn;
             }
             public IReadOnlyList<(int Monster, int Grade)> Allies { get; init; } = Array.Empty<(int, int)>();
@@ -183,6 +184,12 @@ namespace Jondo.Unity.Server.Managers
             public bool DefeatFree { get; init; }
 
             /// <summary>
+            /// Whether the character plays it as somebody else (<see cref="Incarnates"/>), as in most of
+            /// the guides' «combats tactiques». An Epic server says apart whether they kill for good.
+            /// </summary>
+            public bool Tactical => Incarnates > 0;
+
+            /// <summary>
             /// Whom the row is for («criterion», in the client's language), or empty for anybody.
             /// Rows of the same reply are tried in order and the first that holds is the fight:
             /// Skalo's recruits face the first prisoner of the formation's year the character has
@@ -289,7 +296,12 @@ namespace Jondo.Unity.Server.Managers
 
         /// <summary>The fight this reply to this NPC starts here, or null.</summary>
         public static Fight? For(int npcId, long mapId, long reply)
+            => QuestHoles.OrAsItWas(() => AsThingsStand(npcId, mapId, reply));
+
+        private static Fight? AsThingsStand(int npcId, long mapId, long reply)
         {
+            if (mapId == SkaleTraining.Room && SkaleTraining.IsRecruit(npcId))
+                return SkaleTraining.Match(Load(), npcId, reply);
             foreach (var fight in Load())
             {
                 if (fight.ElementId != 0 || fight.OnEnter || fight.Reach > 0) continue;

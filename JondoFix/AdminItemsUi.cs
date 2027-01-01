@@ -89,71 +89,84 @@ namespace JondoFix
         private static readonly Dictionary<string, Dictionary<string, string>> Texts =
             new Dictionary<string, Dictionary<string, string>>
             {
-                ["title"] = L("Jondo · Administración", "Jondo · Administration", "Jondo · Administration"),
-                ["tab.items"] = L("Objetos", "Items", "Objets"),
-                ["tab.character"] = L("Personaje", "Character", "Personnage"),
-                ["tab.teleport"] = L("Teletransporte", "Teleport", "Téléportation"),
-                ["tab.spawn"] = L("Invocar", "Spawn", "Invoquer"),
-                ["tab.jail"] = L("Cárcel", "Jail", "Prison"),
+                ["title"] = L("Jondo · Administración", "Jondo · Administration", "Jondo · Administration", "Jondo · Администрация"),
+                ["tab.items"] = L("Objetos", "Items", "Objets", "Предметы"),
+                ["tab.character"] = L("Personaje", "Character", "Personnage", "Персонаж"),
+                ["tab.teleport"] = L("Teletransporte", "Teleport", "Téléportation", "Телепорт"),
+                ["tab.spawn"] = L("Invocar", "Spawn", "Invoquer", "Призыв"),
+                ["tab.jail"] = L("Cárcel", "Jail", "Prison", "Тюрьма"),
                 ["search"] = L("Nombre, tipo, id o niveles 190-200", "Name, type, id or levels 190-200",
-                               "Nom, type, id ou niveaux 190-200"),
-                ["quantity"] = L("Cantidad", "Quantity", "Quantité"),
-                ["max"] = L("Dar · características MÁXIMAS", "Give · MAX stats", "Donner · stats MAX"),
-                ["random"] = L("Dar · características ALEATORIAS", "Give · RANDOM stats", "Donner · stats ALÉATOIRES"),
-                ["gift"] = L("Regalar · ventana de regalos", "Gift · gifts window", "Offrir · fenêtre des cadeaux"),
+                               "Nom, type, id ou niveaux 190-200",
+                               "Название, тип, id или уровни 190-200"),
+                ["quantity"] = L("Cantidad", "Quantity", "Quantité", "Количество"),
+                ["max"] = L("Dar · características MÁXIMAS", "Give · MAX stats", "Donner · stats MAX", "Выдать · характеристики МАКС."),
+                ["random"] = L("Dar · características ALEATORIAS", "Give · RANDOM stats", "Donner · stats ALÉATOIRES", "Выдать · характеристики СЛУЧАЙНЫЕ"),
+                ["gift"] = L("Regalar · ventana de regalos", "Gift · gifts window", "Offrir · fenêtre des cadeaux", "Подарить · окно подарков"),
                 ["gifted"] = L("{0} x{1} regalado a la cuenta de {2}: lo recoge en la ventana de regalos.",
                                "{0} x{1} gifted to {2}'s account: it is in the gifts window.",
-                               "{0} x{1} offert au compte de {2} : il est dans la fenêtre des cadeaux."),
-                ["to"] = L("Para: {0}", "To: {0}", "Pour : {0}"),
-                ["me"] = L("mi personaje", "my character", "mon personnage"),
-                ["refresh"] = L("Actualizar conectados", "Refresh connected", "Actualiser les connectés"),
-                ["pick"] = L("Elige un objeto de la lista.", "Pick an item from the list.", "Choisissez un objet dans la liste."),
-                ["level"] = L("Nivel {0} · {1}", "Level {0} · {1}", "Niveau {0} · {1}"),
-                ["page"] = L("Página {0} de {1} · {2} objetos", "Page {0} of {1} · {2} items", "Page {0} sur {1} · {2} objets"),
-                ["previous"] = L("< Anterior", "< Previous", "< Précédent"),
-                ["next"] = L("Siguiente >", "Next >", "Suivant >"),
-                ["all"] = L("Todo", "All", "Tout"),
-                ["filter.category"] = L("1 · Categoría", "1 · Category", "1 · Catégorie"),
-                ["filter.type"] = L("2 · Tipo de {0} ({1})", "2 · Type of {0} ({1})", "2 · Type de {0} ({1})"),
-                ["category.0"] = L("Equipamiento", "Equipment", "Équipement"),
-                ["category.1"] = L("Consumibles", "Consumables", "Consommables"),
-                ["category.2"] = L("Recursos", "Resources", "Ressources"),
-                ["category.3"] = L("Misión", "Quest", "Quête"),
-                ["category.5"] = L("Apariencia", "Cosmetics", "Cosmétiques"),
-                ["category.4"] = L("Otros", "Other", "Autres"),
+                               "{0} x{1} offert au compte de {2} : il est dans la fenêtre des cadeaux.",
+                               "{0} x{1} подарено учетной записи персонажа {2}: забрать можно в окне подарков."),
+                ["to"] = L("Para: {0}", "To: {0}", "Pour : {0}", "Кому: {0}"),
+                ["me"] = L("mi personaje", "my character", "mon personnage", "мой персонаж"),
+                ["refresh"] = L("Actualizar conectados", "Refresh connected", "Actualiser les connectés", "Обновить список игроков"),
+                ["pick"] = L("Elige un objeto de la lista.", "Pick an item from the list.", "Choisissez un objet dans la liste.", "Выберите предмет из списка."),
+                ["level"] = L("Nivel {0} · {1}", "Level {0} · {1}", "Niveau {0} · {1}", "Уровень {0} · {1}"),
+                ["page"] = L("Página {0} de {1} · {2} objetos", "Page {0} of {1} · {2} items", "Page {0} sur {1} · {2} objets", "Страница {0} из {1} · предметов: {2}"),
+                ["previous"] = L("< Anterior", "< Previous", "< Précédent", "< Назад"),
+                ["next"] = L("Siguiente >", "Next >", "Suivant >", "Далее >"),
+                ["all"] = L("Todo", "All", "Tout", "Все"),
+                ["filter.category"] = L("1 · Categoría", "1 · Category", "1 · Catégorie", "1 · Категория"),
+                ["filter.type"] = L("2 · Tipo de {0} ({1})", "2 · Type of {0} ({1})", "2 · Type de {0} ({1})", "2 · Тип: {0} ({1})"),
+                ["category.0"] = L("Equipamiento", "Equipment", "Équipement", "Снаряжение"),
+                ["category.1"] = L("Consumibles", "Consumables", "Consommables", "Расходуемые"),
+                ["category.2"] = L("Recursos", "Resources", "Ressources", "Материалы"),
+                ["category.3"] = L("Misión", "Quest", "Quête", "Задания"),
+                ["category.5"] = L("Apariencia", "Cosmetics", "Cosmétiques", "Облики"),
+                ["category.4"] = L("Otros", "Other", "Autres", "Прочее"),
                 ["loading"] = L("El catálogo todavía no está cargado.", "The catalogue is not loaded yet.",
-                                "Le catalogue n'est pas encore chargé."),
-                ["sending"] = L("Enviando...", "Sending...", "Envoi..."),
+                                "Le catalogue n'est pas encore chargé.",
+                                "Каталог еще не загружен."),
+                ["sending"] = L("Enviando...", "Sending...", "Envoi...", "Отправка..."),
                 ["given"] = L("{0} x{1} entregado a {2} ({3}).", "{0} x{1} given to {2} ({3}).",
-                              "{0} x{1} donné à {2} ({3})."),
-                ["mode.max"] = L("máximas", "max", "max"),
-                ["mode.random"] = L("aleatorias", "random", "aléatoires"),
+                              "{0} x{1} donné à {2} ({3}).",
+                              "{0} x{1} выдано: {2} ({3})."),
+                ["mode.max"] = L("máximas", "max", "max", "макс."),
+                ["mode.random"] = L("aleatorias", "random", "aléatoires", "случайные"),
                 ["no_token"] = L("Sin token: arranca el cliente desde el lanzador con una cuenta de administrador.",
                                  "No token: start the client from the launcher with an administrator account.",
-                                 "Pas de jeton : lancez le client depuis le lanceur avec un compte administrateur."),
+                                 "Pas de jeton : lancez le client depuis le lanceur avec un compte administrateur.",
+                                 "Нет токена: запустите клиент из лаунчера с учетной записью администратора."),
                 ["error.personaje-desconectado"] = L("Ese personaje no está conectado.", "That character is not connected.",
-                                                     "Ce personnage n'est pas connecté."),
+                                                     "Ce personnage n'est pas connecté.",
+                                                     "Этот персонаж не в сети."),
                 ["error.personaje-en-combate"] = L("Ese personaje está en combate.", "That character is in a fight.",
-                                                   "Ce personnage est en combat."),
+                                                   "Ce personnage est en combat.",
+                                                   "Этот персонаж в бою."),
                 ["error.personaje-ocupado"] = L("Ese personaje está ocupado; prueba otra vez.", "That character is busy; try again.",
-                                                "Ce personnage est occupé ; réessayez."),
+                                                "Ce personnage est occupé ; réessayez.",
+                                                "Этот персонаж занят; попробуйте еще раз."),
                 ["error.rol"] = L("Esta cuenta no es de administrador.", "This account is not an administrator.",
-                                  "Ce compte n'est pas administrateur."),
+                                  "Ce compte n'est pas administrateur.",
+                                  "Это не учетная запись администратора."),
                 ["error.sesion"] = L("La sesión ha caducado: vuelve a entrar desde el lanzador.",
                                      "The session has expired: sign in again from the launcher.",
-                                     "La session a expiré : reconnectez-vous depuis le lanceur."),
+                                     "La session a expiré : reconnectez-vous depuis le lanceur.",
+                                     "Сеанс истек: войдите заново из лаунчера."),
                 ["error.cantidad-excesiva"] = L("Demasiados objetos con tirada de una vez (máximo 100).",
                                                 "Too many rolled items at once (100 at most).",
-                                                "Trop d'objets à jets en une fois (100 au plus)."),
+                                                "Trop d'objets à jets en une fois (100 au plus).",
+                                                "Слишком много предметов со случайными характеристиками за раз (максимум 100)."),
                 ["error.objeto-desconocido"] = L("El servidor no conoce ese objeto.", "The server does not know that item.",
-                                                 "Le serveur ne connaît pas cet objet."),
-                ["error.other"] = L("El servidor ha dicho que no: {0}", "The server refused: {0}", "Le serveur a refusé : {0}"),
+                                                 "Le serveur ne connaît pas cet objet.",
+                                                 "Сервер не знает этого предмета."),
+                ["error.other"] = L("El servidor ha dicho que no: {0}", "The server refused: {0}", "Le serveur a refusé : {0}", "Сервер отказал: {0}"),
                 ["error.unreachable"] = L("El servidor no contesta: {0}", "The server does not answer: {0}",
-                                          "Le serveur ne répond pas : {0}"),
+                                          "Le serveur ne répond pas : {0}",
+                                          "Сервер не отвечает: {0}"),
             };
 
-        internal static Dictionary<string, string> L(string es, string en, string fr)
-            => new Dictionary<string, string> { ["es"] = es, ["en"] = en, ["fr"] = fr };
+        internal static Dictionary<string, string> L(string es, string en, string fr, string ru)
+            => new Dictionary<string, string> { ["es"] = es, ["en"] = en, ["fr"] = fr, ["ru"] = ru };
 
         internal static string T(string key, params object[] values)
         {
@@ -209,7 +222,7 @@ namespace JondoFix
                 ShowRows(typed);
         }
 
-        private static bool KeyPressed(Func<UnityEngine.InputSystem.Keyboard, UnityEngine.InputSystem.Controls.KeyControl> key)
+        internal static bool KeyPressed(Func<UnityEngine.InputSystem.Keyboard, UnityEngine.InputSystem.Controls.KeyControl> key)
         {
             try
             {
@@ -698,7 +711,7 @@ namespace JondoFix
         /// something hidden is no guide -- the client keeps closed windows around, and opening
         /// beside one of those is opening where nothing is drawn.
         /// </summary>
-        private static VisualElement FindLayer()
+        internal static VisualElement FindLayer()
         {
             VisualElement beside = null, topRoot = null, high = null;
             float topOrder = float.MinValue;
@@ -767,7 +780,7 @@ namespace JondoFix
         /// A press, a release, a click or the wheel on the window ends at the window: whatever
         /// listens further up for a click on the map does not hear it.
         /// </summary>
-        private static void KeepEvents(VisualElement window)
+        internal static void KeepEvents(VisualElement window)
         {
             int kept = 0;
             try { window.RegisterCallback<PointerDownEvent>(Stop<PointerDownEvent>(), TrickleDown.NoTrickleDown); kept++; } catch { }
@@ -1526,7 +1539,13 @@ namespace JondoFix
         }
 
         internal static string Token()
-            => (Environment.GetEnvironmentVariable("JONDO_CONTROL_TOKEN") ?? "").Trim();
+        {
+            // The test launcher and current launcher pass the authenticated account session.
+            // The control API checks that session's administrator role on every request.
+            string token = (Environment.GetEnvironmentVariable("JONDO_PLAYER_TOKEN") ?? "").Trim();
+            return token.Length > 0 ? token
+                : (Environment.GetEnvironmentVariable("JONDO_CONTROL_TOKEN") ?? "").Trim();
+        }
 
         /// <summary>A request to the server's control API. Code 0 when it could not be reached.</summary>
         internal static async Task<(int Code, string Body)> PostAsync(string route, Dictionary<string, object> body)
@@ -1534,7 +1553,7 @@ namespace JondoFix
             try
             {
                 using var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-                using var response = await _http.PostAsync(Jondo.Unity.Launcher.ClientPorts.ApiUrl + route, content);
+                using var response = await _http.PostAsync(Jondo.Unity.Launcher.LaunchPorts.Current.ApiUrl + route, content);
                 return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
             }
             catch (Exception ex)

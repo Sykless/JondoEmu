@@ -290,6 +290,13 @@ namespace Jondo.Unity.World.Quests
         }
 
         /// <summary>
+        /// The moment the age of an item or a criminal's return is judged at: now, moved by
+        /// <see cref="ClockShift"/>. Only the reading moves, never the date an item is stamped with,
+        /// so a wait can be tested by moving the clock and putting it back.
+        /// </summary>
+        public static DateTimeOffset Now => DateTimeOffset.UtcNow + ClockShift;
+
+        /// <summary>
         /// Moves the default clock so that it reads <paramref name="parisTime"/> on Paris's clock
         /// now, and keeps ticking from there. Throws <see cref="ArgumentException"/> for an hour
         /// Paris skips when the clocks go forward.
@@ -441,9 +448,8 @@ namespace Jondo.Unity.World.Quests
                 At++;
 
                 // One value, or several separated by commas. Usually a number, but not always:
-                // PJ>a,199 in quest 1751 starts with a letter. Both operators that do this are
-                // unknown to this engine, so the value is read as a token and only turned into a
-                // number when something is going to use it.
+                // PJ>a,199 in quest 1751 starts with a letter. Keep each token intact
+                // until the operation determines whether it represents a number.
                 var values = new List<string>();
                 while (true)
                 {
@@ -494,6 +500,18 @@ namespace Jondo.Unity.World.Quests
                 if (worn) comparison = '=';
                 if (worn && op == "PO") op = "POE";
 
+                // JobItemCriterion: "a" means at least one profession. For a strict
+                // lower bound it is enough to compare the highest trained level.
+                if (op == "PJ" && comparison == '>' && values.Count == 2 && values[0] == "a"
+                    && long.TryParse(values[1], out long minimum))
+                {
+                    long? highest = _facts.Count(op, 0, "a");
+                    return highest.HasValue ? highest.Value > minimum : null;
+                }
+
+                // A raid's variable, «RV=10,n3_success,1»: its namespace, its name and the value, read whole.
+                if (op == "RV") return _facts.Text(op, comparison, string.Join(',', values));
+
                 // A word for a value -- «PX=A», «PN~Silaisie» -- is the facts' to read as it is.
                 if (!long.TryParse(values[0], out long first))
                     return values.Count == 1 ? _facts.Text(op, comparison, values[0]) : null;
@@ -510,6 +528,15 @@ namespace Jondo.Unity.World.Quests
                     if (_facts.Count("PO", item, "") == 0) return false;
                     long? days = _facts.Count(op, item, "");
                     return days.HasValue ? Compare(days.Value, comparison, first) : null;
+                }
+
+                // «MK>205259265,306,0»: more than none of the characters of that map stand on that cell,
+                // the plates that bring the Qilin of «Sacred Lands» (2157). The cell goes as the flag.
+                if (op == "MK" && values.Count >= 3)
+                {
+                    if (!long.TryParse(values[2], out long standing)) return null;
+                    long? there = _facts.Count(op, first, values[1]);
+                    return there.HasValue ? Compare(there.Value, comparison, standing) : null;
                 }
 
                 if (values.Count >= 2)

@@ -26,6 +26,9 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>One draw in this many is a rare enemy (INFERRED: the guide only says «rarer»).</summary>
         public const int RareOneIn = 10;
 
+        /// <summary>REVERSED allows a single Traumatisme Féca per fight, including the final waves.</summary>
+        public const int TraumatismeFeca = 8229;
+
         /// <summary>The band from which the late enemies come («palier IV-V hard rooms»).</summary>
         public const int LateFromBand = 4;
 
@@ -48,15 +51,35 @@ namespace Jondo.Unity.Server.Managers
             => dream != null && dream.FromSouvenir ? BySeed(dream.Seed) : null;
 
         /// <summary>
-        /// A room's monster of a trial with its own enemies: a rare one now and then, a late one from
+        /// A room's monster of a trial with its own enemies: a rare one now and then, a late one in hard rooms from
         /// <see cref="LateFromBand"/> on and in the last room, the usual ones otherwise.
         /// </summary>
-        public static int DrawEnemy(Trial trial, int band, bool lastRoom, Random dice)
+        public static int DrawEnemy(Trial trial, int band, bool lastRoom, Random dice, bool hardRoom = false, bool fecaDrawn = false)
         {
+#if !JONDO_MODERN_PROTOCOL
+            if (trial.Seed == "REVERSED")
+            {
+                // Both traumas are rarer than a single ordinary variant. The exact
+                // ratio is unpublished. Give each ordinary variant two tickets.
+                bool allowRogue = lastRoom || (hardRoom && band >= LateFromBand && band <= Dreams.Bands);
+                int rare = fecaDrawn ? 0 : trial.RareEnemies.Count;
+                int late = allowRogue ? trial.LateEnemies.Count : 0;
+                int tickets = rare + late + 2 * trial.Enemies.Count;
+                if (tickets == 0) return 0;
+                int pick = dice.Next(tickets);
+                if (pick < rare) return trial.RareEnemies[pick];
+                pick -= rare;
+                if (pick < late) return trial.LateEnemies[pick];
+                return trial.Enemies[(pick - late) / 2];
+            }
+#endif
             var pool = new List<int>(trial.Enemies);
-            if (lastRoom || band >= LateFromBand) pool.AddRange(trial.LateEnemies);
+            if (lastRoom || (hardRoom && band >= LateFromBand && band <= Dreams.Bands)) pool.AddRange(trial.LateEnemies);
             if (trial.RareEnemies.Count > 0 && dice.Next(RareOneIn) == 0)
-                return trial.RareEnemies[dice.Next(trial.RareEnemies.Count)];
+            {
+                int rare = trial.RareEnemies[dice.Next(trial.RareEnemies.Count)];
+                if (!fecaDrawn || rare != TraumatismeFeca) return rare;
+            }
             return pool.Count == 0 ? 0 : pool[dice.Next(pool.Count)];
         }
 

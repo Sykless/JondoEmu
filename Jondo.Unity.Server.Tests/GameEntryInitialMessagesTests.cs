@@ -360,10 +360,9 @@ public sealed class GameEntryInitialMessagesTests
 
     private static ChatChannelsEnabledEvent DefaultChannels() => new(
         [ChatChannel.General, ChatChannel.Team, ChatChannel.Guild, ChatChannel.Alliance, ChatChannel.Group,
-            ChatChannel.Trade, ChatChannel.Recruitment, ChatChannel.Admin, ChatChannel.Private, ChatChannel.Information,
+            ChatChannel.Trade, ChatChannel.Recruitment, ChatChannel.Admin, ChatChannel.Unknown9, ChatChannel.Private,
             ChatChannel.Fight, ChatChannel.Arena, ChatChannel.Community],
-        [ChatChannel.Noob, ChatChannel.Promotional,
-            ChatChannel.Unknown15, ChatChannel.Unknown16, ChatChannel.Unknown17, ChatChannel.Unknown18, ChatChannel.Unknown19]);
+        [ChatChannel.Noob, ChatChannel.Unknown17]);
 
     private static async Task<(List<byte[]> Packets, GameMessagingTests.CountingCodec Codec, int Sent)> CaptureAsync(
         GameEntryInitialMessages initial)

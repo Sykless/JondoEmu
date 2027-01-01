@@ -10,6 +10,40 @@ namespace Jondo.Unity.Tests.World
     /// </summary>
     public class ExpeditionsTests
     {
+        [Fact]
+        public void Weekly_loot_is_independent_for_each_winner_room_and_expedition()
+        {
+            using var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+            db.Open();
+            Expeditions.EnsureTable(db);
+            var monday = new System.DateTimeOffset(2026, 12, 28, 12, 0, 0, System.TimeSpan.Zero);
+            Assert.True(Expeditions.ClaimRoom(db, 1, 143, 101, monday));
+            Expeditions.EnsureTable(db);
+            Assert.False(Expeditions.ClaimRoom(db, 1, 143, 101, monday.AddHours(1)));
+            Assert.True(Expeditions.ClaimRoom(db, 1, 143, 102, monday));
+            Assert.True(Expeditions.ClaimRoom(db, 2, 143, 101, monday));
+            Assert.True(Expeditions.ClaimRoom(db, 1, 144, 101, monday));
+            Assert.True(Expeditions.ClaimRoom(db, 1, 143, 101, monday.AddDays(1)));
+            Assert.False(Expeditions.ClaimRoom(db, 1, 143, 101, monday));
+            Assert.False(Expeditions.ClaimRoom(db, 1, 143, 101, monday.AddDays(2)));
+        }
+
+        [Fact]
+        public void Weekly_admission_is_opt_in()
+        {
+            Assert.False(new ServerSettings().RequireGuildExpeditionMission);
+            var first = new Expeditions.Offer(168, 1, 2, 3, 4, 5, 6, 7) { SubArea = 1075 };
+            var other = first with { DungeonId = 204, SubArea = 1076 };
+            var choices = new[] { first, other };
+            var contract = new GuildMissions.Objective(289, 289, 1)
+            {
+                SuperCategoryId = 5, ActivationCriterion = "PB=1075", MonsterId = 2942,
+            };
+            Assert.Equal(first, Assert.Single(Server.Handlers.ExpeditionHandler.ForContracts(choices, new[] { contract })));
+            Assert.Empty(Server.Handlers.ExpeditionHandler.ForContracts(choices, new[] { contract with { SuperCategoryId = 1 } }));
+            Assert.Empty(Server.Handlers.ExpeditionHandler.ForContracts(choices, System.Array.Empty<GuildMissions.Objective>()));
+        }
+
         private static readonly (int, string, bool)[] Catalogue =
         {
             (143, "Expedición - Tofullinero Real", true),
@@ -159,10 +193,18 @@ namespace Jondo.Unity.Tests.World
             Assert.Contains(167, ids);
             Assert.Contains(205, ids);
             Assert.Contains(184, ids);   // «Seleccionar la exploración ...» in the client
-            Assert.True(ids.Count >= 50, $"only {ids.Count} expeditions matched");
+            Assert.Equal(60, ids.Count);
             Assert.Equal(ids.Count, Expeditions.Offers.Count);
-            Assert.DoesNotContain(144, ids);
-            Assert.DoesNotContain(157, ids);
+            foreach (var (id, first, last, boss) in new[] {
+                (144, 239602689L, 239603713L, 7835), (157, 239605258L, 239606282L, 7879) })
+            {
+                Assert.Contains(id, ids);
+                var expedition = DungeonManager.Get(id)!;
+                Assert.Equal(first, expedition.FirstRoom);
+                Assert.Equal(last, expedition.LastRoom);
+                Assert.Equal(last, DungeonManager.NextRoom(expedition, first));
+                Assert.Equal(boss, Assert.Single(expedition.Bosses));
+            }
             Assert.All(ids, id => Assert.NotEmpty(DungeonManager.Get(id)!.Rooms));
             Assert.All(Expeditions.Offers, o => Assert.True(o.Begin != 0 && o.Confirm != 0));
 

@@ -12,8 +12,8 @@ internal sealed class ConnectionBackend : IConnectionBackend
     public IdentificationSuccess Identify(long accountId)
     {
         var account = DatabaseManager.GetAccountById(accountId);
-        var servers = DatabaseManager.GetServers();
         var characters = DatabaseManager.GetCharactersByAccountId(accountId);
+        var servers = DatabaseManager.ServersShownTo(DatabaseManager.GetServers(), characters);
         Console.WriteLine($"[Connection Server] Account {accountId}: {servers.Count} server(s), {characters.Count} character(s).");
         return new IdentificationSuccess(accountId, account?.Nickname ?? "Jondo", GameServerProxy.BuildAccountTag(accountId),
             ConnectionAccountProjection.ServerList(servers, characters, DateTimeOffset.Now,
@@ -34,8 +34,9 @@ internal sealed class ConnectionBackend : IConnectionBackend
         string language = ClientLaunchRegistry.TryGetByAccount(accountId, out var launch) && launch != null
             ? launch.Language : "es";
         var ticket = SessionRegistry.Issue(accountId, serverId, language);
-        Console.WriteLine($"[Connection Server] Account {accountId} is joining server {serverId}; reconnect to client port {Launcher.ClientPorts.Game}.");
-        return new SelectServerSuccess(ticket.Value, "127.0.0.1", new[] { Launcher.ClientPorts.Game, Launcher.ClientPorts.Game });
+        int port = ClientLaunchRegistry.PortsOf(accountId).Game;
+        Console.WriteLine($"[Connection Server] Account {accountId} is joining server {serverId}; reconnect to client port {port}.");
+        return new SelectServerSuccess(ticket.Value, "127.0.0.1", new[] { port, port });
     }
 }
 

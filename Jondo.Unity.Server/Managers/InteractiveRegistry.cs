@@ -25,7 +25,7 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>A way of Gargandias's temple: its door, the grate, the stairs (GargandiasHandler).</summary>
         GargandiasWay,
 
-        /// <summary>A kart of route 666: its network's stops in the zaapi's window (Transports).</summary>
+        /// <summary>A kart of route 666: to the next stop of its ring, for a fare (Transports).</summary>
         Transport,
 
         /// <summary>The bin: the public store of what people throw away.</summary>
@@ -271,6 +271,7 @@ namespace Jondo.Unity.Server.Managers
 
         public static void Initialize()
         {
+            using var _ = Interactives.Filling.EnterScope();
             var fresh = new Tables();
             AbyssalBase.Reset();
             _building = fresh;
@@ -525,11 +526,13 @@ namespace Jondo.Unity.Server.Managers
             // The passages between maps. Houses have already gone through above with their jqw protocol;
             // only the generic ones TeleportManager has validated and left active come in here.
             //
-            // Giny's rule: every element with a teleport is clickable, be the graphic a sun, a
+            // Every element with a teleport is clickable, be the graphic a sun, a
             // staircase or a door. All are declared alike and resolved by their ElementId.
             foreach (var route in TeleportManager.All)
             {
                 if (route.NpcId != 0) continue;
+                // What has a system of its own, such as the door of a house, is that system's, even when the passages were read before it.
+                if (_byElement.TryGetValue((route.SourceMapId, route.ElementId), out var owned) && owned.Type != route.InteractiveType) continue;
                 // A statue's ways are its own (RegisterWays): the graph's one route would offer
                 // the gods' territory to everybody.
                 var passage = Declared(route.SourceMapId,
@@ -1080,7 +1083,7 @@ namespace Jondo.Unity.Server.Managers
             else if (interactive.Type != type || interactive.Element.Cell != element.Cell)
             {
                 throw new InvalidOperationException(
-                    $"Inconsistent declaration of element {element.Id} on map {mapId}.");
+                    $"Inconsistent declaration of element {element.Id} on map {mapId}: type {interactive.Type} at {interactive.Element.Cell}, then {type} at {element.Cell}.");
             }
 
             return interactive;

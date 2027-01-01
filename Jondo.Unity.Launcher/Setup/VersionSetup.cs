@@ -34,6 +34,7 @@ namespace Jondo.Unity.Launcher.Setup
             string version = client.Length > 0 ? Packs.ClientVersion.Read(root) ?? "" : "";
             // Any server plays the Flash client; what it may lack besides its client is the AIR it runs on.
             if (game.IsFlash) return new VersionState(game, client, version, FlashClient.RuntimeThere, FlashClient.RuntimeThere);
+            if (game.IsWakfu) return new VersionState(game, client, version, true, true, halfway);
             bool there = !serverIsLocal || VersionSetup.ServerThere(game);
             return new VersionState(game, client, version, there, there && (!serverIsLocal || VersionSetup.ServerReady(game)), halfway);
         }
@@ -57,29 +58,41 @@ namespace Jondo.Unity.Launcher.Setup
         private static string EmulatorRoot => Program.Installation?.Root ?? Paths.Root;
 
         /// <summary>The folder of a version's own, inside the emulator's: «Experimental 3.8.2.5».</summary>
-        public static string FolderName(GameVersion game)
-            => char.ToUpperInvariant(game.Key[0]) + game.Key[1..] + " " + game.Client;
+        public static string FolderName(GameVersion game) => game.Folder;
+
+        // A standalone build already carries its own protocol's server at the root.
+        internal static bool IsRootVersion(GameVersion game, string? emulatorRoot = null)
+            => game == (File.Exists(Path.Combine(emulatorRoot ?? EmulatorRoot, UserDirectories.PortableProfileFile))
+                ? GameVersion.Compiled : GameVersion.Stable);
+
+        internal static bool UsesBundledMods(GameVersion game, string? emulatorRoot = null)
+            => game.UsesClientMods || (game == GameVersion.Compiled
+                && File.Exists(Path.Combine(emulatorRoot ?? EmulatorRoot, UserDirectories.PortableProfileFile)));
 
         public static InstallLayout LayoutOf(GameVersion game, string? emulatorRoot = null)
         {
             string root = emulatorRoot ?? EmulatorRoot;
-            return new InstallLayout(game == GameVersion.Stable || game.IsFlash ? root : Path.Combine(root, FolderName(game)));
+            return new InstallLayout(IsRootVersion(game, root) || game.PlayedByAnyServer ? root : Path.Combine(root, FolderName(game)));
         }
 
         /// <summary>
-        /// The folder with the client mod that came with a version played without the emulator's own, and the data that
-        /// mod reads; null when it brought none. The game works without it: only the chat service needs it.
+        /// The folder with the client mods that came with a version played without the emulator's own, and the data they
+        /// read; null when it brought none. The game works without them.
         /// </summary>
         public static string? OwnModRoot(GameVersion game, string? emulatorRoot = null)
         {
-            if (game.UsesClientMods) return null;
+            if (UsesBundledMods(game, emulatorRoot)) return null;
             string root = LayoutOf(game, emulatorRoot).Root;
             return File.Exists(Path.Combine(root, "JondoFix", ClientModManifest.RequiredClientDll)) ? root : null;
         }
 
+        /// <summary>Whether a version's folder has what hands the client the mods its server gives out; the first ones had not.</summary>
+        internal static bool HasModLoader(string root)
+            => File.Exists(Path.Combine(root, "JondoModLoader", ClientModManifest.BootstrapFileName));
+
         /// <summary>The usual version's is the emulator itself: that one is always there.</summary>
         public static bool ServerThere(GameVersion game)
-            => game == GameVersion.Stable || game.IsFlash || File.Exists(LayoutOf(game).ServerExecutable);
+            => IsRootVersion(game) || game.PlayedByAnyServer || File.Exists(LayoutOf(game).ServerExecutable);
 
         /// <summary>
         /// Whether a version's server is whole and of the same release as the emulator: they are the same code and read
@@ -87,7 +100,8 @@ namespace Jondo.Unity.Launcher.Setup
         /// </summary>
         public static bool ServerReady(GameVersion game)
         {
-            if (game == GameVersion.Stable || game.IsFlash) return true;
+            if (game.PlayedByAnyServer) return true;
+            if (IsRootVersion(game)) return File.Exists(LayoutOf(game).ServerExecutable);
             var layout = LayoutOf(game);
             if (!File.Exists(layout.ServerExecutable)) return false;
             string installed = layout.Load().Version;
@@ -100,24 +114,29 @@ namespace Jondo.Unity.Launcher.Setup
         /// </summary>
         public static async Task<bool> OpenServerAsync(GameVersion game, CancellationToken cancel = default)
         {
-            // Whichever is open plays the Flash client too; with none, the usual one is opened for it.
-            if (game.IsFlash)
+            // Whichever is open plays the Flash and Wakfu clients too; with none, the usual one is opened for them.
+            if (game.PlayedByAnyServer)
             {
                 if (Network.ControlClient.ServidorVivo()) return true;
-                game = GameVersion.Stable;
+                // Nor is one that is still on its way up closed for the usual one.
+                game = GameVersion.Offered.FirstOrDefault(v => !v.PlayedByAnyServer && IsRunning(LayoutOf(v).ServerExecutable)) ?? GameVersion.Stable;
             }
-            foreach (var other in GameVersion.Offered.Where(v => v != game && !v.IsFlash))
+            foreach (var other in GameVersion.Offered.Where(v => v != game && !v.PlayedByAnyServer))
                 await Updater.StopServerAsync(LayoutOf(other), cancel);
 
             if (Network.ControlClient.ServidorVivo()) return LauncherService.GetStatus().Protocol == game.Protocol;
 
             string server = LayoutOf(game).ServerExecutable;
-            var running = Updater.ServersOf(server);
-            bool starting = running.Count > 0;
-            foreach (var process in running) process.Dispose();
             // Already on its way up: a second one would only find the door shut.
-            if (starting) return await Task.Run(() => Network.ControlClient.EsperarAlServidor(Network.ControlClient.PlazoDeArranque), cancel);
+            if (IsRunning(server)) return await Task.Run(() => Network.ControlClient.EsperarAlServidor(Network.ControlClient.PlazoDeArranque), cancel);
             return File.Exists(server) && await Program.StartServerAsync(server, Path.GetDirectoryName(server)!, ownRoot: game != GameVersion.Stable);
+        }
+
+        private static bool IsRunning(string server)
+        {
+            var running = Updater.ServersOf(server);
+            foreach (var process in running) process.Dispose();
+            return running.Count > 0;
         }
 
         /// <summary>
@@ -170,7 +189,7 @@ namespace Jondo.Unity.Launcher.Setup
                 Steps.Add(new("client-download", c.There ? UI.SetupTexts.StepClient(language) : UI.SetupTexts.StepClientDownload(language),
                               30, TimeSpan.FromMinutes(c.There ? 10 : 40)));
             // Where MelonLoader runs by itself; elsewhere the player puts it in, as with the usual version.
-            if (OperatingSystem.IsWindows() && !game.UsesClientMods && !game.IsFlash)
+            if (OperatingSystem.IsWindows() && !game.UsesClientMods && !game.PlayedByAnyServer)
                 Steps.Add(new("version-mod", UI.SetupTexts.StepMods(language), 8, TimeSpan.FromMinutes(5)));
             if (startServer) Steps.Add(new("version-server", UI.SetupTexts.StepServer(language), 2, TimeSpan.FromSeconds(40)));
         }
@@ -339,22 +358,26 @@ namespace Jondo.Unity.Launcher.Setup
             => File.Exists(path) && new FileInfo(path).Length == file.Size
                && UpdatePlan.HashOf(path).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase);
 
-        private async Task<string> ClientAsync(SetupStep step, ClientPlan plan, CancellationToken cancel)
+        private Task<string> ClientAsync(SetupStep step, ClientPlan plan, CancellationToken cancel)
+            => DownloadFailure.ToldAsync(_lang, _game.Client, plan.Platform, cancel, () => FetchClientAsync(step, plan, cancel));
+
+        private async Task<string> FetchClientAsync(SetupStep step, ClientPlan plan, CancellationToken cancel)
         {
+            var retrying = DownloadFailure.Telling(step, _lang, _game.Client, plan.Platform);
+            var reading = new Progress<PackProgress>(p => step.Report(0, UI.SetupTexts.ReadingFileList(_lang, p.Fraction)));
             step.Say(UI.SetupTexts.FromAnkama(_lang, _game.Client, plan.Platform));
-            if (!await ClientCdn.IsServedAsync(Http.Shared, _game.Client, plan.Platform, cancel))
+            if (!await ClientCdn.IsServedAsync(Http.Shared, _game.Client, plan.Platform, cancel, retrying))
                 throw new SetupException(UI.SetupTexts.ClientNotOnCdn(_lang, _game.Client, plan.Platform));
             if (!plan.There)
             {
-                var manifest = await ClientCdn.ManifestAsync(Http.Shared, _game.Client, plan.Platform, null, cancel);
+                var manifest = await ClientCdn.ManifestAsync(Http.Shared, _game.Client, plan.Platform, reading, cancel, retrying);
                 long needed = ClientCdn.SpaceNeeded(ClientCdn.Size(manifest));
                 long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(plan.Folder))!).AvailableFreeSpace;
                 if (free < needed) throw new SetupException(UI.SetupTexts.NotEnoughSpace(_lang, Format.Bytes(needed), Format.Bytes(free)));
             }
-            var reading = new Progress<PackProgress>(p => step.Report(0, UI.SetupTexts.ReadingFileList(_lang, p.Fraction)));
             Client = await ClientCdn.FetchAsync(Http.Shared, _game.Client, plan.Platform, plan.Folder, reading,
-                                                Installer.FromCdn(step, _lang), cancel);
-            if (!_game.UsesClientMods) new ClientInstallation(Client).Configure();
+                                                Installer.FromCdn(step, _lang), cancel, retrying);
+            if (!_game.UsesClientMods && !_game.PlayedByAnyServer) new ClientInstallation(Client).Configure();
             return plan.Folder;
         }
 
@@ -409,11 +432,12 @@ namespace Jondo.Unity.Launcher.Setup
             return folder;
         }
 
-        private static async Task<string> FlashRuntimeAsync(SetupStep step, CancellationToken cancel)
-        {
-            await FlashClient.DownloadRuntimeAsync(step, cancel);
-            return FlashClient.Folder;
-        }
+        private Task<string> FlashRuntimeAsync(SetupStep step, CancellationToken cancel)
+            => DownloadFailure.ToldAsync(_lang, _game.Client, "air", cancel, async () =>
+            {
+                await FlashClient.DownloadRuntimeAsync(step, cancel, DownloadFailure.Telling(step, _lang, _game.Client, "air", DownloadFailure.GitHubHost));
+                return FlashClient.Folder;
+            }, DownloadFailure.GitHubHost);
 
         private async Task<string> ServerAsync(SetupStep step, CancellationToken cancel)
         {

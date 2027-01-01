@@ -38,7 +38,8 @@ namespace Jondo.Unity.Server.Bots
 
         private async Task ReadyAsync()
         {
-            await Task.Delay(_dice.Next(1500, 4000));
+            bool quickReady = Fight is { } current && IsPartyFighter(current) && IsDungeonFight(current);
+            await Task.Delay(quickReady ? _dice.Next(400, 800) : _dice.Next(1500, 4000));
             var fight = Fight;
             if (fight == null || fight.State != FightState.Placement) return;
             if (fight.KoliseoMode >= 0) _koliseoFight = true;
@@ -94,6 +95,12 @@ namespace Jondo.Unity.Server.Bots
         private bool StillPlaying(FightInstance fight, long who)
             => !_closed && fight.State == FightState.Ongoing && fight.CurrentFighter?.Id == who;
 
+        private bool IsPartyFighter(FightInstance fight) => IsPlayerbotManaged && !_koliseoFight
+            && fight.KoliseoMode < 0 && (IsLobbyBot || HasPartyCommitment);
+
+        private static bool IsDungeonFight(FightInstance fight) =>
+            fight.Reglas.EnfrenteHayMonstruos && DungeonManager.IsRoom(fight.RoleplayMapId);
+
         /// <summary>
         /// Its turn: the plan for the whole turn, each step checked again before it is taken -- the
         /// way the server plays a JondoBot's -- walked and cast through the socket, a placing step
@@ -101,9 +108,9 @@ namespace Jondo.Unity.Server.Bots
         /// </summary>
         private async Task PlayAsync(FightInstance fight, long who)
         {
-            bool party = IsPlayerbotManaged && !_koliseoFight && fight.KoliseoMode < 0
-                && (IsLobbyBot || HasPartyCommitment);
-            await Task.Delay(party ? _dice.Next(350, 700) : _dice.Next(800, 1800));
+            bool party = IsPartyFighter(fight);
+            bool dungeon = party && IsDungeonFight(fight);
+            await Task.Delay(dungeon ? _dice.Next(120, 240) : party ? _dice.Next(350, 700) : _dice.Next(800, 1800));
             List<MonsterTactics.Action>? plan = null;
             int next = 0;
             // What the fight turned down this turn -- a summon over the limit -- is not tried again in it.
@@ -121,14 +128,16 @@ namespace Jondo.Unity.Server.Bots
                         || !me.ControlledBy(_characterId)) return Task.CompletedTask;
                     var spells = SpellsOf(me);
                     var board = FightHandler.BoardOf(fight);
-                    if (party) board = board with { PartyBot = true };
+                    if (party) board = board.WithBossMechanics(fight.Glifos);
+                    if (party) board = board with { PartyBot = true, DungeonBot = dungeon };
                     bool Allowed(MonsterTactics.Spell s) => !refused.Contains(s.Id) && SpellCriteria.Allows(me, s.Id, s.Grade);
                     if (plan != null && next < plan.Count)
                     {
                         action = MonsterTactics.Revalidate(board, me, plan[next]);
                         if (action != null && !Allowed(action.Spell)) action = null;
                     }
-                    if (action == null)
+                    if (CastsWaves(spells)) action = PassTheWave(board, me, fight.TurnOrder, spells, Allowed);
+                    else if (action == null)
                     {
                         plan = party
                             ? MonsterTactics.PlanTurn(board, me, spells, Allowed, width: 6, depth: 5, branch: 6, budgetMs: 120)
@@ -137,6 +146,8 @@ namespace Jondo.Unity.Server.Bots
                                 : MonsterTactics.PlanTurn(board, me, spells, Allowed);
                         next = 0;
                         action = plan.Count > 0 ? plan[0] : null;
+                        // Called to fight, it strikes even when the plan would rather keep its distance.
+                        if (action == null && Orders.Leader > 0) action = StrikeAnyway(board, me, spells, Allowed);
                     }
                     if (action != null) castsBefore = me.LanzadosEsteTurno.GetValueOrDefault(action.Spell.Id);
                     next++;
@@ -150,7 +161,7 @@ namespace Jondo.Unity.Server.Bots
                 if (action.Path.Count > 1 && !await WalkInFightAsync(fight, fighter, action.Path)) { plan = null; continue; }
                 if (fighter.CellId != action.From) { plan = null; continue; }
                 if (!StillPlaying(fight, who)) return;
-                if (!await CastInFightAsync(fight, fighter, action.Spell.Id, action.TargetCell, party, castsBefore))
+                if (!await CastInFightAsync(fight, fighter, action.Spell.Id, action.TargetCell, party, dungeon, castsBefore))
                 {
                     refused.Add(action.Spell.Id);
                     plan = null;
@@ -167,7 +178,11 @@ namespace Jondo.Unity.Server.Bots
                     && me.ControlledBy(_characterId))
                 {
                     var board = FightHandler.BoardOf(fight);
-                    place = MonsterTactics.Reposition(party ? board with { PartyBot = true } : board, me, SpellsOf(me));
+                    if (party) board = board.WithBossMechanics(fight.Glifos);
+                    var spells = SpellsOf(me);
+                    // A link of the chain of waves stays where the others count on it.
+                    if (!CastsWaves(spells) || board.EndRisk?.Invoke(me.CellId) > 0)
+                        place = MonsterTactics.Reposition(party ? board with { PartyBot = true, DungeonBot = dungeon } : board, me, spells);
                 }
                 return Task.CompletedTask;
             });
@@ -184,6 +199,9 @@ namespace Jondo.Unity.Server.Bots
         private List<MonsterTactics.Spell> SpellsOf(Fighter me)
         {
             if (me.Id != _characterId) return FightHandler.TacticsOf(me);
+            // Changed into a monster by a map, it casts that monster's spells and not its class's.
+            if (Post != null && Session is { } changed && Mutations.Current(changed) is { } mutation)
+                return FightHandler.TacticsFor(me, Mutations.SpellsOf(mutation));
             // The game session owns the unlocked variants. A second random selection
             // can make the planner spend the turn retrying spells the server refuses.
             if (IsPlayerbotManaged && Session is { } player)
@@ -214,7 +232,7 @@ namespace Jondo.Unity.Server.Bots
         }
 
         /// <summary>Cast at a cell and allow time for the spell to land.</summary>
-        private async Task<bool> CastInFightAsync(FightInstance fight, Fighter fighter, int spell, int cell, bool party, int castsBefore)
+        private async Task<bool> CastInFightAsync(FightInstance fight, Fighter fighter, int spell, int cell, bool party, bool dungeon, int castsBefore)
         {
             int ap = fighter.CurrentAP;
             await SendAsync(new Game.GameActionFightCastRequest(cell, spell));
@@ -232,7 +250,7 @@ namespace Jondo.Unity.Server.Bots
                 });
                 if (recorded) break;
             }
-            await Task.Delay(party ? _dice.Next(350, 650) : _dice.Next(600, 1200));
+            await Task.Delay(dungeon ? _dice.Next(110, 210) : party ? _dice.Next(350, 650) : _dice.Next(600, 1200));
             return recorded || fighter.CurrentAP != ap;
         }
 

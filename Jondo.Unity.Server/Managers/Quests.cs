@@ -67,6 +67,48 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>Ankama's catalogue. Null until <see cref="Load"/> has run.</summary>
         public static QuestCatalogue? Book => _book;
 
+        // DPLN «Simulations périlleuses». Each native list is a set of alternatives.
+        // Match the dungeon catalogue to the character's level. The exact widths of
+        // the level bands are inferred, so use the nearest pair if a band is sparse.
+        private static int DrawTiwabbit(QuestRun run, int level, int previous = 0)
+        {
+            var step = _book?.Step(run.StepId);
+            if (step == null) return 0;
+            var options = step.Objectives.Where(o => o.MonsterId > 0)
+                .Select(o => (o.Id, Level: DungeonManager.All.Values
+                    .Where(d => d.Bosses.Contains(o.MonsterId) && d.OptimalLevel > 0)
+                    .Select(d => d.OptimalLevel).DefaultIfEmpty(0).Min()))
+                .Where(o => o.Level > 0 && o.Id != previous)
+                .OrderBy(o => Math.Abs(o.Level - level)).ToList();
+            var pool = options.Where(o => o.Level >= level - 20 && o.Level <= level + 10).ToList();
+            if (pool.Count == 0) pool = options.Take(2).ToList();
+            return pool.Count == 0 ? 0 : pool[Random.Shared.Next(pool.Count)].Id;
+        }
+
+        internal static async Task<long> ChangeTiwabbitAsync(GameSession session, long next, long reply)
+        {
+            var (quest, refusal) = reply switch
+            {
+                50163 => (2103, 38477),
+                50238 => (2104, 38533),
+                50223 => (2105, 38526),
+                _ => (0, 0)
+            };
+            if (quest == 0) return next;
+            var run = Log?.Run(quest);
+            long now = new DateTimeOffset(QuestLog.Clock()).ToUnixTimeSeconds();
+            if (run == null || run.Finished || run.Done.Contains(run.Seed)
+                || (run.AttemptStartedAt > 0 && now - run.AttemptStartedAt < 86400)) return refusal;
+            int pick = DrawTiwabbit(run, session.State.CharacterLevel, run.Seed);
+            if (pick == 0) return refusal;
+            run.Seed = pick;
+            run.AttemptStartedAt = now;
+            Save(quest, run);
+            await SendStepAsync(session, quest, progressUpdate: true);
+            return next;
+        }
+
+
         /// <summary>This character's log. Null before entering the world.</summary>
         public static QuestLog? Log => SessionContext.State.Quests;
 
@@ -175,8 +217,10 @@ namespace Jondo.Unity.Server.Managers
             var facts = new Achievements.CharacterFacts();
             var log = new QuestLog(_book,
                 () => SessionContext.State.CharacterLevel,
-                () => SessionContext.State.MapId,
-                op => Almanax.Scalar(op) ?? facts.Scalar(op),
+                () => SessionContext.State.MapAsked,
+                op => OsatopiaSeason.Enabled && op == "SC" ? 5 :
+                      OsatopiaSeason.Enabled && op == "ST" ? 7 :
+                      Almanax.Scalar(op) ?? facts.Scalar(op),
                 achievement => SessionContext.State.Achievements?.Has(achievement) ?? false,
                 (op, key, flag) => facts.Count(op, key, flag));
 
@@ -370,7 +414,9 @@ namespace Jondo.Unity.Server.Managers
         /// closed both, the quest done before a single resource was gathered. So «go back and see
         /// #1» (type 9) waits for everything listed before it, and «go and see #1» (type 1) for
         /// whatever before it is not another conversation: five people to visit in one step
-        /// («Un pueblo sobre las nubes») are still visited in any order.
+        /// («Un pueblo sobre las nubes») are still visited in any order. A reply, a hand-over and a
+        /// fight wait for the visits before them too: Nowa was taken to the militia by whoever had
+        /// never talked to him. What a row of its own closes -- a book read, a place reached -- does not.
         /// </remarks>
         private static bool Revealed(QuestStep step, QuestObjective objective, QuestRun run)
             => Revealed(Log, step, objective, run);
@@ -388,13 +434,15 @@ namespace Jondo.Unity.Server.Managers
                 return false;
 
             bool anyOrder = own?.AnyOrder == true;
+            bool pastVisits = objective.TypeId == QuestCatalogue.GoToSee
+                || own is { Kind: not (QuestBindingKind.Order or QuestBindingKind.Beat) } && objective.TypeId != QuestCatalogue.GoBackToSee;
             foreach (var before in step.Objectives)
             {
                 if (before.Id == objective.Id) return true;
                 if (!run.IncludesObjective(before.Id) || run.Done.Contains(before.Id)) continue;
                 if (anyOrder && Bindings.Of(before.Id)?.AnyOrder == true) continue;
-                if (objective.TypeId == QuestCatalogue.GoBackToSee) return false;
-                if (before.TypeId != QuestCatalogue.GoToSee) return false;
+                if (Bindings.Of(before.Id)?.AfterObjectives.Contains(objective.Id) == true) continue;
+                if (before.TypeId != QuestCatalogue.GoToSee || !pastVisits) return false;
             }
             return true;
         }
@@ -447,7 +495,7 @@ namespace Jondo.Unity.Server.Managers
 
         // The client uses Poolay ticks for both outcomes. The spy actually gives
         // stolen documents. Existing characters who received ticks instead can still turn them in.
-        private static int DeliveryItem(GameSession session, QuestObjective objective)
+        internal static int DeliveryItem(GameSession session, QuestObjective objective)
             => objective.Id == 2738 && objective.ItemId == 9978 && Equipment.HowMany(session, 9113) > 0
                 ? 9113 : objective.ItemId;
 
@@ -671,6 +719,7 @@ namespace Jondo.Unity.Server.Managers
                     continue;
                 }
                 if (binding.Kind != QuestBindingKind.Click) continue;
+                if (binding.ObjectiveId == 4628 && !SainBallotin.Paired(session.State, true)) continue;
                 if (binding.QuestId == SnowmanContestQuest && !PlayerCriteria.Met("Qt<642,300", mapId)) continue;
                 if (!binding.AppliesToClick(condition => ItemCriteria.Holds(condition))) continue;
                 // Only the named action counts: «Ir a Astrub.» of a temple's statue is a way, not a prayer.
@@ -1095,7 +1144,7 @@ namespace Jondo.Unity.Server.Managers
         {
             if (!InHand(binding)) return false;
             int Held(int gid) => Equipment.HowMany(session, gid);
-            long Age(int gid) => Equipment.MinutesSinceReceived(session, gid, DateTimeOffset.UtcNow);
+            long Age(int gid) => Equipment.MinutesSinceReceived(session, gid, Jondo.Unity.World.Quests.QuestCriterion.Now);
             var verdict = binding.Trail(mapId, elementId, Held, Age);
             if (verdict != QuestTrail.Next)
             {
@@ -1206,7 +1255,7 @@ namespace Jondo.Unity.Server.Managers
             await Handlers.FightHandler.InitiateFightFromMobCollision(stream, group, SessionContext.State.MapId,
                 arenaMapId: fight.ArenaMapId, winMapId: fight.WinMapId, winCellId: fight.WinCellId,
                 defeatFree: fight.DefeatFree, solo: fight.Solo,
-                loseMapId: fight.LoseMapId, loseCellId: fight.LoseCellId);
+                loseMapId: fight.LoseMapId, loseCellId: fight.LoseCellId, tactical: fight.Incarnates != 0);
             // Taken by the fight when it was built; one that did not start leaves none for the next.
             Handlers.FightHandler.TakeNextIncarnation(GameState.CharacterId);
             Console.WriteLine($"[Quests] Objective {binding.ObjectiveId}: its fight on {fight.ArenaMapId}.");
@@ -1214,7 +1263,7 @@ namespace Jondo.Unity.Server.Managers
         }
 
         private static async Task<bool> CloseSharedAsync(GameSession session, QuestBinding binding,
-                                                          Func<bool>? canShare = null)
+                                                          Func<bool>? canShare = null, Handlers.SharedReply? reply = null)
         {
             int stepId = Log?.Run(binding.QuestId)?.StepId ?? 0;
             bool shared = binding.SpawnsMonster == 0 && !binding.OnlyGives;
@@ -1234,13 +1283,15 @@ namespace Jondo.Unity.Server.Managers
                     {
                         await CloseAsync(companion, binding);
                     }
-                    else if (SharedObjective(binding.QuestId, stepId, binding.ObjectiveId, out _))
+                    else if (SharedObjective(binding.QuestId, stepId, binding.ObjectiveId, out _)
+                             && reply?.CanPay(companion) != false
+                             && await CloseAsync(companion, binding) && reply != null)
                     {
-                        await CloseAsync(companion, binding);
+                        await reply.MovedOnAsync(companion);
                     }
                 },
                 quests: new[] { binding.Starts != 0 ? binding.Starts : binding.QuestId },
-                explain: companion => MissingFor(companion, binding)
+                explain: companion => reply?.Why(companion, _book?.Objective(binding.ObjectiveId)) ?? MissingFor(companion, binding)
                                  ?? (binding.Starts != 0 ? QuestSharing.CouldNotStart(companion, binding.Starts) : null));
             }
             return true;
@@ -1290,6 +1341,44 @@ namespace Jondo.Unity.Server.Managers
                 if (has < count) return new LagCause(QuestLagReason.MissingItems, item, count - has);
             }
             return null;
+        }
+
+        /// <summary>The objectives in hand that saying this reply to this NPC closes, each with its step.</summary>
+        internal static IEnumerable<(QuestBinding Binding, int Step)> BoundToReply(GameSession session, long reply, int npcId)
+        {
+            if (_book == null || session.State.Quests is not { } log) yield break;
+            foreach (var run in log.Doing())
+            {
+                if (_book.Step(run.StepId) is not { } step) continue;
+                foreach (var objective in step.Objectives)
+                {
+                    if (run.Done.Contains(objective.Id) || Bindings.Of(objective.Id) is not { Kind: QuestBindingKind.Reply } binding) continue;
+                    if (!binding.Replies.Contains((int)reply) || (npcId != 0 && binding.NpcId != 0 && binding.NpcId != npcId)) continue;
+                    if (binding.SpawnsMonster == 0 && !binding.OnlyGives && Revealed(log, step, objective, run)) yield return (binding, step.Id);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The quests whose step in hand still asks this character for an item he has not enough of: to
+        /// show it or bring it, or to have it on him for something else.
+        /// </summary>
+        internal static IEnumerable<(int Quest, int Step, int Objective)> AsksFor(GameSession session, int item)
+        {
+            if (_book == null || item == 0 || session.State.Quests is not { } log) yield break;
+            int has = Equipment.HowMany(session, item);
+            foreach (var run in log.Doing())
+            {
+                if (_book.Step(run.StepId) is not { } step) continue;
+                foreach (var objective in step.Objectives)
+                {
+                    if (run.Done.Contains(objective.Id) || !AppliesTo(log, objective.Id)) continue;
+                    int wanted = objective.ItemId == item && objective.TypeId is QuestCatalogue.ShowItems or QuestCatalogue.BringItems ? Math.Max(1, objective.ItemCount) : 0;
+                    foreach (var (required, count) in Bindings.Of(objective.Id)?.Requires ?? [])
+                        if (required == item) wanted = Math.Max(wanted, count);
+                    if (has < wanted) yield return (run.QuestId, step.Id, objective.Id);
+                }
+            }
         }
 
         internal static bool SharedObjective(int questId, int stepId, int objectiveId, out QuestRun run)
@@ -1538,7 +1627,9 @@ namespace Jondo.Unity.Server.Managers
             // step already in hand.
             bool talkFirst = binding.Kind == QuestBindingKind.Talk || binding.Kind == QuestBindingKind.Reply;
             if (talkFirst) await TickAsync(session, binding.QuestId, binding.ObjectiveId);
-            var gifts = binding.QuestId == 748 && binding.ObjectiveId == 4731
+            var gifts = binding.ObjectiveId == 4628
+                ? new[] { (Item: SainBallotin.Amulet(session.State.Sex), Count: 1) }
+                : binding.QuestId == 748 && binding.ObjectiveId == 4731
                 ? VulkaniaInvestigation.Analysis(log.Run(748)!.Seed, gid => Equipment.HowMany(session, gid))
                 : binding.Gives;
             foreach (var (item, count) in gifts)
@@ -1701,6 +1792,7 @@ namespace Jondo.Unity.Server.Managers
         public static async Task OnMapEnteredAsync(GameSession session, long mapId, int subAreaId)
         {
             using var context = SessionContext.Push(session);
+            await NightmareInvestigation.LeaveAnchorAsync(session);
             await OldCharacterReachesTheDofusariumAsync(session, mapId);
             var log = Log;
 
@@ -1769,10 +1861,25 @@ namespace Jondo.Unity.Server.Managers
                         // receptáculo de los dofus» (16271), reached by the Pandala zaap before the
                         // bridge is crossed and the palace seen, ticked ahead of both.
                         if (run.Done.Contains(objective.Id) || !Revealed(step, objective, run)) continue;
+                        // An "all" itinerary (the Trool Fair survey) records distinct visits
+                        // across logins. Its negative marks start at the configured base.
+                        if (binding.AllMaps && binding.Marks < 0 && binding.PickMaps.Count > 0)
+                        {
+                            var visited = SessionContext.State.ElementsUsed;
+                            int mark = binding.Marks;
+                            bool complete = true;
+                            foreach (long stop in binding.PickMaps)
+                            {
+                                if (stop == mapId && visited.Add(mark))
+                                    DatabaseManager.RememberElement(GameState.CharacterId, mark);
+                                complete &= visited.Contains(mark--);
+                            }
+                            if (!complete) continue;
+                        }
                         // An arrival at the end of a trail counts only with its last clue fresh: the
                         // White Shadow's cave, reached with the Second Clue under two minutes old.
                         if (Bindings.TrailOf(objective.Id) is { } trail && !trail.TrailWarm(gid => Equipment.HowMany(session, gid),
-                            gid => Equipment.MinutesSinceReceived(session, gid, DateTimeOffset.UtcNow))) continue;
+                            gid => Equipment.MinutesSinceReceived(session, gid, Jondo.Unity.World.Quests.QuestCriterion.Now))) continue;
 
                         await CloseSharedAsync(session, binding);
                     }
@@ -1873,6 +1980,26 @@ namespace Jondo.Unity.Server.Managers
             }
         }
 
+        /// <summary>A lineage has been chosen: the objectives bound as «lineage» in hand close.</summary>
+        public static async Task OnLineageChosenAsync(GameSession session)
+        {
+            using var context = SessionContext.Push(session);
+            var log = Log;
+            if (log == null || _book == null) return;
+            foreach (var run in new List<QuestRun>(log.Doing()))
+            {
+                var step = _book.Step(run.StepId);
+                if (step == null) continue;
+                foreach (var objective in step.Objectives)
+                {
+                    var binding = Bindings.Of(objective.Id);
+                    if (binding == null || binding.Kind != QuestBindingKind.Lineage) continue;
+                    if (run.Done.Contains(objective.Id) || !Revealed(step, objective, run)) continue;
+                    await CloseAsync(session, binding);
+                }
+            }
+        }
+
         /// <summary>
         /// Whether an «enter» or «walk» row is waiting for this map: its own map, or one of the maps
         /// it picks from that this character's draw made live («pick» with «maps»).
@@ -1902,7 +2029,16 @@ namespace Jondo.Unity.Server.Managers
                     && binding.ElementActions.GetValueOrDefault((mapId, elementId)).Read)
                     await UseDistinctElementAsync(session, binding, mapId, elementId);
             }
+            // An objective that only asks for the click is content with the document opened by it: the
+            // frescoes of 2557 and the museum's book of 1612 were shown and never counted.
+            if (ClickedByReading(Bindings.At(mapId, elementId), mapId, elementId))
+                await OnInteractiveUsedAsync(session, mapId, elementId, 0);
         }
+
+        /// <summary>Whether a quest waits for a plain click on an element that opens a document.</summary>
+        internal static bool ClickedByReading(IEnumerable<QuestBinding> bindings, long mapId, int elementId)
+            => bindings.Any(binding => binding.Kind == QuestBindingKind.Click
+                && !binding.ElementActions.GetValueOrDefault((mapId, elementId)).Read);
 
         private static IEnumerable<QuestBinding> ReadObjectivesReady()
         {
@@ -2048,10 +2184,18 @@ namespace Jondo.Unity.Server.Managers
                 if (objective.Id != objectiveId) continue;
                 if (!Revealed(step, objective, run)) return false;
                 if (!MapClearForReply(Bindings.Of(objectiveId), session.MapId, MobSpawnManager.HasGroups)) return false;
+                int reward = 0;
+                if (OsatopiaSeason.Enabled && questId == OsatopiaSeason.DailyQuest)
+                {
+                    reward = OsatopiaSeason.DailyReward();
+                    if (reward == 0 || session.MapId != objective.MapId ||
+                        session.State.OpenDialogueNpcId != objective.NpcId) return false;
+                }
                 if (objective.ItemId != 0 && !await HandOverAsync(session, objective)) return false;
                 if (objective.SoulMonster != 0 && !await HandOverSoulsAsync(session, objective)) return false;
                 if (!await UsedWithWhatItTakesAsync(session, objectiveId)) return false;
                 await TickAsync(session, questId, objectiveId);
+                if (reward != 0 && run.Finished) await OsatopiaSeason.GrantAsync(session, reward);
                 // Whoever the use brings out: the spirit the holy water calls up.
                 var used = Bindings.Of(objectiveId);
                 if (used != null && used.Kind == QuestBindingKind.Use && used.ShowsNpc != 0)
@@ -2152,8 +2296,11 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>
         /// A reply has been chosen in a conversation: an objective bound to it closes.
         /// </summary>
+        /// <param name="npcId">Who heard it. A goodbye is said to many: 7846 closed both 4298, of
+        /// Circé, and 4302, of Mac Givré on another map. Zero when nobody in particular did.</param>
         /// <returns>The objectives it closed, so a reply that also «completes» one of them still hands its gift.</returns>
-        public static async Task<List<int>> OnReplyChosenAsync(GameSession session, long reply, Func<bool>? canShare = null)
+        internal static async Task<List<int>> OnReplyChosenAsync(GameSession session, long reply, Func<bool>? canShare = null,
+            int npcId = 0, Handlers.SharedReply? shared = null)
         {
             using var context = SessionContext.Push(session);
             var closed = new List<int>();
@@ -2176,8 +2323,9 @@ namespace Jondo.Unity.Server.Managers
                     var binding = Bindings.Of(objective.Id);
                     if (binding == null || binding.Kind != QuestBindingKind.Reply) continue;
                     if (!binding.Replies.Contains((int)reply)) continue;
+                    if (npcId != 0 && binding.NpcId != 0 && binding.NpcId != npcId) continue;
                     bool done = canShare == null ? await CloseAsync(session, binding)
-                                                 : await CloseSharedAsync(session, binding, canShare);
+                                                 : await CloseSharedAsync(session, binding, canShare, shared);
                     if (done) closed.Add(objective.Id);
                 }
             }
@@ -2244,7 +2392,10 @@ namespace Jondo.Unity.Server.Managers
                     // After what comes before it: the cake made before the recipe is read does not
                     // count (Dofus pour les noobs warns of exactly that).
                     if (!Revealed(step, objective, run)) continue;
-                    if (!made.TryGetValue(objective.ItemId, out int count) || count < objective.ItemCount) continue;
+                    if (run.Done.Contains(objective.Id) || !made.TryGetValue(objective.ItemId, out int count) || count <= 0) continue;
+                    // Count bench output across batches. Materials already owned when the recipe
+                    // becomes available must not count towards this objective.
+                    if (!CountTowards(run, objective.Id, objective.ItemCount, count)) continue;
                     await TickAsync(session, run.QuestId, objective.Id);
                 }
             }
@@ -2252,7 +2403,9 @@ namespace Jondo.Unity.Server.Managers
 
         /// <summary>
         /// Closes the objectives in hand bound to others being done (QuestBindingKind.Objectives):
-        /// the tutorial's 19253, once 1629's five resources are gathered.
+        /// the tutorial's 19253, once 1629's five resources are gathered. Also those bound to a quest
+        /// that is done only once and was finished before they came up («Las cuatro voluntades», 2122,
+        /// taken after the riders' last quests): it will not finish again to close them.
         /// </summary>
         internal static async Task AfterObjectivesAsync(GameSession session)
         {
@@ -2273,11 +2426,20 @@ namespace Jondo.Unity.Server.Managers
                         QuestBindingKind.Beat when binding.VictoryQuest != 0 =>
                             log.Finished(binding.VictoryQuest) && binding.AfterObjectives.All(log.ObjectiveDone)
                             && (binding.Criterion.Length == 0 || ItemCriteria.Holds(binding.Criterion)),
+                        QuestBindingKind.Lineage => Lineages.OfBreed(SessionContext.State.Breed).Count == 0,
+                        QuestBindingKind.Quests => binding.Quests.Any(DoneForGood)
+                            && binding.AfterObjectives.All(before => run.Done.Contains(before) || log.ObjectiveDone(before))
+                            && (binding.Criterion.Length == 0 || ItemCriteria.Holds(binding.Criterion)),
                         _ => false,
                     };
-                    if (ready) await CloseAsync(session, binding);
+                    if (!ready) continue;
+                    if (binding.Kind == QuestBindingKind.Quests && binding.Gives.Count == 0)
+                        await TickAsync(session, run.QuestId, objective.Id);
+                    else await CloseAsync(session, binding);
                 }
             }
+
+            bool DoneForGood(int quest) => log.Finished(quest) && _book.Of(quest) is { Repeatable: false };
         }
 
         /// <summary>
@@ -2287,6 +2449,8 @@ namespace Jondo.Unity.Server.Managers
         /// </summary>
         private static async Task AfterQuestFinishedAsync(GameSession session, int finishedQuestId)
         {
+            if (finishedQuestId == 2501) await Handlers.Minawax.ClearAsync(session);
+            if (finishedQuestId == 2546) await FossilAmber.FinishAsync(session);
             using var context = SessionContext.Push(session);
             var log = Log;
             if (log == null || _book == null) return;
@@ -2301,7 +2465,10 @@ namespace Jondo.Unity.Server.Managers
                 if (run == null || run.Finished || run.Done.Contains(binding.ObjectiveId)) continue;
                 if (binding.Criterion.Length > 0 && !ItemCriteria.Holds(binding.Criterion)) continue;
                 if (binding.AfterObjectives.Any(before => !run.Done.Contains(before) && !log.ObjectiveDone(before))) continue;
-                await TickAsync(session, binding.QuestId, binding.ObjectiveId);
+                // A linked quest may earn a one-time parent reward in addition
+                // to its repeatable step reward (the Met'Hache prototype).
+                if (binding.Gives.Count != 0) await CloseAsync(session, binding);
+                else await TickAsync(session, binding.QuestId, binding.ObjectiveId);
             }
         }
 
@@ -2375,6 +2542,7 @@ namespace Jondo.Unity.Server.Managers
                     await session.SendAsync(new Game.TextInformationEvent(Game.TextInformationType.TextInformationMessage,
                         InfoMessages.ItemGained, ["1", item.ToString(CultureInfo.InvariantCulture)]));
             }
+            await InventoryMessages.WeighOwedAsync(session);
 
             foreach (int questId in tutorial.Quests)
                 await Achievements.AfterQuestAsync(session, questId);
@@ -2542,6 +2710,10 @@ namespace Jondo.Unity.Server.Managers
             var run = log.Start(questId, ignoreCriteria);
             if (run == null) return false;
             if (interview != 0) run.Seed = interview;
+            if (SkaleTraining.IsYear(questId))
+                run.Seed = SkaleTraining.Draw(QuestCriterion.OnParisClock(QuestLog.Clock()));
+            if (questId is >= 2103 and <= 2105)
+                run.Seed = DrawTiwabbit(run, session.State.CharacterLevel);
             // Catalogue 936: a retained Broken Heart selects Matt, otherwise Régisse.
             if (questId == 936) run.Seed = Equipment.HowMany(session, 12524) > 0 ? 1453 : 1451;
             if (questId == VulkaniaWager.Quest)
@@ -2704,9 +2876,8 @@ namespace Jondo.Unity.Server.Managers
         /// <remarks>
         /// A talk, a bring or an element pressed closes only what <see cref="Revealed"/> lets through,
         /// so the journal holds the rest back the same way: quest 894 listed all eleven
-        /// objectives of its step while only the first could be done. A fight or a pick-up is not held
-        /// to the step's order: monsters side by side are beaten in any order
-        /// (QuestWatcher.BehindOtherWork), and a gather or beat row only waits for its
+        /// objectives of its step while only the first could be done. Monsters side by side are beaten
+        /// in any order (QuestWatcher.BehindOtherWork), and a pick-up only waits for its row's
         /// afterObjectives. Those stay on screen while they can be won, or a step of three monsters
         /// would list one and tick the other two out of nowhere. If nothing outstanding would be
         /// left, the whole list goes out, as before.
@@ -2727,11 +2898,11 @@ namespace Jondo.Unity.Server.Managers
                     && binding.AfterObjectives.Any(before => !run.Done.Contains(before) && !doneElsewhere(before)))
                     return false;
 
-                if (objective.MonsterId != 0 && binding?.Lost != true)
+                if (objective.MonsterId != 0 && binding?.Lost != true || binding?.Kind == QuestBindingKind.Beat)
                     return !Handlers.QuestWatcher.BehindOtherWork(step, objective, run);
-                    
+
                 return binding != null
-                       && (binding.Kind == QuestBindingKind.Gather || binding.Kind == QuestBindingKind.Beat)
+                       && binding.Kind == QuestBindingKind.Gather
                        && binding.AfterObjectives.All(before => run.Done.Contains(before) || doneElsewhere(before));
             }
 
@@ -2828,6 +2999,7 @@ namespace Jondo.Unity.Server.Managers
         internal static async Task RedrawElementsAfterMarkAsync(GameSession session, int mark)
         {
             long mapId = SessionContext.State.MapId;
+            session.OwesMarks = true;
             if (mapId == 0 || SessionContext.State.IsInFight) return;
             var affected = Bindings.OnMap(mapId)
                 .Where(binding => binding.AfterElement == mark && ShouldSee(binding))
@@ -2841,7 +3013,7 @@ namespace Jondo.Unity.Server.Managers
         /// Puts the green mark over the NPCs of a map that have something to offer.
         /// </summary>
         /// <remarks>
-        /// Sent on arriving at a map and again whenever a quest starts, because the mark going out
+        /// The NPCs of the map's whole subarea. Sent on arriving and again whenever a quest starts, because the mark going out
         /// is the same message with an empty list — that is how the captures do it, and 235 of the
         /// 380 of them are exactly that.
         ///
@@ -2867,21 +3039,46 @@ namespace Jondo.Unity.Server.Managers
             var log = Log;
             if (log == null || _book == null || mapId == 0) return null;
 
-            var here = Npcs.OnMap(mapId);
-            // Only the ones that have something. The iom is an index, not a census: in the 145 real
-            // frames there is not one named actor with an empty list. Whoever stops having anything
-            // disappears from the index, and that is what removes his mark.
-            // With the quests under way that want something from each, as the captures carry them
-            // (f3). The question mark over the head is the actor list's, drawn as the map loads.
-            var marks = new List<(long Actor, IReadOnlyList<int> Offers, IReadOnlyList<int> InProgress)>(here.Count);
-            foreach (var npc in here)
+            // Every NPC of the subarea that has something, his map beside him: in the captures each list keeps to
+            // one subarea and leaves none of it out (Astrub's twelve maps, indoors too), and it comes on entering
+            // the subarea. With only the map underfoot in it, the client's world map showed no other mark, and
+            // the one it showed moved with the player. Whoever stops having anything disappears from the list,
+            // and that is what removes his mark: the captures never name one with nothing.
+            // With the quests under way that want something from each, as they carry them (f3).
+            int subArea = MapManager.GetMapInfo(mapId)?.SubAreaId ?? 0;
+            var maps = subArea == 0 ? [] : Npcs.MapsOfSubArea(subArea).Where(map => map != mapId);
+            var state = SessionContext.State;
+            try
             {
-                var offers = OfferedRightNowBy(npc.NpcId, mapId);
-                var waiting = InProgressWith(npc.NpcId, mapId);
-                if (offers.Count > 0 || waiting.Count > 0) marks.Add((npc.ContextualId, offers, waiting));
+                return QuestMessages.Marks(maps.Prepend(mapId).Select(map =>
+                {
+                    state.AskedOfMap = map;
+                    var marks = new List<(long Actor, IReadOnlyList<int> Offers, IReadOnlyList<int> InProgress)>();
+                    foreach (var npc in Npcs.OnMap(map))
+                    {
+                        var (offers, waiting) = MarksOver(npc, map);
+                        if (offers.Count > 0 || waiting.Count > 0) marks.Add((npc.ContextualId, offers, waiting));
+                    }
+                    return (map, (IEnumerable<(long, IReadOnlyList<int>, IReadOnlyList<int>)>)marks);
+                }));
             }
+            finally { state.AskedOfMap = 0; }
+        }
 
-            return QuestMessages.Marks(mapId, marks);
+        /// <summary>
+        /// The quests marked over an NPC's head: the ones he offers and the ones waiting on him. Somebody without a
+        /// figure has no head to mark, and the two captures of the tutorial send its voice with no quests both for a
+        /// new character, who has 2545 to take from it, and with 2545 under way. The client waits for the figure
+        /// before it puts a mark on, and a mark left waiting ends up over whoever comes next: the player.
+        /// </summary>
+        internal static (List<int> Offers, List<int> InProgress) MarksOver(Npcs.Spawn npc, long mapId)
+        {
+            if (npc.Bones == Npcs.NoFigure) return ([], []);
+            var state = SessionContext.State;
+            long asked = state.AskedOfMap;
+            state.AskedOfMap = mapId;
+            try { return (OfferedRightNowBy(npc.NpcId, mapId), InProgressWith(npc.NpcId, mapId)); }
+            finally { state.AskedOfMap = asked; }
         }
 
         /// <summary>
@@ -2899,60 +3096,21 @@ namespace Jondo.Unity.Server.Managers
             var offers = new List<int>();
             if (log == null) return offers;
 
-            // A further cylinder is offered even while the previous compensation stays in
-            // the completed journal; it is reopened only on accepting the exchange.
-            if (npcId == Almanax.Giver && mapId == AlmanaxTemple.Sanctuary
-                && log.Finished(Handlers.AlmanaxOfferingHandler.CompensationQuest)
-                && Handlers.AlmanaxOfferingHandler.CanRedeemCylinder())
-                offers.Add(Handlers.AlmanaxOfferingHandler.CompensationQuest);
+            // Ontoral's talk is his own (AlmanaxOfferingHandler), whatever else is written for him.
+            if (npcId == Almanax.Giver) return Handlers.AlmanaxOfferingHandler.OfferedNow();
 
-            HashSet<int>? reachable = ReachableNow(npcId, mapId, log);
             foreach (int questId in QuestsOfferedBy(npcId, mapId))
-            {
-                if (reachable != null && !reachable.Contains(questId)) continue;
                 if (!OfferedAlreadyToday(questId) && log.CanStart(questId, out _)) offers.Add(questId);
+
+            // And of those, the ones his talk leads to: the tutorial's Ganymed showed 2511's mark from the
+            // welcome on, though only his line after the first fight gives it.
+            if (offers.Count > 0 && NpcDialogues.For(npcId, mapId) is { } tree)
+            {
+                var handedOver = Handlers.DialogueResume.HandsOver(tree, npcId);
+                offers.RemoveAll(quest => !handedOver.Contains(quest));
             }
 
             return offers;
-        }
-
-        /// <summary>
-        /// The quests the NPC's conversation can hand over right now, following it from the line
-        /// it opens on for this character; null when it opens on the same line for everybody.
-        /// </summary>
-        /// <remarks>
-        /// A tree whose opening depends on the quests marked the NPC for every quest any of its
-        /// lines hands over: the tutorial's Ganymed showed 2511's mark from the welcome on, though
-        /// only his line after the first fight gives it.
-        /// </remarks>
-        private static HashSet<int>? ReachableNow(int npcId, long mapId, QuestLog log)
-        {
-            var tree = NpcDialogues.For(npcId, mapId);
-            if (tree == null || tree.Openings.Count == 0) return null;
-
-            var start = tree.OpeningFor(SessionContext.State.Breed, log.Active, log.Finished,
-                (quest, step) => log.Run(quest)?.StepId == step,
-                (quest, objective) => log.ObjectiveDone(objective),
-                quest => log.CanStart(quest, out _),
-                item => Equipment.HowMany(SessionContext.Current, item) > 0,
-                criterion => PlayerCriteria.Met(criterion, SessionContext.State.MapId),
-                SessionContext.State.CellId,
-                element => SessionContext.State.ElementsUsed.Contains(element));
-            var found = new HashSet<int>();
-            var seen = new HashSet<long>();
-            var queue = new Queue<Jondo.Unity.World.Content.DialogueLine>();
-            if (start != null) queue.Enqueue(start);
-            while (queue.Count > 0)
-            {
-                var line = queue.Dequeue();
-                if (!seen.Add(line.Message)) continue;
-                foreach (var choice in line.Choices)
-                {
-                    found.UnionWith(choice.QuestsItStarts());
-                    if (!choice.Ends && tree.Line(choice.Next) is { } next) queue.Enqueue(next);
-                }
-            }
-            return found;
         }
 
         /// <summary>
@@ -2961,7 +3119,8 @@ namespace Jondo.Unity.Server.Managers
         /// the same one be taken again the moment it was handed in.
         /// </summary>
         private static bool OfferedAlreadyToday(int questId)
-            => QuestLog.IsShellHunt(questId) ? VulkaniaShells.TicketCoolingDown(SessionContext.Current)
+            => OsatopiaSeason.Enabled && questId == OsatopiaSeason.DailyQuest ? OsatopiaSeason.DailyReward() == 0
+                : QuestLog.IsShellHunt(questId) ? VulkaniaShells.TicketCoolingDown(SessionContext.Current)
                 : Almanax.IsOffering(questId) && Almanax.OfferedToday(SessionContext.State.AchievementTallies, questId);
 
         /// <summary>Whether this character may take that quest now: not in hand, allowed, and not an offering already made today.</summary>
@@ -2999,9 +3158,7 @@ namespace Jondo.Unity.Server.Managers
                 {
                     if (run.Done.Contains(objective.Id)) continue;
 
-                    if (objective.NpcId == npcId
-                        && (objective.MapId == 0 || objective.MapId == mapId || !StandsOn(npcId, objective.MapId))
-                        && Revealed(step, objective, run))
+                    if (objective.NpcId == npcId && ClosesWith(npcId, mapId, objective) && Revealed(step, objective, run))
                     {
                         wants = true;
                         break;
@@ -3034,6 +3191,25 @@ namespace Jondo.Unity.Server.Managers
             }
 
             return doing;
+        }
+
+        /// <summary>
+        /// Whether an objective that names an NPC is done with him here, by the rules of
+        /// <see cref="CompleteNpcObjectiveAsync"/>: the row that gives it an order or a reply may name somebody
+        /// else or another map, and the reply that does it may be written for only one of the maps he stands on.
+        /// </summary>
+        private static bool ClosesWith(int npcId, long mapId, QuestObjective objective)
+        {
+            var row = Bindings.Of(objective.Id) is { Kind: QuestBindingKind.Order or QuestBindingKind.Reply } written ? written : null;
+            if (row != null && (row.NpcId != 0 && row.NpcId != npcId || row.MapId != 0 && row.MapId != mapId)) return false;
+            // The map our own row gives it, before the catalogue's.
+            bool onItsMap = row?.MapId == mapId || objective.MapId == 0 || objective.MapId == mapId || !StandsOn(npcId, objective.MapId);
+            if (!NpcDialogues.AnyHasReplyFor(npcId, objective.Id)) return onItsMap;
+
+            // The reply decides where. The catalogue's map may be one where he only stands for another moment of
+            // the story: Martalo's objectives of «Vigilante bajo vigilancia» (2133) name the map 2135 brings him to.
+            return NpcDialogues.For(npcId, mapId) is { } tree && tree.HasReplyFor(objective.Id)
+                && (onItsMap || tree.MapId == mapId || !Npcs.OnMap(objective.MapId).Any(other => other.NpcId == npcId));
         }
 
         /// <summary>
@@ -3248,6 +3424,8 @@ namespace Jondo.Unity.Server.Managers
             if (move.Nothing) return;
 
             await AfterMoveAsync(session, questId, move);
+            if (move.TickedObjective == objectiveId)
+                await TiredItems.ObjectiveDoneAsync(session, questId, objectiveId, log.ObjectiveDone);
 
             if (move.TickedObjective == objectiveId && KwismasOrders.IsOrder(questId)
                 && Book?.Objective(objectiveId)?.MonsterId > 0)
@@ -3448,6 +3626,17 @@ namespace Jondo.Unity.Server.Managers
             }
 
             if (levelled) await Achievements.AfterLevelAsync(session);
+        }
+
+        internal static async Task RepeatMarketCircuitAsync(GameSession session)
+        {
+            if (Log?.Run(2109) is not { Finished: false } run || !run.Done.Contains(15674)) return;
+            run.Done.RemoveWhere(id => id >= 15675 && id <= 15680);
+            // The six second-pass markets own the nine marks numbered 11 to 19.
+            if (SessionContext.State.ElementsUsed.RemoveWhere(e => e >= -2109019 && e <= -2109011) > 0)
+                DatabaseManager.ForgetElements(SessionContext.State.CharacterId, -2109019, -2109011);
+            Save(2109, run);
+            await SendJournalAsync(session);
         }
 
         internal static async Task AbandonAttemptAsync(GameSession session, int questId)

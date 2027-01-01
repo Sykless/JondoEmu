@@ -185,15 +185,91 @@ namespace Jondo.Unity.Server.Managers
                         picked.Add(candidate);
                         count += candidate.Members.Count;
                     }
-                    if (count != teamSize * 2) continue;
-
-                    var split = Split(picked, teamSize);
+                    var split = count == teamSize * 2 ? Split(picked, teamSize) : null;
+                    if (split == null && teamSize is 2 or 3 && units.Count > picked.Count)
+                    {
+                        // Three pairs fill six places but cannot make two teams of three.
+                        // Retry from the oldest player, keeping parties whole. Bound work
+                        // under the queue lock and retain the original greedy fast path.
+                        var options = candidates.Where(u => u.Members.Count <= teamSize && Compatible(anchor, u, window))
+                                                .Take(24).ToArray();
+                        picked.RemoveRange(1, picked.Count - 1);
+                        int attempts = 256;
+                        bool Complete(int index, int left)
+                        {
+                            if (left == 0) return (split = Split(picked, teamSize)) != null;
+                            for (int j = index; j < options.Length; j++)
+                            {
+                                if (--attempts < 0) return false;
+                                var option = options[j];
+                                if (option.Members.Count > left || !picked.All(p => Compatible(p, option, window))) continue;
+                                picked.Add(option);
+                                if (Complete(j + 1, left - option.Members.Count)) return true;
+                                picked.RemoveAt(picked.Count - 1);
+                            }
+                            return false;
+                        }
+                        if (!Complete(0, teamSize * 2 - anchor.Members.Count)) continue;
+                    }
                     if (split == null) continue;
                     foreach (var unit in picked) units.Remove(unit);
                     matched = picked;
                     return split;
                 }
                 return null;
+            }
+        }
+
+        /// <summary>The units with somebody of <paramref name="whom"/> in them, longest wait first: their members and how long.</summary>
+        internal static List<(IReadOnlyList<Waiting> Members, TimeSpan Waited)> WaitingWith(int mode, Func<long, bool> whom)
+        {
+            lock (_gate)
+                return _byMode.TryGetValue(mode, out var units)
+                    ? units.Where(u => u.Members.Any(m => whom(m.CharacterId))).OrderBy(u => u.Since).ThenBy(u => u.Sequence)
+                           .Select(u => ((IReadOnlyList<Waiting>)u.Members.ToArray(), Clock() - u.Since)).ToList()
+                    : new();
+        }
+
+        /// <summary>
+        /// A match for whoever of <paramref name="whom"/> has waited <paramref name="patience"/>, with who there is
+        /// to meet in the queue and, in the places left, fighters of the server's own: <paramref name="fighter"/>
+        /// makes one of a level. <paramref name="matched"/> holds the units that were in the queue.
+        /// </summary>
+        internal static (List<long> Blue, List<long> Red)? TryFill(int mode, int teamSize, TimeSpan patience, Func<long, bool> whom,
+                                                                    Func<int, long> fighter, out IReadOnlyList<Unit> matched)
+        {
+            matched = Array.Empty<Unit>();
+            lock (_gate)
+            {
+                if (teamSize <= 0 || !_byMode.TryGetValue(mode, out var units)) return null;
+                var now = Clock();
+                var anchor = units.Where(u => u.Members.Count <= teamSize && now - u.Since >= patience && u.Members.Any(m => whom(m.CharacterId)))
+                                  .OrderBy(u => u.Since).ThenBy(u => u.Sequence).FirstOrDefault();
+                if (anchor == null) return null;
+
+                var picked = new List<Unit> { anchor };
+                foreach (var other in units.Where(u => u != anchor).OrderBy(u => u.Since).ThenBy(u => u.Sequence))
+                    if (picked.Sum(u => u.Members.Count) + other.Members.Count <= teamSize * 2
+                        && picked.All(p => Compatible(p, other, RatingWindow(now - anchor.Since)))) picked.Add(other);
+
+                int level = (int)Math.Round(anchor.Members.Average(m => m.Profile.Level));
+                while (true)
+                {
+                    // Three pairs make no two teams of three: one of them goes on waiting.
+                    int missing = teamSize * 2 - picked.Sum(u => u.Members.Count);
+                    var places = Enumerable.Range(1, missing).Select(i => new Unit { Sequence = long.MaxValue - missing + i, Since = now }).ToList();
+                    for (int i = 0; i < missing; i++)
+                        places[i].Members.Add(new Waiting { CharacterId = -1 - i, Mode = mode, Profile = new(level, (int)anchor.Rating, false) });
+                    if (Split(picked.Concat(places).ToList(), teamSize) is { } split)
+                    {
+                        foreach (var unit in picked) units.Remove(unit);
+                        matched = picked;
+                        List<long> Named(List<long> side) => side.Select(id => id < 0 ? fighter(level) : id).ToList();
+                        return (Named(split.Blue), Named(split.Red));
+                    }
+                    if (picked.Count == 1) return null;
+                    picked.RemoveAt(picked.Count - 1);
+                }
             }
         }
 

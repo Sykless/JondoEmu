@@ -16,6 +16,17 @@ namespace Jondo.Unity.Tests.Economy
     [Collection("forgemagic")]
     public class ForgemagicTests
     {
+        [Fact]
+        public void Listing_removes_only_the_pool_and_keeps_signatures()
+        {
+            const string original = "[[118,7,0,0],[-1,950,0,0],[988,0,0,0,\"Test\"]]";
+            string listing = Forgemagic.ListedEffects(original);
+            Assert.Equal("[[118,7,0,0],[988,0,0,0,\"Test\"]]", listing);
+            Assert.Equal(9.5, Forgemagic.PoolOf(Equipment.ParseEffects(original)));
+            Assert.Equal(listing, Forgemagic.ListedEffects(listing));
+            Assert.Equal("[[118,-10]]", Forgemagic.ListedEffects("[[118,-10]]"));
+        }
+
         private const int Strength = 118, Vitality = 125, FireResistance = 430, StrengthMalus = 157;
         private const int AP = 111, MP = 128, Range = 117, WeaponDamage = 96;
 
@@ -42,6 +53,32 @@ namespace Jondo.Unity.Tests.Economy
 
         /// <summary>Item 8229 of the captured session: 16 to 20 strength and 16 to 20 vitality.</summary>
         private static Forgemagic.Template Boots => Template((Strength, 16, 20), (Vitality, 16, 20));
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void An_unrelated_over_roll_only_pays_its_excess_before_the_pool(bool partial)
+        {
+            Weights();
+            var before = new[] { E(Strength, 21), E(Vitality, 10), E(Forgemagic.PoolEffect, 400) };
+            var result = Forgemagic.Resolve(Boots, before, new Forgemagic.Rune(1, Vitality, 15),
+                partial ? Forgemagic.Outcome.Partial : Forgemagic.Outcome.Failure,
+                new Forgemagic.Odds(0, 0, 1), new Scripted(0.9));
+            Assert.Equal(20, result.Effects.Single(e => e.Effect == Strength).Value);
+            Assert.Equal(partial ? 25 : 10, result.Effects.Single(e => e.Effect == Vitality).Value);
+            Assert.Equal(2, result.Pool, 6);
+        }
+
+        [Fact]
+        public void Losing_an_exotic_point_adds_its_change_to_the_existing_pool()
+        {
+            Weights();
+            var before = new[] { E(FireResistance, 1), E(Strength, 10), E(Forgemagic.PoolEffect, 400) };
+            var result = Forgemagic.Resolve(Boots, before, new Forgemagic.Rune(1, Strength, 3),
+                Forgemagic.Outcome.Failure, new Forgemagic.Odds(0, 0, 1), new Scripted(0.9));
+            Assert.DoesNotContain(result.Effects, e => e.Effect == FireResistance);
+            Assert.Equal(6, result.Pool, 6);
+        }
 
         /// <summary>A Random that answers what the test says, then 0.5 and 0.</summary>
         private sealed class Scripted : Random
@@ -92,6 +129,38 @@ namespace Jondo.Unity.Tests.Economy
         /// +10 up to 100 or more, and a +1 from 99 to 100 is all but hopeless.
         /// </summary>
         [Fact]
+        public void Best_natural_weight_uses_the_lightest_penalty_and_the_largest_bonus()
+        {
+            Weights();
+            const int agility = 119;
+            Forgemagic.Declare(agility, 1);
+            // 924: 21-25 vitality, 21-25 agility, -10 to -1 strength.
+            var boots = Template((Vitality, 21, 25), (agility, 21, 25), (StrengthMalus, 1, 10));
+            Assert.Equal(29.5, Forgemagic.MaxWeightOf(boots), 6);
+            var best = new[] { E(Vitality, 25), E(agility, 25), E(StrengthMalus, 1) };
+            var weaker = new[] { E(Vitality, 25), E(agility, 25), E(StrengthMalus, 10) };
+            var rune = new Forgemagic.Rune(1519, Strength, 1);
+            var full = Forgemagic.OddsOf(boots, best, rune);
+            var low = Forgemagic.OddsOf(boots, weaker, rune);
+            Assert.Equal(Forgemagic.PerfectClean, full.Clean, 6);
+            Assert.Equal(Forgemagic.PerfectFailure, full.Failure, 6);
+            Assert.True(low.Clean > full.Clean);
+            Assert.True(low.Failure < full.Failure);
+        }
+
+        [Fact]
+        public void Variable_penalties_do_not_flatten_a_positive_natural_budget()
+        {
+            Weights();
+            // The strongest penalty would incorrectly make the denominator negative.
+            var boots = Template((Vitality, 20, 20), (StrengthMalus, 1, 10));
+            Assert.Equal(3.5, Forgemagic.MaxWeightOf(boots), 6);
+            Assert.Equal(1.5, Forgemagic.MaxWeightOf(Template((Vitality, 20, 20), (StrengthMalus, 5, 5))), 6);
+            Assert.Equal(Forgemagic.WeakClean,
+                Forgemagic.Base(boots, new[] { E(Vitality, 20), E(StrengthMalus, 10) }).Clean, 6);
+        }
+
+        [Fact]
         public void A_rune_fades_past_its_reach()
         {
             Weights();
@@ -113,6 +182,16 @@ namespace Jondo.Unity.Tests.Economy
         }
 
         [Fact]
+        public void First_exotic_summon_has_one_percent_critical_without_bypassing_the_cap()
+        {
+            Weights();
+            Forgemagic.Declare(182, 30, useDice: false);
+            var rune = new Forgemagic.Rune(7442, 182, 1);
+            Assert.Equal(0.01, Forgemagic.OddsOf(Boots, new[] { E(Strength, 18) }, rune).Clean, 6);
+            Assert.Equal(0, Forgemagic.OddsOf(Boots, new[] { E(AP, 1) }, rune).Clean);
+        }
+
+        [Fact]
         public void An_exo_ap_is_one_percent_and_only_one_of_the_three()
         {
             Weights();
@@ -126,6 +205,35 @@ namespace Jondo.Unity.Tests.Economy
 
             var twice = Forgemagic.OddsOf(Boots, new List<Effect> { E(AP, 1) }, new Forgemagic.Rune(1, AP, 1));
             Assert.Equal(0, twice.Clean);
+        }
+
+        [Fact]
+        public void Exotic_and_over_lines_share_the_101_budget_after_natural_rolls()
+        {
+            Weights();
+            var mp = new Forgemagic.Rune(1, MP, 1);
+            Assert.True(Forgemagic.OddsOf(Boots, new[] { E(Strength, 31) }, mp).Clean > 0);
+            Assert.Equal(0, Forgemagic.OddsOf(Boots, new[] { E(Strength, 32) }, mp).Clean);
+            Assert.Equal(0, Forgemagic.OddsOf(Boots, new[] { E(Strength, 31), E(Vitality, 21) }, mp).Clean);
+            Assert.Equal(0, Forgemagic.OddsOf(Boots, new[] { E(Strength, 16), E(Strength, 16) }, mp).Clean);
+            var stat = new Forgemagic.Rune(1, Strength, 1);
+            var full = new[] { E(MP, 1), E(Strength, 31), E(Forgemagic.PoolEffect, 500) };
+#if JONDO_MODERN_PROTOCOL
+            Assert.Equal(new Forgemagic.Odds(0, 0, 1), Forgemagic.OddsOf(Boots, full, stat));
+            Assert.Equal(Forgemagic.Outcome.Failure, Forgemagic.Apply(Boots, full, stat, new Scripted(0)).Outcome);
+#else
+            var odds = Forgemagic.OddsOf(Boots, full, stat);
+            Assert.Equal(0, odds.Clean);
+            Assert.True(odds.Partial > 0);
+            var paid = Forgemagic.Apply(Boots, full, stat, new Scripted(0));
+            Assert.Equal(Forgemagic.Outcome.Partial, paid.Outcome);
+            Assert.DoesNotContain(paid.Effects, e => e.Effect == MP);
+            Assert.Equal(32, paid.Effects.Single(e => e.Effect == Strength).Value);
+            Assert.Equal(94, Forgemagic.PoolOf(paid.Effects));
+#endif
+            var partial = Forgemagic.Apply(Boots, new[] { E(MP, 1), E(Strength, 31) }, stat, new Scripted(0));
+            Assert.Equal(Forgemagic.Outcome.Partial, partial.Outcome);
+            Assert.DoesNotContain(partial.Effects, e => e.Effect == MP);
         }
 
         [Fact]
@@ -207,6 +315,23 @@ namespace Jondo.Unity.Tests.Economy
             double lost = result.Lost.Sum(l => l.Value * Forgemagic.WeightOf(l.Key));
             Assert.True(lost >= 3 - 1e-9, $"lost {lost}");
             Assert.Equal(lost - 3, result.Pool, 6);
+        }
+
+        [Theory]
+        [InlineData(5, 1, 4, 9.5)]
+        [InlineData(5, 3, 2, 8.5)]
+        [InlineData(1, 1, 0, 9)]
+        [InlineData(2, 3, 0, 7)]
+        public void Neutral_success_uses_the_malus_weight_only_while_negative(
+            int penalty, int points, int remaining, double expectedPool)
+        {
+            Weights();
+            var boots = Template((StrengthMalus, 1, 10));
+            var before = new[] { E(StrengthMalus, penalty), E(Forgemagic.PoolEffect, 1000) };
+            var result = Forgemagic.Resolve(boots, before, new Forgemagic.Rune(1, Strength, points),
+                Forgemagic.Outcome.Partial, new Forgemagic.Odds(0, 1, 0), new Scripted());
+            Assert.Equal(remaining, result.Effects.Where(e => e.Effect == StrengthMalus).Sum(e => (int)e.Value));
+            Assert.Equal(expectedPool, result.Pool, 6);
         }
 
         [Fact]

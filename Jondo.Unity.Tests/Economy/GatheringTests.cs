@@ -15,7 +15,7 @@ namespace Jondo.Unity.Tests.Economy
     [Collection("MapManager")]
     public class GatheringTests
     {
-        private const long Character = 8_810_100_090, Map = 30670857;
+        private const long Account = 8_810_000_091, Character = 8_810_100_090, Map = 30670857;
         private const int Element = 495388, ResourceItem = 312; // iron
 
         private static Resources.Resource LoadResource()
@@ -59,7 +59,7 @@ namespace Jondo.Unity.Tests.Economy
         {
             var resource = LoadResource();
             Forget();
-            await using var pipe = await ClientPipe.OpenAsync(8_810_000_091, Character, Map, "Gatherer");
+            await using var pipe = await ClientPipe.OpenAsync(Account, Character, Map, "Gatherer");
             pipe.Session.State.CellId = resource.Cell;
             SetXp(pipe, resource.JobId, Server.Managers.JobExperience.Floor(10)); // enough room for the daily XP bonus
             using var context = SessionContext.Push(pipe.Session);
@@ -147,6 +147,7 @@ namespace Jondo.Unity.Tests.Economy
                 await Started(a, r);
                 await State(b, r, ResourceState.Busy); // b stands on the map: it sees a at it
                 await Click(b); // already held; no gesture or credit
+                Assert.Equal(Element, (await b.NextEvent<InteractiveUseErrorEvent>()).ElementId);
                 Assert.Null(b.Session.State.Harvest);
                 a.Session.State.MapId++;
                 a.Session.State.MapId = Map;
@@ -155,6 +156,7 @@ namespace Jondo.Unity.Tests.Economy
                 await Started(b, r);
                 await State(a, r, ResourceState.Busy); // and a, back on the map, sees b at it
                 await Click(a); // old timer is still outstanding
+                Assert.Equal(Element, (await a.NextEvent<InteractiveUseErrorEvent>()).ElementId);
                 await b.NextEvent<InteractiveUseEndedEvent>();
                 var item = (await b.NextEvent<ObjectAddedEvent>()).Object.Item;
                 await b.NextEvent<InventoryWeightEvent>();
@@ -163,13 +165,83 @@ namespace Jondo.Unity.Tests.Economy
                 await State(b, r, ResourceState.Depleted);
                 await State(a, r, ResourceState.Depleted); // taken for a too
                 await Click(a); // still depleted
+                Assert.Equal(Element, (await a.NextEvent<InteractiveUseErrorEvent>()).ElementId);
                 await a.Quiet();
                 Assert.Empty(DatabaseManager.LoadInventory(Character));
-                Assert.Empty(DatabaseManager.LoadJobExperience(Character));
+                Assert.Empty(DatabaseManager.LoadJobExperience(Character, 1));
                 Assert.Equal(item.Quantity, Assert.Single(DatabaseManager.LoadInventory(other)).Quantity);
-                Assert.Equal(xp.JobXp, DatabaseManager.LoadJobExperience(other)[r.JobId]);
+                Assert.Equal(xp.JobXp, DatabaseManager.LoadJobExperience(other, 1)[r.JobId]);
             }
             finally { Forget(); Forget(other); }
+        }
+
+        /// <summary>
+        /// Two days and two hours whole: the tooltip's bonus is 50, the harvest pays half as much again in
+        /// experience and quantity, and the count starts again, across a reload of the resources too.
+        /// </summary>
+        [Fact]
+        public async Task A_resource_left_alone_gives_more_and_starts_again()
+        {
+            var r = LoadResource();
+            Forget();
+            ResourceAges.Restart(r.StateKey, DateTime.UtcNow.AddHours(-50.5));
+            Resources.Initialize();                                    // the age is kept in the database
+            Assert.Equal(50, Resources.AgeBonusOf(Map, Element));
+            await using var pipe = await ClientPipe.OpenAsync(Character, Character, Map);
+            pipe.Session.State.CellId = r.Cell;
+            long before = Server.Managers.JobExperience.Floor(10);
+            SetXp(pipe, r.JobId, before);
+            try
+            {
+                await Click(pipe);
+                await pipe.NextEvent<StatedElementUpdatedEvent>();
+                Assert.Equal(50, (await pipe.NextEvent<InteractiveElementUpdatedEvent>()).InteractiveElement!.AgeBonus);
+                await pipe.NextEvent<InteractiveUsedEvent>();
+                await pipe.NextEvent<InteractiveUseEndedEvent>();
+                await pipe.NextEvent<ObjectAddedEvent>();
+                await pipe.NextEvent<InventoryWeightEvent>();
+                Assert.True((await pipe.NextEvent<ObtainedItemEvent>()).Quantity >= 3);      // two at least, and half again
+                var xp = Assert.Single((await pipe.NextEvent<JobExperiencesUpdateEvent>()).Experiences);
+                Assert.Equal(before + GatheringHandler.ExperienceFor(r, 50), xp.JobXp);
+                await pipe.NextEvent<StatedElementUpdatedEvent>();
+                Assert.Null((await pipe.NextEvent<InteractiveElementUpdatedEvent>()).InteractiveElement!.AgeBonus);
+                Assert.Null(Resources.AgeBonusOf(Map, Element));                             // taken
+                Resources.Initialize();                                                      // back at once
+                Assert.Equal(0, Resources.AgeBonusOf(Map, Element));
+            }
+            finally { Forget(); }
+        }
+
+        [Theory]
+        [InlineData(0.9, 0)]
+        [InlineData(1, 1)]
+        [InlineData(39.5, 39)]
+        [InlineData(200, 200)]
+        [InlineData(5000, 200)]
+        [InlineData(-0.05, 0)]       // not back yet
+        public void The_bonus_grows_one_percent_an_hour_up_to_two_hundred(double hours, int percent)
+            => Assert.Equal(percent, ResourceAges.Percent(new DateTime(2026, 1, 1), new DateTime(2026, 1, 1).AddHours(hours)));
+
+        /// <summary>26 at 1 percent paid 27 in the capture of the fishing, and 34 at 3 percent, 35.</summary>
+        [Theory]
+        [InlineData(26, 0, 26)]
+        [InlineData(26, 1, 27)]
+        [InlineData(34, 3, 35)]
+        [InlineData(10, 200, 30)]
+        public void The_experience_grows_with_the_bonus(long experience, int percent, long expected)
+            => Assert.Equal(expected, ResourceAges.Experience(experience, percent));
+
+        /// <summary>What needs no profession has no bonus: the wells and the like come without it in the captures.</summary>
+        [Fact]
+        public void Only_a_profession_s_resources_have_it()
+        {
+            LoadResource();
+            foreach (long map in Interactives.MapIds)
+                foreach (var r in Resources.On(map).Where(r => r.JobId == WorkshopHandler.BaseJob))
+                {
+                    Assert.Null(Resources.AgeBonusOf(map, r.ElementId));
+                    return;
+                }
         }
 
         [Fact]
@@ -193,7 +265,7 @@ namespace Jondo.Unity.Tests.Economy
                 var xp = Assert.Single((await pipe.NextEvent<JobExperiencesUpdateEvent>()).Experiences);
                 Assert.True(xp.JobLevel >= 2);
                 Assert.Equal(xp.JobLevel, up.NewLevel);
-                Assert.Equal(xp.JobXp, DatabaseManager.LoadJobExperience(Character)[r.JobId]);
+                Assert.Equal(xp.JobXp, DatabaseManager.LoadJobExperience(Character, 1)[r.JobId]);
                 await State(pipe, r, ResourceState.Depleted);
             }
             finally { Forget(); }
@@ -248,10 +320,11 @@ namespace Jondo.Unity.Tests.Economy
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "DELETE FROM CharacterItems WHERE CharacterId = $id; " +
-                                  "DELETE FROM CharacterJobs WHERE CharacterId = $id; " +
+                                  "DELETE FROM AccountJobs WHERE AccountId IN ($id, $account); " +
                                   "DELETE FROM CharacterQuests WHERE CharacterId = $id; " +
                                   "DELETE FROM CharacterElements WHERE CharacterId = $id;";
             command.Parameters.AddWithValue("$id", character);
+            command.Parameters.AddWithValue("$account", Account);   // what one case earned would make the next go up a level
             command.ExecuteNonQuery();
         }
 

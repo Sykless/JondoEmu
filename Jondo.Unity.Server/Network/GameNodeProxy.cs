@@ -163,6 +163,8 @@ namespace Jondo.Unity.Server.Network
 
                 if (await DispatchPacketAsync(session, payload, entryService, DispatchLegacyAsync) == GameEntryResult.Close)
                     return;
+                await InventoryMessages.WeighOwedAsync(session);
+                await QuestStateService.Live.MarkOwedAsync(session);
 
                 packetTurn.Dispose();
                 // With no account behind it, a frame is small: the 8 MB ceiling is for who plays.
@@ -174,8 +176,11 @@ namespace Jondo.Unity.Server.Network
 
             // Only requests without a typed handler (or without a decodable request frame)
             // reach compatibility routing. Called under the owning session's packet turn.
-            async Task DispatchLegacyAsync()
+            async Task DispatchLegacyAsync(Game.GameFrame? decodedFrame, string? decodeFailure)
             {
+                // Keep the client's own alias and UID: compatibility routing below rewrites
+                // payload into the canonical legacy profile before trying its raw handlers.
+                byte[] originalRequest = payload;
                 if (RawMessages.Available)
                 {
                     // Another version's client: the same request, in the letters these handlers read.
@@ -202,22 +207,9 @@ namespace Jondo.Unity.Server.Network
                 {
                     // The guild window closing. Nothing to answer.
                 }
-                // A guild's new name or emblem, with its potion.
-                else if (payloadStr == Op.Uri(Op.Jhv)) await GuildHandler.RenameAsync(stream, payload);
-                else if (payloadStr == Op.Uri(Op.Jhz)) await GuildHandler.ReEmblemAsync(stream, payload);
-                else if (payloadStr == Op.Uri("hom"))
-                {
-                    // The spouse's information, asked with the contact lists: nobody here is
-                    // married, and the real server answers nothing to a player who is not.
-                }
                 else if (payloadStr == Op.Uri("kon"))
                 {
                     // The window's own setting, sent as it opens. The real server answers nothing.
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jho)))
-                {
-                    // Leaving the guild.
-                    await Handlers.GuildHandler.LeaveAsync(stream, payload);
                 }
                 // The alliance: see Handlers.AllianceHandler.
                 else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Mdk)))
@@ -337,61 +329,12 @@ namespace Jondo.Unity.Server.Network
                 {
                     // Listening to the applications: nothing is answered in the capture.
                 }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlx)))
-                {
-                    // The applications tab. It goes before the jml on opening the window.
-                    await Handlers.GuildHandler.ApplicationsAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jml)))
-                {
-                    // The guild window's members.
-                    await Handlers.GuildHandler.MembersAsync(session, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlk)))
-                {
-                    // The guild window opens: the chest's tabs and the header. The window used to
-                    // come out black when the client sent jlk and jii and waited: it was waiting
-                    // for these, and for the jfp's jff as an answer.
-                    await Handlers.GuildHandler.OpenWindowAsync(stream);
-                }
                 else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jii)))
                 {
                     // A tab of the guild window: the real server never answers it (26 of 28
                     // captured, the other two answered by their neighbours). It was answered with
                     // the guild again, jgw first, and every tab printed "acabas de unirte".
                 }
-                // The guild window's tabs whose contents this server does not keep, answered empty
-                // as the captures of a new guild answer them (see Op.Jfv to Op.Hxm).
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jfv)))
-                    await Handlers.GuildHandler.EmptyTabAsync(stream, payload, Op.Jfs, 0);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jeu)))
-                    await Handlers.GuildHandler.MissionsAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jeq)))
-                    await Handlers.GuildHandler.RerollMissionAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jej)))
-                    await Handlers.GuildHandler.InterestAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jga)))
-                    await Handlers.GuildHandler.WeeklyRewardsAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jfy)))
-                    await Handlers.GuildHandler.CollectWeeklyRewardsAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jgr)))
-                    await Handlers.GuildHandler.MissionPreferencesAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjz)))
-                    await Handlers.GuildHallHandler.ChooseHallAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjw)))
-                    await Handlers.GuildHallHandler.ChooseThemeAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jha)))
-                    await Handlers.GuildHandler.WarnConnectionsAsync(true);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jhf)))
-                    await Handlers.GuildHandler.WarnConnectionsAsync(false);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jhp)))
-                    await Handlers.GuildHandler.ShowGuildAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jey)))
-                    await Handlers.GuildHandler.SaveTierAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jgg)))
-                    await Handlers.GuildHandler.SaveMissionPreferencesAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jfw)))
-                    await Handlers.GuildHandler.EmptyTabAsync(stream, payload, Op.Jfr, 0);
                 // The Raids tab and the raids' own requests (see GuildRaidHandler).
                 else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Hzc)))
                     await Handlers.GuildRaidHandler.ShowAsync(stream, payload);
@@ -441,109 +384,6 @@ namespace Jondo.Unity.Server.Network
                     await Handlers.GuildRaidHandler.InviteAsync(stream, payload);
                 else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Iag)))
                     await Handlers.GuildRaidHandler.InvitationAnswerAsync(stream, payload);
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jiy)))
-                {
-                    // The directory sheet or the contributions left, depending on the tab.
-                    await Handlers.GuildHandler.TabAsync(session, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jfp)))
-                {
-                    await Handlers.GuildHandler.WeekAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jcs)))
-                {
-                    await Handlers.GuildHandler.RanksAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jct)))
-                {
-                    await Handlers.GuildHandler.EditRankAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jck)))
-                {
-                    await Handlers.GuildHandler.SetRightsAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jcv)))
-                {
-                    await Handlers.GuildHandler.CreateRankAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jcn)))
-                {
-                    await Handlers.GuildHandler.DeleteRankAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jcu)))
-                {
-                    await Handlers.GuildHandler.UpdateRanksAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjd)))
-                {
-                    await Handlers.GuildHandler.SetMessageOfTheDayAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jik)))
-                {
-                    await Handlers.GuildHandler.SetBulletinAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjj)))
-                {
-                    await Handlers.GuildHandler.NoteAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jim)))
-                {
-                    await Handlers.GuildHandler.LogAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjm)))
-                {
-                    await Handlers.GuildHandler.SearchAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlt)))
-                {
-                    // Accepting or refusing an application.
-                    await Handlers.GuildHandler.AnswerApplicationAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jjn)))
-                {
-                    // Inviting somebody to the guild.
-                    await Handlers.GuildHandler.InviteFromClientAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jgv)))
-                {
-                    // A member's rank, from the members window.
-                    await Handlers.GuildHandler.AssignRankAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlv)))
-                {
-                    // Withdrawing one's own application.
-                    await Handlers.GuildHandler.WithdrawApplicationAsync(stream);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlw)))
-                {
-                    // Applying to a guild from the directory.
-                    await Handlers.GuildHandler.ApplyFromClientAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jmo)))
-                {
-                    // Rewriting one's own application.
-                    await Handlers.GuildHandler.RewriteApplicationAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jlu)))
-                {
-                    // One's own pending application, on opening the directory.
-                    await Handlers.GuildHandler.OwnApplicationAsync(stream);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jki)))
-                {
-                    // Opening the guild shop.
-                    await Handlers.GuildHandler.OpenShopAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jkw)))
-                {
-                    // Buying an oracle.
-                    await Handlers.GuildHandler.BuyOracleAsync(stream, payload);
-                }
-                else if (isAuthenticated && payloadStr.Contains(Op.Uri(Op.Jky)))
-                {
-                    // Activarlo.
-                    await Handlers.GuildHandler.ActivateOracleAsync(stream, payload);
-                }
                 else
                 {
                     // Known client notifications that need no answer (UI logs, almanax requests,
@@ -560,6 +400,7 @@ namespace Jondo.Unity.Server.Network
                     }
                     else
                     {
+                        RecordUnmatchedCompatibilityRequest(session, originalRequest, decodedFrame, decodeFailure);
                         UnknownPackets.RecordFrame(payload, UnknownPackets.Kind.Unhandled);
 
                         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -585,21 +426,64 @@ namespace Jondo.Unity.Server.Network
             }
         }
 
-        internal static async Task<GameEntryResult> DispatchPacketAsync(GameSession session, byte[] payload,
-            GameEntryService entryService, Func<Task> dispatchLegacy)
+        internal static void RecordUnmatchedCompatibilityRequest(GameSession session, byte[] originalRequest,
+            Action<RejectedRequest>? diagnostic = null)
         {
-            if (await BakNativePacket.TryHandleAsync(session, payload))
-                return GameEntryResult.Handled;
-            var frame = DecodeRequest(session, payload);
+            try
+            {
+                var frame = DecodeRequest(session, originalRequest, out string? failure);
+                RecordUnmatchedCompatibilityRequest(session, originalRequest, frame, failure, diagnostic);
+            }
+            catch { /* Observability must not disconnect the owning client. */ }
+        }
+
+        private static void RecordUnmatchedCompatibilityRequest(GameSession session, byte[] originalRequest,
+            Game.GameFrame? frame, string? decodeFailure, Action<RejectedRequest>? diagnostic = null)
+        {
+            try
+            {
+                var rejection = RequestDiagnostics.Describe(session, originalRequest, frame, decodeFailure ?? "missing_handler");
+                if (diagnostic != null) diagnostic(rejection);
+                else RequestDiagnostics.Record(rejection, originalRequest);
+            }
+            catch { /* Observability must not disconnect the owning client. */ }
+        }
+
+        internal static Task<GameEntryResult> DispatchPacketAsync(GameSession session, byte[] payload,
+            GameEntryService entryService, Func<Task> dispatchLegacy, Action<RejectedRequest>? diagnostic = null)
+            => DispatchPacketAsync(session, payload, entryService, (_, _) => dispatchLegacy(), diagnostic);
+
+        private static async Task<GameEntryResult> DispatchPacketAsync(GameSession session, byte[] payload,
+            GameEntryService entryService, Func<Game.GameFrame?, string?, Task> dispatchLegacy,
+            Action<RejectedRequest>? diagnostic = null)
+        {
+            var frame = DecodeRequest(session, payload, out string? decodeFailure);
             var result = await DispatchTypedAsync(session, frame, entryService);
             if (result != GameEntryResult.Unhandled) return result;
-            if (!UsesLegacyRouting && !RawMessages.Available)
+            // Only the reviewed dictionary may bridge a modern request to raw handlers.
+            // Missing aliases, malformed frames and absent UIDs still reach diagnostics.
+            bool rawAllowed = UsesLegacyRouting;
+            if (!rawAllowed && RawMessages.Available && (frame != null || decodeFailure == "missing_mapping"))
             {
+                try { rawAllowed = RawMessages.Request(payload) != null; }
+                catch (Exception ex) when (ex is InvalidProtocolBufferException or InvalidDataException or ArgumentException) { }
+            }
+            if (!rawAllowed)
+            {
+                var rejection = RequestDiagnostics.Describe(session, payload, frame, decodeFailure ?? "missing_handler");
+                try
+                {
+                    if (diagnostic != null) diagnostic(rejection);
+                    else RequestDiagnostics.Record(rejection, payload);
+                }
+                catch { /* Diagnostics cannot terminate a player's connection. */ }
                 if (frame?.Content is Game.GameRequest request)
                     Program.LogDebug($"[Game Node][ERROR] Unhandled typed request: {request.GetType().Name} (UID: {frame.Uid})");
                 return result;
             }
-            await dispatchLegacy();
+            // Reuse the semantic decode for diagnostics; malformed packets must not be
+            // decoded and reported a second time after compatibility routing rejects them.
+            await dispatchLegacy(frame, decodeFailure);
             return GameEntryResult.Handled;
         }
 
@@ -638,42 +522,41 @@ namespace Jondo.Unity.Server.Network
 
         private static async Task CloseDialogAsync(GameSession session)
         {
-            using var actor = SessionContext.Push(session);
-            if (session.State.TravelWindow != null) { await ZaapTravelHandler.CloseAsync(session); return; }
-            if (await ReadingItemHandler.CloseAsync(session)) return;
-            if (await TaxCollectorHandler.CloseExchangeAsync(session) || await PrismHandler.CloseCrystalWindowAsync(session)
-                || await CommissionHandler.CloseAsync() || await TradeHandler.CloseAsync() || await NpcBarterHandler.CloseAsync(session)) return;
-            if (session.State.Marketplace != null) await MarketplaceHandler.CloseAsync(session);
-            else if (WorkshopHandler.IsOpen) await WorkshopHandler.CloseAsync(session);
-            else if (BankHandler.IsOpenFor(session)) await BankHandler.CloseAsync(session);
-            else if (await HouseHandler.CloseDialogAsync(session) || await EstateAgencyHandler.CloseAsync(session)) return;
-            else if (StorageHandler.CurrentFor(session) != null) await StorageHandler.CloseAsync(session);
-            else if (session.State.IsChestOpen) await ChestHandler.CloseAsync(session);
-            else if (NpcHandler.IsShopOpen) await NpcHandler.CloseShopAsync(session);
-            else if (NpcHandler.IsDialogueOpen) await NpcHandler.CloseAsync(session);
-            else if (!await TaxCollectorHandler.CloseTalkAsync(session))
-                await ZaapTravelHandler.CloseAsync(session); // No window: repeated leave uses the teleporter close reason.
+            if (await OpenWindows.CloseFrontAsync(session)) return;
+            // No window here: repeated leave uses the teleporter close reason. The client may still hold a
+            // conversation we no longer know of, and only the conversation's own reason lets it go; with none
+            // up nothing in the client listens to it (its frame is the only one that reads reason 1).
+            await ZaapTravelHandler.CloseAsync(session);
+            await session.SendAsync(new Game.DialogLeaveEvent(Game.DialogType.DialogDialog));
         }
 
         /// <summary>Best-effort semantic decoding; only the August profile has a raw fallback.</summary>
         internal static Game.GameFrame? DecodeRequest(GameSession session, byte[] payload)
+            => DecodeRequest(session, payload, out _);
+
+        private static Game.GameFrame? DecodeRequest(GameSession session, byte[] payload, out string? failure)
         {
+            failure = null;
             try
             {
                 var frame = session.Decode(payload);
-                if (frame.Content is not Game.GameRequest || frame.Uid is null) return null;
+                if (frame.Content is not Game.GameRequest || frame.Uid is null)
+                {
+                    failure = frame.Uid is null ? "missing_uid" : "not_a_request";
+                    return null;
+                }
                 return frame;
             }
-            catch (Game.GameConversionException) when (
-                NetworkEnvelope.GetMessageTypeUrl(payload) is { } typeUrl
-                && typeUrl.StartsWith(ConnectionProtocol.UriPrefix, StringComparison.Ordinal)
-                && GameBindings.StableName(typeUrl[ConnectionProtocol.UriPrefix.Length..]) is null)
+            catch (Exception ex) when (ex is InvalidProtocolBufferException or Game.GameConversionException
+                && Jondo.Unity.Protocol.Wire.Envelope.Read(payload) is { Found: true } envelope
+                && GameBindings.StableName(envelope.Opcode) is null)
             {
-                // Missing semantic mappings are expected during migration; raw routing owns diagnostics.
+                failure = "missing_mapping";
                 return null;
             }
             catch (Exception ex) when (ex is InvalidProtocolBufferException or Game.GameConversionException)
             {
+                failure = "decode_failed";
                 Program.LogDebug($"[Game Node] Typed request decode unavailable: {ex.Message}");
                 return null;
             }
@@ -684,12 +567,14 @@ namespace Jondo.Unity.Server.Network
             GameEntryService entryService, CharacteristicsHandler? characteristics = null)
         {
             if (frame?.Content is not Game.GameRequest gameRequest || frame.Uid is null) return GameEntryResult.Unhandled;
+            if (Managers.EpicMode.Refuses(session, gameRequest)) return GameEntryResult.Handled;
             if (await WorkshopDispatch.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await BreedingDispatch.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await AppearanceDispatch.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await SocialDispatch.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await GuildDispatch.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await PresetHandler.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
+            if (await InventoryBoxHandler.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await LineageHandler.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await LadderHandler.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
             if (await LobbyHandler.TryHandleAsync(session, gameRequest, frame.Uid.Value)) return GameEntryResult.Handled;
@@ -713,11 +598,24 @@ namespace Jondo.Unity.Server.Network
                     or Game.MapInformationRequest or Game.FightPingsRequest or Game.PingRequest
                     or Game.ChatChannelSubscriptionRequest or Game.ReloginRequest:
                     return await entryService.HandleAsync(frame);
+#if !JONDO_MODERN_PROTOCOL
+                case Game.CharacterReplayRequest or Game.CharacterReplayWithRemodelRequest:
+                    return await entryService.HandleAsync(frame);
+#endif
                 case Game.CharacterCreationRequest create:
                     if (session.IsAuthenticated) await CharacterCreationHandler.CreateAsync(session, create);
                     break;
                 case Game.BakApiTokenRequest:
                     await ShopApiKeyHandler.ReplyAsync(session);
+                    break;
+                case Game.KamaExchangeBuffersRequest:
+                    await BakNativePacket.SendBuffersAsync(session);
+                    break;
+                case Game.KamaExchangeCollectRequest:
+                    await BakNativePacket.CollectAsync(session);
+                    break;
+                case Game.KamaExchangeOrderRequest order:
+                    await BakNativePacket.HandleAsync(session, order);
                     break;
                 case Game.TokenValidationRequest:
                     // The launcher token the client sends behind kvc on every login. The session
@@ -751,6 +649,11 @@ namespace Jondo.Unity.Server.Network
                 case Game.ObjectDeleteRequest destroy:
                     if (GameEntryDispatch.IsAllowed(session, destroy)) await DestroyItemHandler.DestroyAsync(session, destroy);
                     break;
+#if !JONDO_MODERN_PROTOCOL
+                case Game.ObjectDropRequest drop:
+                    if (GameEntryDispatch.IsAllowed(session, drop)) await GroundItemHandler.DropAsync(session, drop);
+                    break;
+#endif
                 case Game.ObjectSetPositionRequest position:
                     if (GameEntryDispatch.IsAllowed(session, position)) await EquipmentHandler.MoveAsync(session, position);
                     break;
@@ -765,6 +668,9 @@ namespace Jondo.Unity.Server.Network
                     break;
                 case Game.ShortcutBarClearRequest clear:
                     if (GameEntryDispatch.IsAllowed(session, clear)) await ItemBarHandler.ClearAsync(session, clear);
+                    break;
+                case Game.ForgettableSpellActionRequest choose when Managers.OsatopiaDeck.Active:
+                    if (GameEntryDispatch.IsAllowed(session, choose)) await Managers.OsatopiaDeck.Request(session, choose);
                     break;
                 case Game.SpellVariantActivationRequest variant:
                     if (GameEntryDispatch.IsAllowed(session, variant)) await SpellHandler.HandleVariantAsync(session, variant);
@@ -897,7 +803,10 @@ namespace Jondo.Unity.Server.Network
                     if (GameEntryDispatch.IsAllowed(session, transfer)) await BulkTransferAsync(session, transfer);
                     break;
                 case Game.ExchangeObjectMoveRequest move:
-                    if (GameEntryDispatch.IsAllowed(session, move)) await MoveInExchangeAsync(session, move);
+                    if (!GameEntryDispatch.IsAllowed(session, move)) break;
+                    await MoveInExchangeAsync(session, move);
+                    // The 3.8 client frees a workshop slot and waits for this before it fills it again.
+                    await session.SendIfCarriedAsync(new Game.ExchangeObjectMoveResponse(move.ObjectUid > 0 && move.Quantity != 0), frame.Uid.Value);
                     break;
                 case Game.ExchangeObjectsMoveRequest stacks:
                     if (GameEntryDispatch.IsAllowed(session, stacks)) await MoveStacksAsync(session, stacks);
@@ -948,9 +857,10 @@ namespace Jondo.Unity.Server.Network
                 case Game.QuestStartRequest start:
                     if (GameEntryDispatch.IsAllowed(session, start)) await QuestHandler.StartFromDocumentAsync(session, start);
                     break;
+                // Whatever is open: the choice is kept for the window that opens next.
                 case Game.InventorySourceSelectionRequest inventory when UsesLegacyRouting ||
-                    (inventory.Context == Game.InventorySourceContext.Craft && session.State.Workshop != null):
-                    if (GameEntryDispatch.IsAllowed(session, inventory)) await WorkshopHandler.InventoryAsync(session);
+                    inventory.Context is Game.InventorySourceContext.Craft or Game.InventorySourceContext.BidHouse:
+                    if (GameEntryDispatch.IsAllowed(session, inventory)) await WorkshopHandler.SourcesAsync(session, inventory);
                     break;
                 case Game.JobCrafterDirectoryListRequest directory:
                     if (GameEntryDispatch.IsAllowed(session, directory)) await ArtisanHandler.ListAsync(session, directory.JobId);
@@ -960,6 +870,15 @@ namespace Jondo.Unity.Server.Network
                     break;
                 case Game.GuideModQuitRequest quit:
                     if (GameEntryDispatch.IsAllowed(session, quit)) await Managers.Quests.LeaveTutorialAsync(session);
+                    break;
+                case Game.SpouseJoinRequest:
+                    await SpouseMessages.JoinAsync(session);
+                    break;
+                case Game.SpouseFollowRequest followSpouse:
+                    await SpouseMessages.FollowAsync(session, followSpouse.Enabled);
+                    break;
+                case Game.SpouseInformationRequest:
+                    await SpouseMessages.SendAsync(session);
                     break;
                 case Game.FriendListRequest:
                     await FriendsHandler.SendMutualAsync(session);
@@ -1001,7 +920,7 @@ namespace Jondo.Unity.Server.Network
                         await GuildHandler.WeeklyResetAsync(session, frame.Uid.Value);
                     break;
                 case Game.MapMovementRequest or Game.MapMovementCancelRequest
-                    or Game.MapMovementConfirmRequest or Game.MapChangeRequest:
+                    or Game.MapMovementConfirmRequest or Game.MapChangeRequest or Game.MapChangeOrientationRequest:
                     await MovementDispatch.TryHandleAsync(session, frame, entryService.OnMapChange);
                     break;
                 case Game.InfiniteDreamTeleportRequest dreamTeleport:

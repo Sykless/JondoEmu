@@ -47,6 +47,63 @@ namespace Jondo.Unity.Tests.World
             Dreams.OlvidarTodo();
         }
 
+        [Theory]
+        [InlineData(3, true, false, false)]
+        [InlineData(4, false, false, false)]
+        [InlineData(4, true, false, true)]
+        [InlineData(5, false, false, false)]
+        [InlineData(5, true, false, true)]
+        [InlineData(5, false, true, true)]
+        public void Reversed_rogue_requires_a_late_hard_room_or_the_final(int band, bool hard, bool final, bool allowed)
+        {
+            var trial = DreamTrials.BySeed("REVERSED")! with
+            {
+                Enemies = System.Array.Empty<int>(),
+                RareEnemies = System.Array.Empty<int>()
+            };
+            var enemy = DreamTrials.DrawEnemy(trial, band, final, new System.Random(1), hard);
+            Assert.Equal(allowed ? trial.LateEnemies.Single() : 0, enemy);
+        }
+
+#if !JONDO_MODERN_PROTOCOL
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(4, true)]
+        public void Reversed_traumas_are_less_common_than_each_regular_variant(int band, bool hard)
+        {
+            var trial = DreamTrials.BySeed("REVERSED")!;
+            var dice = new System.Random(3636);
+            var counts = Enumerable.Range(0, 46000)
+                .Select(_ => DreamTrials.DrawEnemy(trial, band, false, dice, hard))
+                .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+            int leastCommon = trial.Enemies.Min(id => counts[id]);
+            Assert.InRange(counts[8229], 1, leastCommon - 1);
+            if (hard) Assert.InRange(counts[8228], 1, leastCommon - 1);
+            else Assert.False(counts.ContainsKey(8228));
+        }
+#endif
+
+        private sealed class FirstChoice : System.Random
+        {
+            public override int Next(int maxValue) => 0;
+        }
+
+        [Fact]
+        public void Reversed_limits_the_Feca_to_one_across_the_whole_final_fight()
+        {
+            var trial = DreamTrials.BySeed("REVERSED")!;
+            var dice = new FirstChoice();
+            Assert.Equal(8229, DreamTrials.DrawEnemy(trial, 1, false, dice));
+            Assert.Contains(DreamTrials.DrawEnemy(trial, 1, false, dice, fecaDrawn: true), trial.Enemies);
+            var first = Dreams.FinalWave(1, dice, trial);
+            Assert.Equal(4, first.Count);
+            Assert.Single(first, m => m.Monstruo == 8229);
+            var later = Dreams.FinalWave(9, dice, trial, fecaDrawn: true);
+            Assert.Equal(8, later.Count);
+            Assert.DoesNotContain(later, m => m.Monstruo == 8229);
+            Assert.Single(Dreams.FinalWave(9, dice, trial), m => m.Monstruo == 8229);
+        }
+
         [Fact]
         public void Reversed_rooms_hold_the_adventurers_scraps()
         {
@@ -57,6 +114,7 @@ namespace Jondo.Unity.Tests.World
             var allowed = trial.Enemies.Concat(trial.RareEnemies).Concat(trial.LateEnemies).ToHashSet();
 
             var members = dream.Salas.SelectMany(s => s.Miembros).ToList();
+            Assert.All(dream.Salas, room => Assert.True(room.Miembros.Count(m => m.Monstruo == 8229) <= 1));
             if (members.Count == 0) return;   // no world groups in this base
             Assert.All(members, m => Assert.Contains(m.Monstruo, allowed));
             Assert.All(Dreams.FinalWave(1, new System.Random(1), trial), m => Assert.Contains(m.Monstruo, allowed));
@@ -180,6 +238,51 @@ namespace Jondo.Unity.Tests.World
                     var layout = FightSpellLayout.ForFight(1, 200, who);
                     Assert.False(layout.WithWeapon);
                     Assert.Equal(player.GrantedSpells.Select(g => g.Spell).OrderBy(s => s), layout.Spells.Select(s => s.Spell).OrderBy(s => s));
+                }
+            }
+            finally
+            {
+                Active.TryRemove(fight.FightId, out _);
+            }
+        }
+
+        [Fact]
+        public async Task AnimationConfirmationDoesNotPickADofousseHero()
+        {
+            const long who = 9_100_000_041, map = 191105026;
+            Interactives.Initialize();
+            var player = new Fighter { Id = who, Name = "Hero", TeamId = 0, CellId = 200, Level = 200,
+                MaxHP = 1000, CurrentHP = 1000, MaxAP = 6, CurrentAP = 6 };
+            if (TravelData.ChoiceOf(95) == null || !FightHandler.Incarnate(player, 8350, 200)) return;
+            await using var pipe = await ClientPipe.OpenAsync(who, who, map, "Hero");
+            var fight = new FightInstance(who, map);
+            fight.AddPlayer(player);
+            fight.AddMonster(new Fighter { Id = -1, TeamId = 1, CellId = 400, MaxHP = 4000,
+                CurrentHP = 4000, IsMonster = true, MonsterId = 31, Level = 100 });
+            Active[fight.FightId] = fight;
+            pipe.Session.State.FightId = fight.FightId;
+            try
+            {
+                fight.StartFight();
+                Assert.Equal(who, fight.CurrentFighter!.Id);
+                using (SessionContext.Push(pipe.Session))
+                {
+                    await FightHandler.ProposeChoiceAsync(fight, player, 95);
+                    var menu = await NextMenuAsync(pipe);
+                    Assert.Equal(95, menu.SelectionId);
+                    await FightHandler.ConfirmAsync(pipe.ToClient);
+                    await FightHandler.ConfirmAsync(pipe.ToClient);
+                    Assert.True(FightHandler.WaitsForChoice(who));
+                    Assert.True(fight.TurnAwaitingConfirmation);
+                    var entry = new GameEntryService(pipe.Session, new GameEntryBackend());
+#if JONDO_MODERN_PROTOCOL
+                    await pipe.DispatchAsync(new Game.ChoiceSelectedByIdRequest(menu.SelectionId, [menu.Choices[3].Id]), entry);
+#else
+                    await pipe.DispatchAsync(new Game.ChoiceSelectedRequest(3), entry);
+#endif
+                    Assert.False(FightHandler.WaitsForChoice(who));
+                    Assert.False(fight.TurnAwaitingConfirmation);
+                    Assert.Contains(32360, player.Buffs.Actitudes);
                 }
             }
             finally

@@ -16,8 +16,48 @@ namespace Jondo.Unity.Tests.World
     /// </summary>
     public class MonsterAggressionTests
     {
+        [Fact]
+        public void Leaving_and_returning_to_the_same_group_starts_a_fresh_raid_delay()
+        {
+            var watches = new MonsterAggression.RaidWatches();
+            var first = watches.Begin(1, 200, -4);
+            Assert.Null(watches.Begin(1, 200, -4));
+            watches.Leave(1);
+            var second = watches.Begin(1, 200, -4);
+            Assert.False(watches.Current(1, first));
+            watches.End(1, first);
+            Assert.True(watches.Current(1, second));
+            var moved = watches.Begin(1, 201, -4);
+            Assert.False(watches.Current(1, second));
+            Assert.True(watches.Current(1, moved));
+            var closer = watches.Begin(1, 201, -5);
+            Assert.False(watches.Current(1, moved));
+            watches.End(1, closer);
+            Assert.False(watches.Current(1, closer));
+        }
+
         private const int Madrepeora = 8324, Rokoncha = 8365, Willorque = 8252, Tofu = 494;
         private const int Here = 300;
+
+        [Fact]
+        public void Open_world_uses_map_capability_and_exposure_cannot_transfer()
+        {
+            Assert.True(MonsterAggression.Applies(160003));
+            Assert.False(MonsterAggression.Applies(0));
+            Assert.True(MonsterAggression.SameExposure(-4, 300, -4, 300));
+            Assert.False(MonsterAggression.SameExposure(-4, 300, -3, 300));
+            Assert.False(MonsterAggression.SameExposure(-4, 300, -4, 301));
+        }
+
+        [Fact]
+        public void Ordinary_group_checks_player_inventory_instead_of_raid_light()
+        {
+            var group = GroupOf(CellAt(1), (3403, 200));
+            var absent = PlayerCriteria.ResolverFor(108003331, _ => 0);
+            var held = PlayerCriteria.ResolverFor(108003331, id => id == 9910 ? 1 : 0);
+            Assert.Same(group, MonsterAggression.Nearest(new[] { group }, absent, 100, Here)?.Group);
+            Assert.Null(MonsterAggression.Nearest(new[] { group }, held, 100, Here));
+        }
 
         private static Group GroupOf(int cell, params (int Template, int Level)[] members) => new()
         {

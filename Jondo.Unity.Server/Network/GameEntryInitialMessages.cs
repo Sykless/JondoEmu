@@ -23,7 +23,8 @@ internal sealed class GameEntryInitialMessages(
     Func<AlmanachCalendarDateEvent?> calendar,
     Func<TextInformationEvent?> previousConnection,
     AfterSelectionMessages afterSelection,
-    InitialPresentationMessages presentation)
+    InitialPresentationMessages presentation,
+    bool hasSpouse = false)
 {
     internal async Task<int> SendAsync(GameSession session)
     {
@@ -48,8 +49,8 @@ internal sealed class GameEntryInitialMessages(
 
         await SendAsync(inventory());
 #if !JONDO_MODERN_PROTOCOL
-        // Remap reports tag storage as not applicable to the November target.
-        await SendAsync(AfterSelectionMessages.Tags());
+        // From 3.8 on the boxes are the client's own: nothing about them travels.
+        await SendAsync(afterSelection.Tags(characterState));
 #endif
         // Capture all set messages before the first send: transport continuations cannot
         // change the later sets in this snapshot. There is no invented set-zero clear.
@@ -78,13 +79,13 @@ internal sealed class GameEntryInitialMessages(
         await SendAsync(new SequenceNumberEvent());
         await SendAsync(EntryInformationMessages.InitialWarning());
         if (previousConnection() is { } previous) await SendAsync(previous);
-        await SendAsync(AfterSelectionMessages.Spouse());
+        await SendAsync(new SpouseStatusEvent(hasSpouse));
         // The recording carried its owner's 763, 764, 766 and quest alteration 102.
         // This snapshot is the selected character's state, including an empty list.
         await SendAsync(alterations());
         // The captured limit was 100 for everyone. Keep Jondo's experience policy
         // and this character's persisted limit, including zero; the bonus is his, worn items included.
-        await SendAsync(ExperienceLimitHandler.Settings(experienceLimit, Managers.CombatExperience.BonusPercent(characterState)));
+        await SendAsync(ExperienceLimitHandler.Settings(experienceLimit, characterState));
         // A Beliade's lineages, which he follows and how far each has gone; nothing for the other classes.
         if (LineageHandler.Snapshot(characterState.CharacterId, characterState.Breed) is { } lineages) await SendAsync(lineages);
 
@@ -96,7 +97,7 @@ internal sealed class GameEntryInitialMessages(
         // The second room dispatch is the official server's too: every captured entry sends
         // this same jbf twice, once after selection and once here, after the pack list.
         await SendAsync(roomDispatch);
-        await SendAsync(afterSelection.Storage(session.AccountId));
+        await SendAsync(afterSelection.Storage(Managers.AccountOnServer.Of(session)));
 #if !JONDO_MODERN_PROTOCOL
         // The reviewed November report marks this configuration message as not applicable.
         await SendAsync(presentation.Configuration());

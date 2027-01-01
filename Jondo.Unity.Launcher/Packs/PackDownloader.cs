@@ -50,13 +50,19 @@ namespace Jondo.Unity.Launcher.Packs
 
         public PackDownloader(HttpClient http) => _http = http;
 
+        /// <summary>The game whose bundles they are, as the CDN names it.</summary>
+        public string Game { get; init; } = ManifestStore.Game;
+
         public int Concurrency { get; init; } = 4;
 
         public int Attempts { get; init; } = 5;
 
         public Func<int, TimeSpan> Backoff { get; init; } = attempt => TimeSpan.FromSeconds(Math.Min(30, 1 << attempt));
 
-        public TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(60);
+        public TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+        /// <summary>Told before each new try of a bundle, from whichever thread it was on.</summary>
+        public Action<Setup.DownloadRetry>? Retrying { get; init; }
 
         /// <summary>
         /// Downloads <paramref name="targets"/> into place under <paramref name="root"/>.
@@ -96,10 +102,17 @@ namespace Jondo.Unity.Launcher.Packs
             {
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(parts[i])!);
-                    handles[i] = File.OpenHandle(parts[i], FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
-                    if (RandomAccess.GetLength(handles[i]) != plan.Files[i].Size)
-                        RandomAccess.SetLength(handles[i], plan.Files[i].Size);
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(parts[i])!);
+                        handles[i] = File.OpenHandle(parts[i], FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+                        if (RandomAccess.GetLength(handles[i]) != plan.Files[i].Size)
+                            RandomAccess.SetLength(handles[i], plan.Files[i].Size);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        throw new PackException(PackError.DiskError, plan.Files[i].Name + ": " + ex.Message, ex);
+                    }
                 }
 
                 var pending = plan.Bundles.Where(b => !done.Contains(b.Hash)).ToList();
@@ -219,6 +232,7 @@ namespace Jondo.Unity.Launcher.Packs
                     if (attempt >= Attempts)
                         throw new PackException(PackError.DownloadFailed, "bundle " + job.Hash + ": " + ex.Message, ex);
                     Program.LogDebug($"[Packs] Bundle {job.Hash}, attempt {attempt} failed: {ex.Message}");
+                    Retrying?.Invoke(new Setup.DownloadRetry("bundle", attempt, Attempts, ex));
                     await Task.Delay(Backoff(attempt), cancel);
                 }
             }
@@ -241,7 +255,7 @@ namespace Jondo.Unity.Launcher.Packs
             using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             stall.CancelAfter(StallTimeout);
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, CytrusCdn.BundleUrl(ManifestStore.Game, job.Hash));
+            using var request = new HttpRequestMessage(HttpMethod.Get, CytrusCdn.BundleUrl(Game, job.Hash));
             request.Headers.Range = new RangeHeaderValue(job.RangeStart, job.RangeEnd - 1);
 
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token);
@@ -250,8 +264,9 @@ namespace Jondo.Unity.Launcher.Packs
                 int code = (int)response.StatusCode;
                 string what = "bundle " + job.Hash + ": HTTP " + code;
                 // A 404 or a 403 will not fix itself; timeouts, throttling and 5xx might.
-                if (code >= 500 || code == 408 || code == 429) throw new HttpRequestException(what);
-                throw new PackException(PackError.DownloadFailed, what);
+                var refusal = new HttpRequestException(what, null, response.StatusCode);
+                if (Setup.DownloadFailure.IsBusy(response.StatusCode)) throw refusal;
+                throw new PackException(PackError.DownloadFailed, what, refusal);
             }
 
             // 206 starts where we asked. A server that ignores ranges sends the whole bundle
@@ -366,7 +381,7 @@ namespace Jondo.Unity.Launcher.Packs
         }
 
         /// <summary>A chunk whose bytes are not the ones its hash names.</summary>
-        private sealed class CorruptChunkException : Exception
+        internal sealed class CorruptChunkException : Exception
         {
             public CorruptChunkException(string message) : base(message) { }
         }

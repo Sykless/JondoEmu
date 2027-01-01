@@ -7,20 +7,48 @@ namespace Jondo.Unity.Server
     /// <summary>Mutable game data owned by exactly one network session.</summary>
     public sealed class SessionState
     {
+        internal DateTime? KeyringRefreshAt { get; set; }
+
+        /// <summary>
+        /// The map a condition is asked as if standing on, while the marks of a whole subarea are judged from one of
+        /// its maps; 0 for the one he is on. The quest «only from this map» of an NPC next door is his all the same.
+        /// </summary>
+        internal long AskedOfMap { get; set; }
+
+        /// <summary>The map a condition is asked of: <see cref="AskedOfMap"/>, or the one he stands on.</summary>
+        internal long MapAsked => AskedOfMap != 0 ? AskedOfMap : MapId;
+
+        // The client repeats its saved preference on entering placement.
+        internal Protocol.Game.ChallengeBonus ChallengeReward { get; set; }
+
         // Player Identity
         public long CharacterId
         {
             get;
             set
             {
-                if (field != value) LeaveMap();
+                if (field != value)
+                {
+                    LeaveMap();
+                    ChallengeReward = Protocol.Game.ChallengeBonus.Experience;
+                }
                 field = value;
             }
         }
         public string CharacterName { get; set; } = "";
         public int CharacterLevel { get; set; } = 1;
+
+        /// <summary>
+        /// The levels of the other characters of his account on his server, by character: those above
+        /// him multiply his experience (<see cref="Managers.SecondaryCharacters"/>).
+        /// </summary>
+        public Dictionary<long, int> AccountLevels { get; set; } = new();
+
+        /// <summary>The character the «you are dead» window went to on this connection (EpicMode).</summary>
+        public long GameOverSentTo { get; set; }
         public int Breed { get; set; }
         public int Sex { get; set; }
+        internal long BallotinPartner { get; set; }
         public string Language { get; set; } = "es";
 
         /// <summary>The chat status the player picked (kus), as the client numbers it: 1 available on entering.</summary>
@@ -54,6 +82,7 @@ namespace Jondo.Unity.Server
         {
             System.Threading.Interlocked.Increment(ref _platePresenceRevision);
             CancelHarvest();
+            Handlers.OpenWindows.LeftBehind(this);
             TravelWindow = null;
             HouseDialog = null;
             Storage = null;
@@ -63,6 +92,10 @@ namespace Jondo.Unity.Server
             CloseDocument();
             TimedDoors.Clear();
         }
+        /// <summary>Closes the client is still waiting for, of windows forgotten with the map they were on.</summary>
+        internal List<Protocol.Game.GameEvent> ClosesOwed { get; } = new();
+        /// <summary>The map changed with something open: what is open is the old map's (<see cref="Handlers.OpenWindows"/>).</summary>
+        internal bool WindowsLeftBehind { get; set; }
         private long _platePresenceRevision;
         internal long PlatePresenceRevision => System.Threading.Interlocked.Read(ref _platePresenceRevision);
         public int CellId
@@ -130,6 +163,9 @@ namespace Jondo.Unity.Server
 
         /// <summary>Whether the client was last told he cannot run for his weight (the kur's CannotRun).</summary>
         public bool ToldOverloaded { get; set; }
+
+        /// <summary>Whether he has been told, in words, that he walks because of what he carries.</summary>
+        public bool KnowsWhyHeWalks { get; set; }
 
         /// <summary>
         /// This session came back into a fight that was already running, and the client has
@@ -348,6 +384,9 @@ namespace Jondo.Unity.Server
         /// <summary>Whether his client still waits for the board of the fight he watches.</summary>
         public bool SpectatorBoardPending { get; set; }
 
+        /// <summary>Whether his client was shown the end screen of the fight he watches.</summary>
+        public bool SpectatorSawTheEnd { get; set; }
+
         /// <summary>The house window this character has open -- a sale, a purchase, a code keypad -- if any.</summary>
         public Handlers.HouseHandler.Dialog? HouseDialog { get; set; }
 
@@ -362,6 +401,8 @@ namespace Jondo.Unity.Server
         /// to spend it once a destination is chosen, and which choice.
         /// </summary>
         public (long ItemUid, int ChoiceId)? ItemChoice { get; set; }
+        internal long MercenarySince { get; set; }
+        internal Managers.TravelData.Choice? MercenaryOffer { get; set; }
 
         /// <summary>
         /// A document is open -- a book of the bag, a notice on the map --, so the close button's kla
@@ -446,6 +487,13 @@ namespace Jondo.Unity.Server
         public Handlers.MarketplaceWindow? Marketplace { get; set; }
 
         /// <summary>
+        /// The storages to show beside the bag at a marketplace, a bench and a magus table, as the two
+        /// buttons of each were left (<see cref="Handlers.WorkshopStock"/>).
+        /// </summary>
+        internal System.Collections.Concurrent.ConcurrentDictionary<Handlers.WorkshopStock.Window,
+            IReadOnlyList<Jondo.Unity.Protocol.Game.ObjectStorage>> StoragesShown { get; } = new();
+
+        /// <summary>
         /// Which <see cref="Managers.MarketplaceListings.SalesVersion"/> the average prices this client
         /// last got (ivi) were reckoned at; -1 until it gets any.
         /// </summary>
@@ -502,6 +550,14 @@ namespace Jondo.Unity.Server
 
         /// <summary>Which sentence it is on right now.</summary>
         public long OpenDialogueMessage { get; set; }
+
+        /// <summary>
+        /// The objective left open that this talk went back for (<see cref="Managers.QuestHoles"/>), or zero.
+        /// </summary>
+        public int DialogueBehind { get; set; }
+
+        /// <summary>The companions this talk has moved on with this character.</summary>
+        internal Handlers.TalkFollowing TalkFollowing { get; set; } = new();
 
         /// <summary>
         /// The tax collector or prism being talked to, by its actor id, or zero. Its dialogue has

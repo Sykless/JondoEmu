@@ -5,6 +5,69 @@ server-owned catalogue, the native Shopi API adapter, a local purchase confirmat
 an account ogrine wallet and durable deliveries. The shop does not open a real-money
 checkout.
 
+## Jondo cosmetic selection for 3.6
+
+The 188 offers with keys starting with `jondo_cosmetic_` are a local selection.
+Their names, item IDs, icons and appearance types come from the 3.6.10.11 item
+templates, French client text and cosmetic registry. The DofusDB links identify
+the items. They do not document official sale dates or prices.
+
+| Appearance | Offers | Jondo Coins | Ogrines |
+|---|---:|---:|---:|
+| Petsmount | 103 | 599 | 6,000 |
+| Pet | 61 | 299 | 3,000 |
+| Shield | 24 | 199 | 2,000 |
+
+Mount prices follow Egnos, Loubar and Ulcerf. Pet prices follow Chienchien Roux
+and Pandauge. Shields use a lower local estimate. The local coin field is
+mutually exclusive with official euro prices. Each offer delivers one appearance.
+
+Keep category IDs within signed 16-bit range for the Unity 3.6 category request.
+The native image loader inserts a size before the first literal PNG extension.
+For 118 articles the Ankama item CDN provides sized images. The remaining 70
+use a 128 px DofusDB icon with the path extension encoded and a disposable
+query suffix so the client leaves the filename intact. JondoFix centers these
+icons at native size. The tile and carousel preserve the aspect ratio.
+
+Authenticated browsing reuses serialized public pages on the same catalogue
+snapshot. A reload replaces this cache. Timed catalogues, searches, balances,
+cart operations and purchases bypass it.
+
+## Jondo shop expansion for 3.6
+
+The 247 additional offers use the prefix `jondo_style_`. The 3.6 item database,
+cosmetics registry and French translations establish the available appearances.
+An item entry alone cannot establish that it was sold on a particular date.
+
+| Category | New offers | Ogrines | Pricing basis |
+|---|---:|---:|---|
+| Attitudes | 20 | 4,000–5,000 | Nine historical prices, eleven local estimates |
+| Mount harnesses | 99 | 3,000 | Dragodinde Neutro |
+| Wings | 32 | 4,000 | Feuilles d'automne |
+| Shoulder pieces | 93 | 2,000 | Épaulières du messager |
+| Class packs | 3 | 10,000 | Eight-item local selections using the lower class-pack tier |
+
+[DofusPourLesNoobs](https://www.dofuspourlesnoobs.com/attitudes.html) lists
+Écrire at 4,000 ogrines, Téméraire, Criminel, Richissime, Explosif and Intemporel
+at 4,500, and Balistique, Sylvestre and Transcendant at 5,000. These historical
+Grand Bazar references do not establish continuous availability in 3.6. Each
+scroll uses effect 10 and a distinct attitude ID. Jondo Coin prices are local.
+
+The [Pilote and Sufokien promotion](https://www.dofuspourlesnoobs.com/news/harnachements-pilotedd-et-sufokien-muldo-dans-les-ogrines)
+originally bundled these appearances with ogrine purchases. The individual
+offers here are local. Harnesses require a compatible mount. See also the
+[JeuxOnline guide](https://dofus.jeuxonline.info/article/13334/dragodindes)
+and [Unity harness overview](https://www.youtube.com/watch?v=wy2MYqf2-Q4).
+
+The class shelf includes the sixteen existing classic packs and three new
+selections for Pandawa, Enutrof and Forgelance. Each new pack delivers one
+hat, cape, shield, pet appearance, three harnesses and one attitude scroll.
+Individual items may also appear in a bundle. Preview images use the hat.
+
+The native menu requests categories once. Serve up to 100 by default and
+honor explicit page sizes. The archive category moved to 30401 to fit signed
+16-bit requests. Article IDs and historical prices stay unchanged.
+
 ## Prices and catalogue provenance
 
 The catalogue in `content/shop/catalogue.json` was reviewed against the public

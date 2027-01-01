@@ -23,6 +23,19 @@ public class GameVersionTests
     private static readonly GameVersion Stable = GameVersion.Stable, Experimental = GameVersion.Experimental;
 
     [Fact]
+    public void A_standalone_protocol_build_uses_its_existing_server_and_bundled_mods()
+    {
+        using var folder = new Folder();
+        folder.Write(UserDirectories.PortableProfileFile, "../Profil");
+        Assert.Equal(folder.Path, VersionSetup.LayoutOf(GameVersion.Compiled, folder.Path).Root);
+        Assert.True(VersionSetup.UsesBundledMods(GameVersion.Compiled, folder.Path));
+        var other = GameVersion.Compiled == Experimental ? Stable : Experimental;
+        Assert.NotEqual(folder.Path, VersionSetup.LayoutOf(other, folder.Path).Root);
+        folder.Write("JondoFix/JondoFix.dll", "matching portable build");
+        Assert.Null(VersionSetup.OwnModRoot(GameVersion.Compiled, folder.Path));
+    }
+
+    [Fact]
     public void Each_version_keeps_a_client_and_a_folder_of_its_own()
     {
         Assert.Equal("cliente", Stable.ClientPreference); // the key every launcher so far has written
@@ -269,7 +282,7 @@ public class GameVersionTests
     }
 
     /// <summary>A file over HTTP on this machine, and how many times it was asked for.</summary>
-    private sealed class OneFileServer : IDisposable
+    internal sealed class OneFileServer : IDisposable
     {
         private readonly System.Net.Sockets.TcpListener _listener = new(System.Net.IPAddress.Loopback, 0);
 

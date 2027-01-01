@@ -8,7 +8,7 @@ using Jondo.Unity.World.Maps;
 
 namespace Jondo.Unity.Server.Mods;
 
-internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld, IPartyWorld, IMovementWorld, IQuestWorld, ICompanionFightAutomation
+internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld, IPartyWorld, IMovementWorld, IHarvestWorld, IQuestWorld, ICompanionFightAutomation
 {
     public ICharacterSession? FindSelectedSession(long accountId) => ControlApi.InTheWorld(accountId);
 
@@ -51,6 +51,8 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
     {
         var session = (GameSession)master;
         using var context = SessionContext.Push(session);
+        // A harvest belongs to the one who leaves: it ends here, or the next one inherits it.
+        await GatheringHandler.StopAsync(session);
         DatabaseManager.SaveCurrentCharacter();
         await MapPresenceService.Live.RemoveAsync(session.Map, session.CharacterId, reloadMap ? session.Id : Guid.Empty);
     }
@@ -61,9 +63,16 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
         using var context = SessionContext.Push(session);
         var backend = new GameEntryBackend();
         long formerId = session.CharacterId;
-        var previousNpcs = reload ? Array.Empty<long>()
-            : Npcs.Of(session.MapId).Where(Npcs.VisibleNow).Select(npc => npc.ContextualId).ToArray();
-        if (!backend.SelectCharacter(session, characterId)) return false;
+        var previousActors = reload ? [] : JudgedActors(session.MapId);
+        // The selection drops the harvest under way, and the client stays on the map waiting for its end: it could
+        // no longer walk nor gather until it connected again.
+        var harvested = session.State.Harvest?.Resource;
+        await GatheringHandler.CancelAsync(session);
+        if (!backend.SelectCharacter(session, characterId))
+        {
+            if (harvested != null) await GatheringHandler.ShowReleasedAsync(session, harvested);
+            return false;
+        }
 
         var state = session.State;
         // Where the controller stood: use the target position supplied by the caller.
@@ -77,6 +86,7 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
 
         if (!reload) ZaapDiscoveries.Discover(characterId, position.MapId);
         await backend.SendInitialStateAsync(session, character);
+        if (harvested != null) await GatheringHandler.ShowReleasedAsync(session, harvested);
         await backend.AnnounceMapPresenceAsync(session, character);
         // The full map load is optional for a hero switch.
         if (reload) await backend.SendMapInitializationAsync(session, character);
@@ -90,12 +100,16 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
         {
             await Quests.SendSwitchedJournalAsync(session, formerId);
             await Quests.SendMarksAsync(session, position.MapId);
-            // A same-map snapshot adds actors but does not remove omitted NPCs. Remove the
-            // former character's now-hidden NPCs before drawing this character's own forms.
-            var currentNpcs = Npcs.Of(position.MapId).Where(Npcs.VisibleNow).Select(npc => npc.ContextualId).ToHashSet();
-            foreach (long id in previousNpcs.Where(id => !currentNpcs.Contains(id)))
+            // A same-map snapshot adds actors but does not remove omitted ones. Remove the former
+            // character's now-hidden NPCs and monster groups before drawing this character's own forms.
+            previousActors.ExceptWith(JudgedActors(position.MapId));
+            foreach (long id in previousActors)
                 await session.SendAsync(new ContextRemoveElementEvent(id));
             await MapInformationService.Live.RefreshActorsAsync(session, character);
+#if !JONDO_MODERN_PROTOCOL
+            // The snapshot takes away what lies on the ground, too.
+            await GroundItemHandler.ShowAsync(session);
+#endif
             await Achievements.SendListAsync(session);
         }
 
@@ -105,12 +119,23 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
         session.State.IsWardrobeDraftLoaded = false;
         if (!reload)
         {
+            // His attitudes too, before the collection as on entering: without them the client has none
+            // for the new character and answers even «sit» with its conditions not being met.
+            await Emotes.SendListAsync(session);
             await WardrobeStateService.Live.SendOwnedAsync(session);
             await session.SendAsync(SpellMessages.Live.Snapshot(session));
             await ShortcutBarMessages.Live.SendSpellAsync(session);
         }
         return true;
     }
+
+    /// <summary>The NPCs and the monster groups with a criterion that the character in session sees on a map.</summary>
+    private static HashSet<long> JudgedActors(long mapId)
+        => Npcs.Of(mapId).Where(Npcs.VisibleNow).Select(npc => npc.ContextualId)
+            .Concat(MobSpawnManager.GetMobsForMap(mapId)
+                .Where(group => !string.IsNullOrWhiteSpace(group.Criterion) && MobSpawnManager.SeenBy(group, mapId))
+                .Select(group => group.MobId))
+            .ToHashSet();
 
     public int? PartyOf(long characterId) => Parties.Of(characterId)?.Id;
     public bool IsInParty(long characterId) => Parties.IsInParty(characterId);
@@ -124,6 +149,24 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
     public Task SendPartyAsync(ICharacterSession session, int partyId)
         => PartyHandler.SendPartyAsync((GameSession)session, partyId);
 
+    public GroupPlace PlaceOf(long mapId)
+        => Merkasako.IsHavenBag(mapId) || Houses.IsInterior(mapId) ? GroupPlace.Private
+            : DungeonManager.IsRoom(mapId) || Expeditions.IsExpeditionRoom(mapId) || AnomalyPlaces.ByRoom(mapId) != null
+                || Dreams.IsDreamMap(mapId) || GuildRaidManager.IsRaidMap(mapId) ? GroupPlace.Together
+            : GroupPlace.Open;
+
+    public CharacterPosition WayOut(ICharacterSession character)
+    {
+        var at = character.Position;
+        var (map, cell) = (0L, 0);
+        if (Merkasako.IsHavenBag(at.MapId)) (map, cell) = HavenBagStore.EntryOf(character.CharacterId);
+        else if (Houses.TryGetWayBack(at.MapId, out var door)) (map, cell) = (door.MapId, door.Cell);
+        else return at;
+        // As MerkasakoHandler.LeaveAsync: with no way in kept, out to the starting point rather than locked in.
+        if (map == 0 || PlaceOf(map) == GroupPlace.Private) (map, cell) = (DatabaseManager.StartingMap, DatabaseManager.StartingCell);
+        return new(map, MapManager.GetNearestWalkableCell(map, cell), at.Orientation);
+    }
+
     public IReadOnlyCollection<int>? WalkableCells(long mapId)
         => MapManager.WalkableCells.GetValueOrDefault(mapId);
     public int CellDistance(int from, int to) => MapGeometry.Distance(from, to);
@@ -135,6 +178,7 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
         var position = follower.Position;
         var character = DatabaseManager.GetCharacterById(follower.CharacterId);
         if (character == null || follower.IsInFight || master.IsInFight) return;
+        FollowerWalks.Live.Forget(follower.CharacterId);
         try
         {
             await SessionRegistry.BroadcastToMapAsync(position.MapId,
@@ -145,13 +189,38 @@ internal sealed partial class CharacterWorld : ICharacterWorld, ICompanionWorld,
 
     public async Task RemoveActorAsync(long mapId, long characterId)
     {
+        FollowerWalks.Live.Forget(characterId);
         if (mapId <= 0) return;
         try { await MapPresenceService.Live.RemoveAsync(SessionRegistry.OnMap(mapId), characterId); }
         catch (Exception ex) { Program.LogDebug($"[Character world] {characterId} could not be taken off map {mapId}: {ex.Message}"); }
     }
 
-    public Task WalkFollowerAsync(ICharacterSession master, long characterId, IReadOnlyList<int> path)
-        => ((GameSession)master).Map.SendAsync(new GameMapMovementEvent(path, characterId, false));
+    public int FollowerCell(ICharacterSession follower)
+        => FollowerWalks.Live.Next(follower.CharacterId, follower.Position.MapId, follower.Position.CellId).Cell;
+
+    public TimeSpan FollowerArrivesIn(ICharacterSession follower)
+        => FollowerWalks.Live.ArrivesIn(follower.CharacterId, follower.Position.MapId, follower.Position.CellId);
+
+    public Task WalkFollowerAsync(ICharacterSession master, ICharacterSession follower, IReadOnlyList<int> path)
+    {
+        if (path.Count == 0) return Task.CompletedTask;
+        var position = follower.Position;
+        long id = follower.CharacterId;
+        var session = (GameSession)follower;
+        var gait = FollowerWalks.GaitOf(session, path.Count);
+        follower.Position = position with { CellId = path[^1] };
+        var going = FollowerWalks.Live.SetOffAsync(id, master.CharacterId, position.MapId, position.CellId, path, gait, async () =>
+        {
+            // Either may have gone while the follower was getting to where it sets off from.
+            if (follower.IsInFight || master.IsInFight || follower.Position.MapId != position.MapId || master.Position.MapId != position.MapId) return;
+            if (path.Count > 1) await ((GameSession)master).Map.SendAsync(new GameMapMovementEvent(path, id, false));
+            else await DrawFollowerAsync(master, follower);
+        });
+        if (going.IsCompleted) return going;
+        _ = going.ContinueWith(late => Program.LogDebug($"[Character world] {id} could not go on: {late.Exception?.GetBaseException().Message}"),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return Task.CompletedTask;
+    }
 
     public void DiscoverZaap(long characterId, long mapId) => ZaapDiscoveries.Discover(characterId, mapId);
 

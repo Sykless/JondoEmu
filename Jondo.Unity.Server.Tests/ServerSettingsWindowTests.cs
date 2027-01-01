@@ -19,7 +19,7 @@ public sealed class ServerSettingsWindowTests
         WithWindow(width, height, window =>
         {
             var cards = Find<SettingsCardsPanel>(window, "SettingsCards");
-            Assert.Equal(9, cards.Children.Count);
+            Assert.Equal(10, cards.Children.Count);
             // At full HD the cards fit; at 1280x720 the panel can scroll without overlap.
             bool fits = width > 1800;
             Assert.All(cards.Children, card =>
@@ -56,6 +56,7 @@ public sealed class ServerSettingsWindowTests
     [InlineData(Language.En)]
     [InlineData(Language.Fr)]
     [InlineData(Language.Pt)]
+    [InlineData(Language.Ru)]
     public void Bot_controls_edit_settings_and_follow_toggle(Language language)
     {
         var settings = new ServerSettings { SimulatedPlayers = false };
@@ -76,6 +77,33 @@ public sealed class ServerSettingsWindowTests
             Assert.True(saved!.SimulatedPlayers);
             Assert.Equal(25, saved.SimulatedPlayersMax);
             Assert.False(settings.SimulatedPlayers);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Temporis_switches_are_independent_and_survive_restart(bool seven, bool eight)
+    {
+        var settings = ServerSettings.Read("{}");
+        Assert.False(settings.EnableTemporisVII || settings.EnableTemporisVIII);
+        var view = new ServerSettingsView(Language.Fr, settings, settings, () => { });
+        var window = new Window { Content = view };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Find<ToggleSwitch>(window, "TemporisVII").IsChecked = seven;
+            Find<ToggleSwitch>(window, "TemporisVIII").IsChecked = eight;
+            ServerSettings? saved = null;
+            view.Editor.Save(value => saved = value.Copy());
+            var read = ServerSettings.Read(JsonSerializer.Serialize(saved));
+            Assert.Equal(seven, read.EnableTemporisVII);
+            Assert.Equal(eight, read.EnableTemporisVIII);
+            Assert.False(settings.EnableTemporisVII || settings.EnableTemporisVIII);
         }
         finally { window.Close(); }
     }

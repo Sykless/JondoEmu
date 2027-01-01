@@ -14,14 +14,23 @@ internal static class ChatChannelMessages
     // they start disabled but a client's explicit subscription can retain them.
     private static readonly ChatChannel[] Channels = Enum.GetValues<ChatChannel>();
     private static readonly ChatChannel[] Defaults = [ChatChannel.General, ChatChannel.Team, ChatChannel.Guild,
-        ChatChannel.Alliance, ChatChannel.Group, ChatChannel.Admin, ChatChannel.Private,
-        ChatChannel.Information, ChatChannel.Fight, ChatChannel.Arena, ChatChannel.Trade, ChatChannel.Recruitment,
+        ChatChannel.Alliance, ChatChannel.Group, ChatChannel.Admin, ChatChannel.Unknown9,
+        ChatChannel.Private, ChatChannel.Fight, ChatChannel.Arena, ChatChannel.Trade, ChatChannel.Recruitment,
         ChatChannel.Community];
+
+    /// <summary>
+    /// The channels nobody may use. The client leaves these, and only these, out of the menu of a chat tab
+    /// (ChatTab.OnMenuChannel skips whatever the event's second list carries) and out of what a tab shows, so
+    /// this is never the list of what the player has switched off: with it there, the general, group, team and
+    /// fight channels were missing from the menu for whoever had them off. The official server's second list is
+    /// the same whatever the first one says: these two, and the administrators' channel, which here stays in the menu.
+    /// </summary>
+    private static readonly ChatChannel[] Closed = [ChatChannel.Noob, ChatChannel.Unknown17];
 
     internal static ChatChannelsEnabledEvent Snapshot(SessionState state)
     {
         var active = state.ActiveChatChannels ?? Defaults;
-        return new(Channels.Where(active.Contains).ToArray(), Channels.Where(channel => !active.Contains(channel)).ToArray());
+        return new(Channels.Where(active.Contains).ToArray(), Closed);
     }
 
     /// <summary>

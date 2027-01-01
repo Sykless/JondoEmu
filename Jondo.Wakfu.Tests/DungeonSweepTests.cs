@@ -1,0 +1,229 @@
+using System.Text.Json;
+using Jondo.Wakfu.Protocol.Messages;
+using Jondo.Wakfu.Server;
+using Jondo.Wakfu.Server.Data;
+using Jondo.Wakfu.Server.Fights;
+using Jondo.Wakfu.Server.World;
+using static Jondo.Wakfu.Tests.SpellRunTests;
+
+namespace Jondo.Wakfu.Tests;
+
+/// <summary>Opt-in deployment diagnostics. A successful deployment is never a recorded dungeon clear.</summary>
+public sealed class DungeonSweepTests
+{
+    // Exercise native passives without starting the asynchronous player timeline.
+    private static void Open(Fight fight)
+    {
+        foreach (var member in fight.Fighters.ToArray())
+            foreach (var passive in member.Who.Passives)
+                if (member.Present) new SpellRun(fight, passive).Stand(member);
+        fight.Broadcast(FightEvent.FightStart);
+        fight.Broadcast(FightEvent.RoundStart);
+    }
+
+    [Fact]
+    public void The_Giant_Moon_cycles_at_all_ten_difficulties()
+    {
+        if (MapTests.Client is not { } folder) return;
+        var dungeon = Dungeon.All(folder)[47];
+        var kinds = Monster.All(folder);
+        var room = Assert.Single(new Dungeons(folder, new WorldMaps(folder), kinds, new WakfuSettings().ContentFolder)
+            .AreasOf(dungeon.World), area => area.Boss == 5114);
+        var origin = new Place(dungeon.World, 0, 0, 0);
+        var group = new MonsterGroup(-1, room, [new WorldMonster(-2, kinds[5114], 83, origin),
+            new WorldMonster(-3, kinds[5111], 80, origin), new WorldMonster(-4, kinds[5112], 80, origin)]);
+        var challengers = Challengers.From(folder);
+        for (int level = 1; level <= Stasis.Highest; level++)
+            MoonCycle(challengers, group, origin, Assert.IsType<DungeonRun>(DungeonRun.Into(dungeon, level, false)));
+    }
+
+    private static void MoonCycle(Challengers challengers, MonsterGroup group, Place origin, DungeonRun run)
+    {
+        var player = new Challenger(1, ActorKind.Player, 1, 80, origin) { Health = 5000, ActionPoints = 6 };
+        var fight = new Fight(1, new Arena(origin, null), [player], challengers.Of(group, run),
+            new HandClock(), _ => Task.CompletedTask) { Against = group, DungeonRun = run, Being = challengers.BeingIn, Lots = new Random(run.Level) };
+        var moon = fight.Fighters.Single(f => f.Who.Breed == 5114);
+        var pack = fight.Fighters.Where(f => f.Who.Breed is 5111 or 5112).ToArray();
+        var hero = fight.Fighters[0];
+        hero.Cell = new Cell(-3, 0, 0);
+        moon.Cell = new Cell(0, 0, 0);
+        pack[0].Cell = new Cell(4, 2, 0);
+        pack[1].Cell = new Cell(4, -2, 0);
+        Open(fight);
+        Assert.NotNull(moon.InState(6177));
+        Assert.All(pack, wolf => Assert.NotNull(wolf.InState(6176)));
+        Assert.Null(hero.InState(6176));
+
+        // Isolate the damage and destruction triggers from the turn order and the wolves' own spells.
+        var hit = Spell(Does(EffectKind.FireDamage, Enemy, 200));
+        int full = moon.WakfuPoints;
+        Assert.Equal(7, full);
+        for (int remaining = full - 1; remaining >= 0; remaining--)
+        {
+            hero.Rest();
+            hero.StartTurn();
+            Assert.True(fight.Cast(hero, hit, moon.Cell));
+            var fragment = Assert.Single(fight.Zones, z => z.Row.Id == 1448);
+            Assert.NotNull(fragment.Body.InState(6197));
+            Assert.True(fight.Cast(hero, hit, fragment.Cell), $"WP={moon.WakfuPoints} hero={hero.Cell} AP={hero.ActionPoints} fragment={fragment.Cell}");
+            Assert.DoesNotContain(fragment, fight.Zones);
+            Assert.Equal(remaining, moon.WakfuPoints);
+            if (remaining > 0) Assert.All(pack, wolf => Assert.NotNull(wolf.InState(6176)));
+        }
+        Assert.NotNull(moon.InState(6178));
+        Assert.All(pack, wolf => Assert.Null(wolf.InState(6176)));
+        for (int round = 0; round < full && moon.WakfuPoints < full; round++)
+        {
+            fight.Broadcast(FightEvent.RoundEnd);
+            fight.Broadcast(FightEvent.RoundStart);
+            fight.Raise(FightEvent.TurnStart, moon);
+        }
+        Assert.Equal(full, moon.WakfuPoints);
+        Assert.Null(moon.InState(6178));
+        Assert.All(pack, wolf => Assert.NotNull(wolf.InState(6176)));
+    }
+
+    [Theory]
+    [InlineData(2, 630, 10, 5, 0)]
+    [InlineData(5, 1953, 11, 6, 20)]
+    [InlineData(10, 6930, 13, 8, 30)]
+    public void Royal_Tofu_at_level_23_uses_the_long_dungeon_curve(int level, int health, int ap, int mp, int will)
+    {
+        if (MapTests.Client is not { } folder) return;
+        var dungeon = Dungeon.All(folder)[27];
+        var kinds = Monster.All(folder);
+        var dungeons = new Dungeons(folder, new WorldMaps(folder), kinds, new WakfuSettings().ContentFolder);
+        var room = Assert.Single(dungeons.AreasOf(dungeon.World), area => area.Boss == 1259);
+        var group = new MonsterGroup(-1, room, [new WorldMonster(-2, kinds[1259], 23, room.Field!.Value.Start)]);
+        var run = Assert.IsType<DungeonRun>(DungeonRun.Into(dungeon, level, dungeon.AlwaysCompetitive));
+        var boss = Assert.Single(Challengers.From(folder).Of(group, run));
+
+        var book = new SpellBook(folder);
+        var drain = Spell(Does(EffectAction.MovementPointsLoss, Enemy, 4) with { Marks = [(int)EffectMark.IgnoresWillpower] })
+            with { StateOf = book.State, EffectOf = book.Effect };
+        var player = new Challenger(1, ActorKind.Player, 1, 23, boss.Place) { Health = 100, ActionPoints = 6, MovementPoints = 5, Spells = [drain] };
+        var fight = new Fight(1, new Arena(new Place(1, 0, 0, 0), null), [player], [boss], new HandClock(), _ => Task.CompletedTask)
+            { Against = group, DungeonRun = run };
+        var target = fight.Fighters[1];
+        fight.Fighters[0].Cell = new Cell(0, 0, 0);
+        target.Cell = new Cell(2, 0, 0);
+        // All of it comes with the state of the client that it is in, and so it is seen once the fight has begun.
+        foreach (var passive in boss.Passives)
+            new SpellRun(fight, passive).Stand(target);
+        Assert.Equal(level, target.InState(Stasis.StateOf(dungeon.StasisProfile))?.Level);
+        Assert.Equal((health, ap, mp, will), (target.MostHealth, target.MostActionPoints, target.MostMovementPoints, target.Stat(FighterStat.Willpower)));
+        Assert.True(fight.Cast(fight.Fighters[0], drain, target.Cell));
+        Assert.Equal(1, target.InState(5227)?.Turns);   // the state gives the second turn as its own one ends
+        Assert.Equal(1, book.State(5227)!.Turns.Whole(1));
+        var hero = fight.Fighters[0];
+        Assert.True(fight.Cast(target, drain, hero.Cell));
+        Assert.Equal(1, hero.InState(5227)?.Turns);
+    }
+
+    [Fact]
+    public async Task Inspect_deployments_from_the_installed_maps()
+    {
+        if (Environment.GetEnvironmentVariable("JONDO_DUNGEON_REPORT") is not { Length: > 0 } file) return;
+        var folder = Assert.IsType<string>(MapTests.Client);
+        var maps = new WorldMaps(folder);
+        var kinds = Monster.All(folder);
+        var dungeons = new Dungeons(folder, maps, kinds, new WakfuSettings().ContentFolder);
+        var challengers = Challengers.From(folder);
+        var clock = new HandClock();
+        using var output = new StreamWriter(file) { AutoFlush = true };
+        using var turns = new StreamWriter(Path.ChangeExtension(file, ".turns.ndjson")) { AutoFlush = true };
+        int inspected = 0;
+        foreach (var dungeon in Dungeon.All(folder).Values.OrderBy(d => d.Level).ThenBy(d => d.Id))
+        {
+            long world = dungeon.World;
+            void Write(object data) => output.WriteLine(JsonSerializer.Serialize(new { dungeon.Id, world, data }));
+            if (dungeons.Of(world)?.Id != dungeon.Id || dungeons.AreasOf(world).Count == 0)
+            {
+                Write(new { status = "no standard group" });
+                continue;
+            }
+            foreach (var area in dungeons.AreasOf(world))
+            {
+                await using var groups = new MonsterGroups(maps, kinds, [], clock, new Random(dungeon.Id * 10000 + area.Room * 100 + area.Order));
+                var group = (await groups.BringAsync(area)).SingleOrDefault();
+                if (group is null || area.Field is not { } field)
+                {
+                    Write(new { area.Room, area.Order, status = "no spawn or field" });
+                    continue;
+                }
+                inspected++;
+                var baseline = challengers.Of(group);
+                foreach (int level in dungeon.HasStasis && !dungeon.IsScored ? Enumerable.Range(1, Stasis.Highest) : [Stasis.Normal])
+                {
+                    var run = DungeonRun.Into(dungeon, level, dungeon.AlwaysCompetitive);
+                    if (run?.Level != level)
+                    {
+                        Write(new { area.Room, area.Order, level, status = "unavailable difficulty" });
+                        continue;
+                    }
+                    var enemies = challengers.Of(group, run);
+                    var arena = dungeons.FieldOf(area)!;
+                    Challenger[] players = [.. Enumerable.Range(1, 3).Select(i =>
+                        new Challenger(i, ActorKind.Player, 1, dungeon.Level, field.Start) { Health = 100 })];
+                    var fight = new Fight(1, arena, players, enemies, clock, _ => Task.CompletedTask, placement: area.Placement)
+                    {
+                        Against = group, DungeonRun = run, Being = challengers.BeingIn, Laid = challengers.LaidIn(group),
+                        Lots = new Random(dungeon.Id * 10000 + area.Room * 100 + area.Order)
+                    };
+                    HashSet<(int, int)> occupied = [];
+                    HashSet<string> issues = [];
+                    if (area.Placement is { } layout && layout.Monsters.Count < enemies.Count)
+                        issues.Add("insufficient recorded starts");
+                    if (area.Boss != 0 && enemies.Count(e => e.Breed == area.Boss) != 1) issues.Add("boss count");
+                    if (fight.Fighters.Count != players.Length + enemies.Count) issues.Add("missing fighter");
+                    foreach (var fighter in fight.Fighters)
+                    {
+                        foreach (var pos in fighter.Body(fighter.Cell))
+                        {
+                            if (!occupied.Add(pos)) issues.Add("overlap");
+                            if (arena.At(pos.Item1, pos.Item2) is null) issues.Add("body outside");
+                        }
+                        var xy = (fighter.Cell.X, fighter.Cell.Y);
+                        if (area.Placement is { } p && !(fighter.Team == 0 ? p.Players : p.Monsters).Contains(xy))
+                            issues.Add("outside authored starts");
+                        if (area.Placement is { FirstMonster: > 0 } fixedStart && fighter.Team == 1 &&
+                            fighter.Who.Breed == fixedStart.FirstMonster && xy != fixedStart.Monsters[0]) issues.Add("anchor");
+                        if (arena.IsEdge(fighter.Cell)) issues.Add("edge");
+                    }
+                    for (int i = 0; i < enemies.Count; i++)
+                        if (!enemies[i].Passives.Any(each => each.Id == -Stasis.StateOf(dungeon.StasisProfile) && each.Level == level) || enemies[i].Health != baseline[i].Health)
+                            issues.Add("scaling");
+                    Write(new { area.Room, area.Order, area.Boss, level, levels = dungeon.HasStasis && !dungeon.IsScored ? Stasis.Highest : 1, authored = area.Placement != null, exact = area.Placement?.Exact,
+                        pack = enemies.Select(e => e.Breed),
+                        positions = fight.Fighters.Select(f => new { f.Team, f.Who.Breed, f.Radius, f.Cell.X, f.Cell.Y }),
+                        missing = area.Placement?.Monsters.Where(p => arena.At(p.X, p.Y) is null).Select(p => new[] { p.X, p.Y }),
+                        issues, status = issues.Count == 0 ? "deployed" : "review" });
+
+                    // Isolated AI probe, without the timeline, clients, or a full dungeon script.
+                    // A stationary actor may buff or wait, so report inactivity without failing the deployment.
+                    var actor = fight.Fighters.FirstOrDefault(f => f.Team == 1 && (area.Boss == 0 || f.Who.Breed == area.Boss));
+                    if (actor is null) throw new InvalidOperationException($"Missing probe actor in {dungeon.Id}/{area.Room}/{area.Order}/{level}");
+                    var start = actor.Cell;
+                    Open(fight);
+                    if (actor.Present) actor.StartTurn();
+                    int ap = actor.ActionPoints;
+                    if (actor.Present) fight.Raise(FightEvent.TurnStart, actor);
+                    if (actor.Present) fight.Raise(FightEvent.AnyTurnStart, actor);
+                    bool played = actor.Present && !actor.Has(FightProperty.SkipsTurn) && actor.ActsAlone != false;
+                    if (played) MonsterMind.Play(fight, actor);
+                    bool outside = actor.Present && actor.CarriedBy is null && arena.At(actor.Cell.X, actor.Cell.Y) is null;
+                    turns.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        dungeon.Id, area.Room, area.Order, level, actor.Who.Breed, boss = area.Boss != 0,
+                        played, ap, mp = actor.MostMovementPoints, moved = actor.Cell != start, spent = ap - actor.ActionPoints,
+                        passives = actor.Who.Passives.Select(s => s.Id), spells = actor.Castable.Select(s => s.Id),
+                        states = actor.Lasting.Where(l => l.State != null).Select(l => l.State!.Id).Distinct(),
+                        hurt = fight.Fighters.Any(f => f.Team == 0 && f.Who.Kind == ActorKind.Player && f.Health < f.Who.Health),
+                        outside
+                    }));
+                }
+            }
+        }
+        Assert.True(inspected > 0);
+    }
+}

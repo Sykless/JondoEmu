@@ -261,8 +261,13 @@ internal sealed class BakExchangeStore
         if (account <= 0) throw new ShopException(401, "authentication_required");
         if (server < 0) throw new ShopException(400, "invalid_server");
         string normalized = (status ?? "").Trim().ToUpperInvariant();
+        // What the client asks for on opening the exchange: its offers still on sale.
+        if (normalized == "OPEN") normalized = "ACTIVE";
         if (normalized is not ("" or "ALL" or "ACTIVE" or "SOLD" or "CANCELED"))
+        {
+            Console.WriteLine($"[Bak] The client asks for the offers with an unknown status: «{normalized}».");
             throw new ShopException(400, "invalid_offer_status");
+        }
         // Apply both filters BEFORE the limit. Otherwise a player's old active
         // bid can disappear after 200 canceled listings, and the in-client
         // bank can show bids belonging to a different game server.
@@ -403,6 +408,25 @@ internal sealed class BakExchangeStore
         var result = LoadBuffer(db, tx, account, server);
         tx.Commit();
         return result;
+    }
+
+    /// <summary>
+    /// The kamas waiting, or some of them, into the account's bank: «The kamas you purchased via the Kama Exchange have been
+    /// transferred to your bank», says the client. What was moved, zero with nothing waiting.
+    /// </summary>
+    internal long CollectToBank(long account, int server, long some = 0)
+    {
+        Require(account, server);
+        Bank.EnsureTables();
+        using var db = Ready();
+        using var tx = db.BeginTransaction();
+        long amount = some > 0 ? some : LoadBuffer(db, tx, account, server).Kamas;
+        if (amount <= 0) return 0;
+        DebitKamas(db, tx, account, server, amount);
+        if (!Bank.TryAddKamas(db, tx, new AccountOnServer(account, server), amount))
+            throw new ShopException(409, "kamas_limit");
+        tx.Commit();
+        return amount;
     }
 
     internal BakBidSnapshot CreateBid(long account, long server, bool sellOgrines,

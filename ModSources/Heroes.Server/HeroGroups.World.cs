@@ -13,10 +13,13 @@ internal sealed partial class HeroGroups
         if (master.IsInFight || hero.Session.IsInFight) return "fight";
         if (!companions.OwnsCharacter(master, heroId)) return "account";
 
+        CancelHarvests(formerId);
         var group = Of(formerId);
         long lootTo = LootTo(formerId);
-        var position = master.Position;
-        bool reload = settings.ReloadMapOnSwitch;
+        // One who stays is played from where he stands, and the other keeps his own place too.
+        bool stay = !Follows(master.AccountId);
+        var position = stay ? hero.Session.Position : master.Position;
+        bool reload = settings.ReloadMapOnSwitch || position.MapId != master.Position.MapId;
         long[] held = parties.IsInParty(formerId)
             ? group.Select(h => h.CharacterId).Prepend(formerId).ToArray()
             : [];
@@ -32,7 +35,7 @@ internal sealed partial class HeroGroups
                 {
                     lock (_gate)
                         if (_byMaster.TryGetValue(heroId, out var remaining)) Reassign(heroId, formerId, remaining);
-                    if (Connect(master, heroId) == "ok")
+                    if (Connect(master, heroId, stay) == "ok")
                     {
                         PlaceAt(formerId, heroId, group.Count - 1 - place);
                         SetAutoPass(formerId, heroId, hero.AutoPass);
@@ -52,7 +55,7 @@ internal sealed partial class HeroGroups
                 // Complete the group handover even if sending initial state to the client fails.
                 if (place >= 0 && master.CharacterId == heroId)
                 {
-                    if (Connect(master, formerId) == "ok") PlaceAt(heroId, formerId, place);
+                    if (Connect(master, formerId, stay) == "ok") PlaceAt(heroId, formerId, place);
                     if (lootTo != 0) SetLootTo(heroId, lootTo);
                 }
             }
@@ -70,6 +73,7 @@ internal sealed partial class HeroGroups
             if (_transitioning.Contains(heroId) || !_byHero.TryGetValue(heroId, out var hero)
                 || hero.ControllerId != masterId) return -1;
             taken = hero;
+            _beforeFight.Remove(heroId);
             var list = _byMaster[masterId];
             int at = list.IndexOf(taken);
             var others = list.Skip(at + 1).Concat(list.Take(at)).ToList();
@@ -193,20 +197,28 @@ internal sealed partial class HeroGroups
             taken.Add(position.CellId);
             position = position with { CellId = NearestFree(position.CellId, cells, taken) };
         }
+        lock (_gate) _beforeFight.Remove(hero.CharacterId);
         hero.Session.Position = position;
         movement.DiscoverZaap(hero.CharacterId, position.MapId);
         await movement.DrawFollowerAsync(master, hero.Session);
     }
 
     public Task MasterMovedAsync(ICharacterSession master, long mapLeft)
-        => MoveFollowersAsync(master, mapLeft, Of(master.CharacterId).Where(hero => !hero.Session.IsInFight));
+    {
+        CancelHarvests(master.CharacterId);
+        return Follows(master.AccountId)
+            ? MoveFollowersAsync(master, mapLeft, Of(master.CharacterId).Where(hero => !hero.Session.IsInFight))
+            : LeaveBehindAsync(master, mapLeft);
+    }
 
     private async Task MoveFollowersAsync(ICharacterSession master, long mapLeft, IEnumerable<ICompanion> followers)
     {
         foreach (var hero in followers)
         {
-            if (mapLeft > 0 && mapLeft != master.Position.MapId)
-                await movement.RemoveActorAsync(mapLeft, hero.CharacterId);
+            // Off the map he left, and off the one he had been left on.
+            foreach (long left in new[] { mapLeft, hero.Session.Position.MapId }.Distinct())
+                if (left > 0 && left != master.Position.MapId)
+                    await movement.RemoveActorAsync(left, hero.CharacterId);
             await ArriveAsync(master, hero);
             try { await movement.UpdateAchievementsAsync(master, hero.Session); }
             catch (Exception ex) { log($"{hero.CharacterId}'s achievements could not be updated: {ex.Message}"); }
@@ -215,26 +227,37 @@ internal sealed partial class HeroGroups
 
     public async Task MasterWalkedAsync(ICharacterSession master, IReadOnlyList<int> cells)
     {
-        if (cells.Count == 0) return;
+        if (cells.Count == 0 || !Follows(master.AccountId)) return;
         var position = master.Position;
         var cellsOfMap = movement.WalkableCells(position.MapId);
         if (cellsOfMap == null) return;
         var walkable = new HashSet<int>(cellsOfMap);
         int end = cells[^1];
-        var taken = new HashSet<int> { end };
-        foreach (var hero in Of(master.CharacterId))
+        var heroes = Of(master.CharacterId);
+        // Whoever is gathering finishes first, and comes back beside him on his own.
+        var gathering = heroes.Where(hero => IsHarvesting(hero.CharacterId)).ToHashSet();
+        var taken = gathering.Select(hero => hero.Session.Position).Where(at => at.MapId == position.MapId)
+            .Select(at => at.CellId).Append(end).ToHashSet();
+        foreach (var hero in heroes)
         {
-            var current = hero.Session.Position;
-            if (hero.Session.IsInFight || current.MapId != position.MapId) continue;
-            int target = NearestFree(end, walkable, taken);
-            taken.Add(target);
-            if (target == current.CellId) continue;
-            var path = movement.FindPath(current.CellId, target, walkable);
-            if (path.Count < 2) path = [current.CellId, target];
-            hero.Session.Position = position with { CellId = target };
-            try { await movement.WalkFollowerAsync(master, hero.CharacterId, path); }
-            catch (Exception ex) { log($"{hero.CharacterId} could not follow: {ex.Message}"); }
+            if (gathering.Contains(hero) || hero.Session.IsInFight || hero.Session.Position.MapId != position.MapId) continue;
+            await FollowAsync(master, hero, position with { CellId = end }, walkable, taken);
         }
+    }
+
+    private async Task FollowAsync(ICharacterSession master, ICompanion hero, CharacterPosition beside, HashSet<int> walkable, HashSet<int> taken)
+    {
+        int target = NearestFree(beside.CellId, walkable, taken);
+        taken.Add(target);
+        // Standing there, or on his way there already.
+        if (target == hero.Session.Position.CellId) return;
+        // Still walking after an earlier click, he goes on from the cell he has got to, not from where it was taking him.
+        int current = movement.FollowerCell(hero.Session);
+        IReadOnlyList<int> path = target == current ? [current] : movement.FindPath(current, target, walkable);
+        if (path.Count < 2 && target != current) path = [current, target];
+        hero.Session.Position = beside with { CellId = hero.Session.Position.CellId };
+        try { await movement.WalkFollowerAsync(master, hero.Session, path); }
+        catch (Exception ex) { log($"{hero.CharacterId} could not follow: {ex.Message}"); }
     }
 
     private int NearestFree(int cell, IEnumerable<int> walkable, HashSet<int> taken)

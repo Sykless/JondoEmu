@@ -80,7 +80,21 @@ namespace Jondo.Unity.Server.Managers
                 return asMonster;
             }
 
+            if (OsatopiaDeck.Active && OsatopiaDeck.Team(Network.SessionContext.Current) is { Length: > 0 } team)
+            {
+                var altered = OsatopiaDeck.Layout(team, level);
+                foreach (var skill in OsatopiaTrainers.Bar(breed,level))
+                    AddOnFreeSlot(altered,skill.Spell,skill.Grade);
+                if (OsatopiaSeason.WornTreat(Network.SessionContext.Current) is { } treat)
+                    AddOnFreeSlot(altered,treat.Spell,1);
+                return altered;
+            }
+
             var layout = Current(breed, level, accountId);
+            if (Handlers.FightHandler.TempleFight(Handlers.FightHandler.FightOf(me)))
+                AddOnFreeSlot(layout, Handlers.FightHandler.WithdrawSpell, 1);
+            if (OsatopiaDeck.Active && OsatopiaSeason.WornTreat(Network.SessionContext.Current) is { } food)
+                AddOnFreeSlot(layout,food.Spell,1);
             int net = RideCapture.SpellOfEquippedNet();
             if (net != 0 && !layout.Spells.Any(s => s.Spell == net)) AddOnFreeSlot(layout, net, 1);
 

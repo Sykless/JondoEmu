@@ -50,7 +50,9 @@ namespace Jondo.Unity.Server.Managers
         public sealed class Seeker
         {
             public long LeaderId { get; init; }
+            public bool RandomSearch { get; init; }
             public List<long> Members { get; init; } = new();
+            public Dictionary<long, long> HeroControllers { get; init; } = new();
             public List<int> Dungeons { get; init; } = new();
             public DateTime Since { get; init; } = DateTime.UtcNow;
 
@@ -71,6 +73,7 @@ namespace Jondo.Unity.Server.Managers
             public DateTime Deadline { get; init; }
 
             public IEnumerable<long> Members => Seekers.SelectMany(s => s.Members);
+            public bool RandomFor(long id) => Seekers.Any(s => s.RandomSearch && s.Members.Contains(id));
             public bool AllAccepted => Members.All(Accepted.Contains);
 
             /// <summary>The group being completed, if this offer completes one.</summary>
@@ -86,6 +89,20 @@ namespace Jondo.Unity.Server.Managers
         private static readonly Dictionary<long, DateTime> _bannedUntil = new();
         private static readonly object _lock = new();
         private static int _nextMatch;
+
+        internal static void MarkMercenary(int partyId, long character)
+        {
+            lock (_lock)
+                if (_groups.TryGetValue(partyId, out var group) && group.CameFrom.ContainsKey(character))
+                    group.Mercenaries.Add(character);
+        }
+
+        internal static bool Mercenary(int partyId, long character, int dungeon, bool finish = false)
+        {
+            lock (_lock)
+                return _groups.TryGetValue(partyId, out var group) && group.DungeonId == dungeon &&
+                    (finish ? group.Mercenaries.Remove(character) : group.Mercenaries.Contains(character));
+        }
 
         public static void Clear()
         {
@@ -119,7 +136,9 @@ namespace Jondo.Unity.Server.Managers
                 return _queue.Select(seeker => new Seeker
                 {
                     LeaderId = seeker.LeaderId,
+                    RandomSearch = seeker.RandomSearch,
                     Members = seeker.Members.ToList(),
+                    HeroControllers = new(seeker.HeroControllers),
                     Dungeons = seeker.Dungeons.ToList(),
                     Since = seeker.Since,
                     CompletingParty = seeker.CompletingParty,
@@ -187,7 +206,10 @@ namespace Jondo.Unity.Server.Managers
                 if (online != null) _queue.RemoveAll(s => !s.Members.All(online));
                 foreach (var first in _queue.OrderBy(s => s.Since).ToList())
                 {
-                    foreach (int dungeon in first.Dungeons)
+                    var candidates = first.RandomSearch
+                        ? first.Dungeons.OrderByDescending(d => _queue.Any(s => !s.RandomSearch && s.Dungeons.Contains(d))).ToList()
+                        : first.Dungeons;
+                    foreach (int dungeon in candidates)
                     {
                         var group = new List<Seeker>();
                         int count = 0;
@@ -228,6 +250,9 @@ namespace Jondo.Unity.Server.Managers
                 var match = _matches.Values.FirstOrDefault(m => m.Members.Contains(characterId));
                 if (match == null || (expected != null && match != expected)) return (null, false);
                 match.Accepted.Add(characterId);
+                foreach (var seeker in match.Seekers.Where(s => s.Members.Contains(characterId)))
+                    foreach (var (hero, controller) in seeker.HeroControllers)
+                        if (controller == characterId) match.Accepted.Add(hero);
                 if (!match.AllAccepted) return (match, false);
                 _matches.Remove(match.Id);
                 return (match, true);
@@ -304,6 +329,7 @@ namespace Jondo.Unity.Server.Managers
             /// <summary>Where each one was when taken in: where giving up, or being put out, sends him back.</summary>
             public Dictionary<long, (long MapId, int CellId)> CameFrom { get; init; } = new();
 
+            internal HashSet<long> Mercenaries { get; } = new();
             public Vote? Surrender { get; set; }
             public Vote? Kick { get; set; }
             public DateTime SurrenderAgainAt { get; set; }
@@ -475,6 +501,7 @@ namespace Jondo.Unity.Server.Managers
                 var settled = new List<(Vote, bool, Outcome)>();
                 if (!_groups.TryGetValue(partyId, out var group)) return settled;
                 group.CameFrom.Remove(characterId);
+                group.Mercenaries.Remove(characterId);
                 if (group.Kick is { } kick)
                 {
                     if (kick.Target == characterId)

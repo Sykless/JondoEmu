@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
+    <JondoClientMod>true</JondoClientMod>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
@@ -18,7 +19,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\JondoFix\ModLanguage.cs" Link="ModLanguage.cs" />
     <Compile Include="..\..\Jondo.Unity.Core\ClientPorts.cs" Link="ClientPorts.cs" />
+    <Compile Include="..\..\Jondo.Unity.Core\LaunchPorts.cs" Link="LaunchPorts.cs" />
     <!-- Reference all assemblies in MelonLoader net6 folder for 3.6.10.10 -->
     <Reference Include="$(DofusClientDir)\MelonLoader\net6\*.dll">
       <Private>false</Private>
@@ -31,7 +34,7 @@
 
   <!-- The server module stages this DLL with its package. -->
   <Target Name="GuardarMod" AfterTargets="Build">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)" OverwriteReadOnlyFiles="true" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(StagedDllDir)" OverwriteReadOnlyFiles="true" />
   </Target>
 
   <Target Name="DesplegarMod" AfterTargets="Build"

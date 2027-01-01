@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Sockets;
@@ -88,6 +88,9 @@ namespace Jondo.Unity.Server.Handlers
 
             /// <summary>A recycling window: the neutral prism's, or a tax collector's collection.</summary>
             public RecycleHandler.Session? Recycle { get; init; }
+
+            /// <summary>The elements chosen in the draconic rune's window, for the rune on the table.</summary>
+            public Forgemagic.DraconicChoice? Draconic { get; set; }
 
             /// <summary>What lies on a craft bench or the grinder: which stack and how many of it.</summary>
             public List<(long Uid, int Quantity)> Slots { get; } = new List<(long, int)>();
@@ -194,24 +197,47 @@ namespace Jondo.Unity.Server.Handlers
                 await Managers.Quests.OnCraftedAsync(session, bench.Made);
         }
 
-        /// <summary>Nothing open survives a map change; a commission or a trade ends for both.</summary>
-        public static void Forget()
+        /// <summary>itr: the client wants its inventory again. ivx and hlm (empty for whoever has no boxes), twelve of twelve.</summary>
+        public static Task InventoryAsync(GameSession session) => WorkshopStock.ShowAsync(session);
+
+        /// <summary>
+        /// itr: the inventory again, with the bank's and the haven bag's items in it as the window has
+        /// them switched on. What lay on the bench out of a storage now off goes off it.
+        /// </summary>
+        public static async Task SourcesAsync(GameSession session, Game.InventorySourceSelectionRequest request)
         {
-            var session = SessionContext.Current;
-            RecycleHandler.Abandon(session);
-            session.State.Workshop = null;
-            session.State.Barter = null;
-            if (session.State.Commission != null) _ = CommissionHandler.AbandonAsync(session);
-            if (session.State.Trade != null) _ = TradeHandler.AbandonAsync(session);
+            using var context = SessionContext.Push(session);
+            WorkshopStock.Choose(session.State, request);
+            if (session.State.Workshop is { Breaker: false, Book: false, Recycle: null, Commission: null } bench)
+                foreach (var slot in bench.Slots.Where(s => Laid(session, bench, s.Uid) == null).ToList())
+                {
+                    bench.Slots.Remove(slot);
+                    await session.SendAsync(WorkshopMessages.Removed(slot.Uid));
+                }
+            await InventoryAsync(session);
         }
 
-        /// <summary>itr: the client wants its inventory again. ivx and an empty hlm, twelve of twelve.</summary>
-        public static async Task InventoryAsync(GameSession session)
+        /// <summary>The stack that goes by a uid at this bench: the bag's, or the whole entry with the storages on.</summary>
+        private static Equipment.Item? Laid(GameSession session, Bench bench, long uid)
+            => WorkshopStock.SourcesOf(session) is not { Count: > 0 } sources ? Equipment.ByUid(session, uid)
+             : WorkshopStock.Of(session, sources).Select(e => e.Whole).FirstOrDefault(i => i.Uid == uid)
+               ?? Equipment.ByUid(session, uid);
+
+        /// <summary>The stacks of a template this bench may use, the bag's first.</summary>
+        private static IEnumerable<Equipment.Item> StacksOf(GameSession session, Bench bench, int gid)
+            => WorkshopStock.SourcesOf(session) is not { Count: > 0 } sources ? BagStacksOf(session, gid)
+             : WorkshopStock.Of(session, sources).Select(e => e.Whole).Where(i => i.Template == gid);
+
+        private static int StockCount(GameSession session, Bench bench, int gid)
+            => (int)Math.Min(int.MaxValue, StacksOf(session, bench, gid).Sum(i => (long)i.Quantity));
+
+        /// <summary>One unit of the item a uid goes by, in the bag: brought from a storage when only they hold it.</summary>
+        private static async Task<Equipment.Item?> InHandAsync(GameSession session, Bench bench, long uid)
         {
-            await InventoryMessages.FromCatalogue.SendAsync(session);
-#if !JONDO_MODERN_PROTOCOL
-            await session.SendAsync(new Game.TagStoragesRefreshEvent([]));
-#endif
+            if (Equipment.ByUid(session, uid) is { } own) return own;
+            var (moved, stack) = await WorkshopStock.BringAsync(session, WorkshopStock.SourcesOf(session), i => i.Uid == uid, 1);
+            if (moved > 0) await WorkshopStock.ShowAsync(session);
+            return stack;
         }
 
         // ─── The craft bench ────────────────────────────────────────────────────────────────
@@ -233,7 +259,7 @@ namespace Jondo.Unity.Server.Handlers
             foreach (var ingredient in recipe.Ingredients)
             {
                 int left = ingredient.Quantity;
-                foreach (var stack in BagStacksOf(session, ingredient.ItemId))
+                foreach (var stack in StacksOf(session, bench, ingredient.ItemId))
                 {
                     if (left <= 0) break;
                     int take = Math.Min(left, stack.Quantity);
@@ -263,12 +289,13 @@ namespace Jondo.Unity.Server.Handlers
                 return true;
             }
 
-            var item = Equipment.ByUid(session, uid);
             if (bench.Magus)
             {
-                await MoveOnTableAsync(session, bench, item, uid, delta);
+                var onto = delta > 0 ? await InHandAsync(session, bench, uid) : Equipment.ByUid(session, uid);
+                await MoveOnTableAsync(session, bench, onto, onto?.Uid ?? uid, delta);
                 return true;
             }
+            var item = Laid(session, bench, uid);
 
             // The grinder only takes what gives runes; a craft bench takes anything.
             if (bench.Breaker && delta > 0 && (item == null || !Breaking.Breakable(item.Effects))) return true;
@@ -340,7 +367,7 @@ namespace Jondo.Unity.Server.Handlers
             bool signs = false;
             foreach (var (uid, quantity) in bench.Slots)
             {
-                var item = Equipment.ByUid(session, uid);
+                var item = Laid(session, bench, uid);
                 if (item == null || item.Position != Equipment.Bag) continue;
                 if (item.Template == Forgemagic.SignatureRune) { signs = true; continue; }
                 ingredients[item.Template] = ingredients.TryGetValue(item.Template, out int had) ? had + quantity : quantity;
@@ -352,7 +379,7 @@ namespace Jondo.Unity.Server.Handlers
             int count = bench.Count;
             if (recipe != null)
             {
-                foreach (var i in recipe.Ingredients) count = Math.Min(count, BagCount(session, i.ItemId) / i.Quantity);
+                foreach (var i in recipe.Ingredients) count = Math.Min(count, StockCount(session, bench, i.ItemId) / i.Quantity);
             }
 
             string? refusal = recipe == null ? "the ingredients make no recipe of this workshop"
@@ -378,8 +405,15 @@ namespace Jondo.Unity.Server.Handlers
                 int units = g.Sum(i => i.Quantity) * count;
                 return units - Managers.Almanax.ChancesMet(units, spared, Dice);
             });
-            int signatures = signs ? Math.Min(count, BagCount(session, Forgemagic.SignatureRune)) : 0;
+            int signatures = signs ? Math.Min(count, StockCount(session, bench, Forgemagic.SignatureRune)) : 0;
             if (signatures > 0) owed[Forgemagic.SignatureRune] = signatures;
+            if (!await FromTheStoragesAsync(session, bench, owed))
+            {
+                await session.SendAsync(WorkshopMessages.Impossible());
+                await SendPodsAsync(session);
+                Console.WriteLine($"[Workshop] Craft of {recipe.ResultId} refused: the storages no longer hold what it takes.");
+                return true;
+            }
             foreach (var (uid, _) in bench.Slots.ToList())
             {
                 // Off the bench first: once a stack is used up the client has dropped it, and a bench
@@ -408,6 +442,7 @@ namespace Jondo.Unity.Server.Handlers
             if (owed.Values.Any(unspent => unspent > 0))
             {
                 await session.SendAsync(WorkshopMessages.Impossible());
+                await WorkshopStock.ShowAgainAsync(session);
                 await SendPodsAsync(session);
                 Console.WriteLine($"[Workshop] Craft of {recipe.ResultId} stopped: some ingredients could not be spent.");
                 return true;
@@ -428,10 +463,12 @@ namespace Jondo.Unity.Server.Handlers
                 long currentJobXp = SessionContext.State.JobExperienceOf(recipe.JobId);
 
                 // When batch crafting, gain XP one item at a time to take into account mid-crafting level up
-                experience = JobExperience.CraftBatch(currentJobXp, recipe.ResultLevel, craftXpRatio, count, xp => WithJobBonus(recipe.JobId, xp));
+                experience = JobExperience.CraftBatch(currentJobXp, recipe.ResultLevel, craftXpRatio, count, xp => WithJobBonus(recipe.JobId, xp, session.CharacterId));
                 await GiveJobExperienceAsync(session, recipe.JobId, experience, bonus: false);
             }
 
+            // The bag's messages count the bag alone: with the storages on, the whole is told again.
+            await WorkshopStock.ShowAgainAsync(session);
             await SendPodsAsync(session);
 
             // "Fabricar 1 objeto": the tutorial earns it right here, after the ring.
@@ -460,6 +497,14 @@ namespace Jondo.Unity.Server.Handlers
         /// </summary>
         private static async Task WrapAsync(GameSession session, Bench bench)
         {
+            for (int i = 0; i < bench.Slots.Count; i++)
+            {
+                var (uid, quantity) = bench.Slots[i];
+                if (await InHandAsync(session, bench, uid) is not { } own || own.Uid == uid) continue;
+                await session.SendAsync(WorkshopMessages.Removed(uid));
+                bench.Slots[i] = (own.Uid, quantity);
+                await session.SendAsync(WorkshopMessages.Added(WorkshopMessages.Stack(own, quantity), solo: true));
+            }
             var laid = bench.Slots
                 .Select(s => (Item: Equipment.ByUid(session, s.Uid), s.Quantity))
                 .Where(s => s.Item != null && s.Item.Position == Equipment.Bag)
@@ -496,6 +541,7 @@ namespace Jondo.Unity.Server.Handlers
             if (created != null)
                 await session.SendAsync(new Game.ObjectsAddedEvent([InventoryMessages.FromCatalogue.InventoryItem(created)]));
             await session.SendAsync(WorkshopMessages.Crafted(present, effects, 1, created?.Uid ?? 0));
+            await WorkshopStock.ShowAgainAsync(session);
             await SendPodsAsync(session);
             if (created != null)
                 await Managers.Achievements.CountAsync(session, "EC", present);
@@ -565,12 +611,13 @@ namespace Jondo.Unity.Server.Handlers
                 else return;
                 await session.SendAsync(WorkshopMessages.Removed(uid));
                 await SendAsync(customer, WorkshopMessages.Removed(uid, remote: true));
+                await WithdrawRuneProposalAsync(bench.Commission);
                 return;
             }
 
             if (item == null || item.Position != Equipment.Bag) return;
             if (item.Template == Forgemagic.SignatureRune || Forgemagic.RuneOf(item.Template) != null
-                || Forgemagic.TranscendenceOf(item.Template) != null)
+                || Forgemagic.TranscendenceOf(item.Template) != null || Forgemagic.DracoruneOf(item.Template) != null)
             {
                 bool signature = item.Template == Forgemagic.SignatureRune;
                 var slot = signature ? bench.SignatureSlot : bench.RuneSlot;
@@ -583,6 +630,7 @@ namespace Jondo.Unity.Server.Handlers
                 else bench.RuneSlot = (uid, false);
                 await session.SendAsync(WorkshopMessages.Added(WorkshopMessages.Stack(item!, 1), solo));
                 await SendAsync(customer, WorkshopMessages.Added(WorkshopMessages.Stack(item!, 1), false, remote: true));
+                if (!signature) await WithdrawRuneProposalAsync(bench.Commission);
                 return;
             }
 
@@ -609,13 +657,25 @@ namespace Jondo.Unity.Server.Handlers
             var bench = SessionContext.State.Workshop;
             if (bench == null || !bench.Magus) return;
 
-            var rune = Equipment.ByUid(session, objectUid);
+            var rune = await InHandAsync(session, bench, objectUid);
             if (rune == null || rune.Position != Equipment.Bag)
             {
                 Console.WriteLine("[Workshop] Rune refused: no such rune in the bag.");
                 return;
             }
             await ApplyAsync(session, bench, session, rune, requestUid);
+            await WorkshopStock.ShowAgainAsync(session);
+        }
+
+        /// <summary>
+        /// The magus accepted the draconic window: the rune in the slot goes onto the item with the
+        /// elements picked there. The client sends this alone, with no ready request behind it.
+        /// </summary>
+        public static async Task FuseDraconicAsync(GameSession session, Forgemagic.DraconicChoice? choice)
+        {
+            if (session.State.Workshop is not { Magus: true } bench) return;
+            bench.Draconic = choice;
+            await ApplySlottedRuneAsync(session, bench);
         }
 
         /// <summary>kep on a magus table: the rune in the slot goes onto the item.</summary>
@@ -633,6 +693,103 @@ namespace Jondo.Unity.Server.Handlers
                 return;
             }
             await ApplyAsync(session, bench, owner, rune, directRequestUid: null);
+            await WorkshopStock.ShowAgainAsync(session);
+        }
+
+        /// <summary>
+        /// What the bag is short of for a craft, brought into it from the storages that are on. The bench is
+        /// cleared first, its slots going by uids the items lose on the way, and the window told what
+        /// each place holds now.
+        /// </summary>
+        /// <returns>False when there is not enough: another character of the account was faster.</returns>
+        private static async Task<bool> FromTheStoragesAsync(GameSession session, Bench bench, IReadOnlyDictionary<int, int> owed)
+        {
+            if (WorkshopStock.SourcesOf(session) is not { Count: > 0 } sources) return true;
+            var shorts = owed.Select(o => (Gid: o.Key, Units: o.Value - BagCount(session, o.Key))).Where(o => o.Units > 0).ToList();
+            if (shorts.Count == 0) return true;
+
+            await EmptyBenchAsync(session, bench);
+            bool enough = true;
+            foreach (var (gid, units) in shorts)
+                enough &= (await WorkshopStock.BringAsync(session, sources, i => i.Template == gid, units)).Moved >= units;
+            await WorkshopStock.ShowAsync(session);
+            return enough;
+        }
+
+        /// <summary>
+        /// A draconic or transcendence rune the customer of a commission is asked about: which rune,
+        /// what was picked for it, and the item exactly as it was when the question went out.
+        /// </summary>
+        public sealed record RuneProposal(string Id, long RuneOwnerId, long RuneUid, long ItemUid, string ItemEffects,
+                                          Forgemagic.DraconicChoice? Choice);
+
+        /// <summary>
+        /// The answer to that question. Only the customer can say yes, and only to the question
+        /// that is still open; either of the two can end it, and the other one is told.
+        /// </summary>
+        public static async Task AnswerRuneProposalAsync(GameSession session, string proposalId, bool accepted)
+        {
+            if (session.State.Commission is not { } commission) return;
+            bool isCustomer = session.CharacterId == commission.CustomerId;
+            if (!isCustomer && accepted) return;
+
+            RuneProposal proposal;
+            await commission.Gate.WaitAsync();
+            try
+            {
+                // The magus never got an id: theirs comes empty.
+                if (commission.Ended || commission.Proposal is not { } open || (isCustomer && open.Id != proposalId)) return;
+                commission.Proposal = null;
+                proposal = open;
+            }
+            finally { commission.Gate.Release(); }
+
+            var crafter = SessionRegistry.FindByCharacter(commission.CrafterId);
+            var runeOwner = SessionRegistry.FindByCharacter(proposal.RuneOwnerId);
+            var rune = runeOwner == null ? null : Equipment.ByUid(runeOwner, proposal.RuneUid);
+            if (accepted && crafter?.State.Workshop is { Magus: true } bench && bench.Commission == commission
+                && bench.RuneSlot?.Uid == proposal.RuneUid && rune is { Position: Equipment.Bag })
+            {
+                await ApplyAsync(crafter, bench, runeOwner!, rune, directRequestUid: null, agreed: proposal);
+                return;
+            }
+            var other = isCustomer ? crafter : SessionRegistry.FindByCharacter(commission.CustomerId);
+            await SendAsync(other, new Game.ExchangeRuneProposalCancelledEvent());
+        }
+
+        /// <summary>The rune or the item left the table: the question about them is off, for both.</summary>
+        internal static async Task WithdrawRuneProposalAsync(Commission? commission)
+        {
+            if (commission?.Proposal == null) return;
+            commission.Proposal = null;
+            await SendAsync(SessionRegistry.FindByCharacter(commission.CrafterId), new Game.ExchangeRuneProposalCancelledEvent());
+            await SendAsync(SessionRegistry.FindByCharacter(commission.CustomerId), new Game.ExchangeRuneProposalCancelledEvent());
+        }
+
+        /// <summary>Puts the question to the customer. The rune waits in its slot, unspent.</summary>
+        private static async Task ProposeRuneAsync(GameSession crafter, GameSession customer, Bench bench, GameSession runeOwner,
+                                                   Equipment.Item rune, Equipment.Item item, bool draconic,
+                                                   Forgemagic.DraconicChoice? choice, int? directRequestUid)
+        {
+            if (directRequestUid is int uid)
+            {
+                // Straight from the bag: it takes the slot, so that both see what is being asked.
+                if (bench.RuneSlot is { } held)
+                {
+                    await crafter.SendAsync(WorkshopMessages.Removed(held.Uid));
+                    await SendAsync(customer, WorkshopMessages.Removed(held.Uid, remote: true));
+                }
+                bench.RuneSlot = (rune.Uid, ReferenceEquals(runeOwner, customer));
+                await crafter.SendAsync(WorkshopMessages.Added(WorkshopMessages.Stack(rune, 1), false));
+                await SendAsync(customer, WorkshopMessages.Added(WorkshopMessages.Stack(rune, 1), false, remote: true));
+                await crafter.SendAsync(new Game.ExchangeObjectMoveAndSetReadyResponse(), uid);
+            }
+
+            var proposal = new RuneProposal(Guid.NewGuid().ToString("N"), runeOwner.CharacterId, rune.Uid, item.Uid,
+                                            Forgemagic.Serialize(item.Effects), choice);
+            bench.Commission!.Proposal = proposal;
+            await SendAsync(customer, WorkshopMessages.RuneProposal(proposal.Id, draconic, choice));
+            Console.WriteLine($"[Workshop] Rune {rune.Template} on {item.Template}: the customer is asked.");
         }
 
         /// <summary>
@@ -640,7 +797,7 @@ namespace Jondo.Unity.Server.Handlers
         /// whichever bag it lives. On a commission's table the customer sees every step too.
         /// </summary>
         private static async Task ApplyAsync(GameSession crafter, Bench bench, GameSession runeOwner,
-                                              Equipment.Item rune, int? directRequestUid)
+                                              Equipment.Item rune, int? directRequestUid, RuneProposal? agreed = null)
         {
             using var context = SessionContext.Push(crafter);
             var commission = bench.Commission;
@@ -650,6 +807,8 @@ namespace Jondo.Unity.Server.Handlers
                 var customer = commission == null ? null : SessionRegistry.FindByCharacter(commission.CustomerId);
                 var itemOwner = commission == null ? crafter : customer;
                 if (itemOwner == null || (commission != null && commission.Ended)) return;
+                // Whatever the magus does next, the question that was open is about something else.
+                if (agreed == null) await WithdrawRuneProposalAsync(commission);
 
                 var item = Equipment.ByUid(itemOwner, bench.Item);
                 if (item == null || item.Position != Equipment.Bag)
@@ -659,7 +818,19 @@ namespace Jondo.Unity.Server.Handlers
                 }
                 var template = Forgemagic.TemplateOf(item.Template);
                 bool god = crafter.State.ForgeGod;
-                if (template == null || (!god && item.Effects.Any(e => e.Effect == NoMoreSmithmagic)))
+                var draconic = Forgemagic.DracoruneOf(rune.Template);
+                var chosen = agreed != null ? agreed.Choice : bench.Draconic;
+                bench.Draconic = null;
+                // The customer said yes to this item as it was shown to them, and to no other.
+                if (agreed != null && (item.Uid != agreed.ItemUid || Forgemagic.Serialize(item.Effects) != agreed.ItemEffects))
+                {
+                    await RefuseSpecialRuneAsync(crafter, customer, item, directRequestUid, rune.Template,
+                                                 "the item is not the one the customer agreed to");
+                    return;
+                }
+                // A transcended item still takes a draconic rune; after a draconic rune it takes nothing.
+                if (template == null || (!god && item.Effects.Any(e => e.Effect == Forgemagic.DraconicMark
+                                                                       || (draconic == null && e.Effect == NoMoreSmithmagic))))
                 {
                     Console.WriteLine($"[Workshop] Item {item.Template} takes no rune.");
                     return;
@@ -668,19 +839,45 @@ namespace Jondo.Unity.Server.Handlers
                 bool signatureRune = rune.Template == Forgemagic.SignatureRune;
                 var transcendence = Forgemagic.TranscendenceOf(rune.Template);
                 Forgemagic.Result result;
-                if (transcendence is { } t)
+                // On someone else's item the customer is asked first ("¿Aceptas que el artesano
+                // fusione este objeto con una runa de trascendencia?"). A client version whose
+                // question is not mapped cannot be asked: there, a rune the customer laid down
+                // themselves is their consent, and the magus' own is refused.
+                bool asks = commission != null && (draconic != null || transcendence != null)
+                            && WorkshopMessages.AsksForRunes;
+                if (draconic is { } d)
                 {
-                    // On someone else's item the customer is asked first ("¿Aceptas que el artesano
-                    // fusione este objeto con una runa de trascendencia?"), and that question is not
-                    // captured. A transcendence the customer laid down themselves is their consent;
-                    // the magus' own is refused.
+                    // The rules of what it changes hold for everyone: without a line to turn there is
+                    // nothing to do, whoever asks.
+                    string? refusal = commission != null && !asks && !ReferenceEquals(runeOwner, customer)
+                        ? "a commission takes only the customer's own draconic rune"
+                        : Forgemagic.DraconicRefusal(template, item.Effects, d, chosen);
+                    if (refusal != null)
+                    {
+                        await RefuseSpecialRuneAsync(crafter, customer, item, directRequestUid, rune.Template, refusal);
+                        return;
+                    }
+                    if (asks && agreed == null)
+                    {
+                        await ProposeRuneAsync(crafter, customer!, bench, runeOwner, rune, item, true, chosen, directRequestUid);
+                        return;
+                    }
+                    result = Forgemagic.Turn(item.Effects, d, chosen);
+                }
+                else if (transcendence is { } t)
+                {
                     string? refusal = god ? null
-                        : commission != null && !ReferenceEquals(runeOwner, customer)
+                        : commission != null && !asks && !ReferenceEquals(runeOwner, customer)
                             ? "a commission takes only the customer's own transcendence"
                             : Forgemagic.TranscendenceRefusal(template, item.Effects, t);
                     if (refusal != null)
                     {
-                        await RefuseTranscendenceAsync(crafter, customer, item, directRequestUid, rune.Template, refusal);
+                        await RefuseSpecialRuneAsync(crafter, customer, item, directRequestUid, rune.Template, refusal);
+                        return;
+                    }
+                    if (asks && agreed == null)
+                    {
+                        await ProposeRuneAsync(crafter, customer!, bench, runeOwner, rune, item, false, null, directRequestUid);
                         return;
                     }
                     result = god || Dice.Next(100) < t.Chance
@@ -831,8 +1028,8 @@ namespace Jondo.Unity.Server.Handlers
         /// A transcendence that cannot go on: "receta fallida", the item as it was, and the rune
         /// left where it was -- nothing is spent on a rune the item refuses.
         /// </summary>
-        private static async Task RefuseTranscendenceAsync(GameSession session, GameSession? customer, Equipment.Item item,
-                                                           int? directRequestUid, int runeGid, string why)
+        private static async Task RefuseSpecialRuneAsync(GameSession session, GameSession? customer, Equipment.Item item,
+                                                         int? directRequestUid, int runeGid, string why)
         {
             var unchanged = new Forgemagic.Result
             {
@@ -844,7 +1041,7 @@ namespace Jondo.Unity.Server.Handlers
             await SendAsync(customer, craftResult);
             if (directRequestUid is int uid)
                 await session.SendAsync(new Game.ExchangeObjectMoveAndSetReadyResponse(), uid);
-            Console.WriteLine($"[Workshop] Transcendence {runeGid} refused on {item.Template}: {why}.");
+            Console.WriteLine($"[Workshop] Rune {runeGid} refused on {item.Template}: {why}.");
         }
 
         // ─── The grinder ────────────────────────────────────────────────────────────────────
@@ -896,15 +1093,17 @@ namespace Jondo.Unity.Server.Handlers
                               string.Join(", ", gained.Select(g => $"{g.Value} x {g.Key}")) + ".");
         }
 
+        public static Task<bool> GiveAsync(NetworkStream stream, int gid, int quantity)
+            => GiveAsync(SessionContext.Current, gid, quantity);
+
         /// <summary>
         /// Something into the bag outside a craft -- the runes of the grinder, the ingredients of
         /// .receta. What rolls nothing joins a stack of the same thing with the same effects (ivj)
         /// or starts one (iua); what rolls is one item each, each rolled on its own, the way a
         /// craft makes them. False when the item has no template or nothing could be stored.
         /// </summary>
-        public static async Task<bool> GiveAsync(NetworkStream stream, int gid, int quantity)
+        public static async Task<bool> GiveAsync(GameSession session, int gid, int quantity)
         {
-            var session = SessionContext.Current;
             var template = Forgemagic.TemplateOf(gid);
             if (template == null || quantity <= 0) return false;
             if (Forgemagic.Stacks(template))
@@ -938,6 +1137,31 @@ namespace Jondo.Unity.Server.Handlers
 
         // ─── Shared ─────────────────────────────────────────────────────────────────────────
 
+        /// <summary>Account and server owning a session's shared professions.</summary>
+        internal static (long AccountId, int ServerId) JobOwnerOf(GameSession session)
+            => (session.AccountId, session.ServerId > 0 ? session.ServerId : DatabaseManager.DefaultServerId);
+
+        private static readonly object JobGate = new();
+
+        /// <summary>
+        /// Adds what a session earns in a job to what its account has, whoever of its characters earned the rest: heroes
+        /// who gather at once would each save their own total, and one of the two gains would be lost.
+        /// </summary>
+        /// <returns>Whether it has gone up a level.</returns>
+        internal static bool EarnJobExperience(GameSession session, int jobId, long amount, out long total, out int level)
+        {
+            var (accountId, serverId) = JobOwnerOf(session);
+            lock (JobGate)
+            {
+                long known = session.State.Jobs.TryGetValue(jobId, out var before) ? before.Experience : 0;
+                long stored = DatabaseManager.SaveJobExperience(accountId, serverId, jobId, known);
+                if (stored > known) session.State.Jobs[jobId] = new Managers.JobExperience.Progress { JobId = jobId, Experience = stored };
+                bool up = session.State.AddJobExperience(jobId, amount, out total, out level);
+                DatabaseManager.SaveJobExperience(accountId, serverId, jobId, total);
+                return up;
+            }
+        }
+
         /// <summary>Experience for a job, its level-up if there is one, and the save.</summary>
         /// <param name="bonus">
         /// Whether the bonuses apply -- the Almanax's and the server's (JobExperienceBonusPercent): they do
@@ -947,22 +1171,81 @@ namespace Jondo.Unity.Server.Handlers
         {
             using var context = SessionContext.Push(session);
             if (amount <= 0) return;
-            if (bonus) amount = WithJobBonus(jobId, amount);
-            bool up = session.State.AddJobExperience(jobId, amount, out long total, out int level);
-            DatabaseManager.SaveJobExperience(session.CharacterId, jobId, total);
+            if (bonus) amount = WithJobBonus(jobId, amount, session.CharacterId);
+            bool up = EarnJobExperience(session, jobId, amount, out long total, out int level);
             if (up) await SendLevelUpAsync(session, jobId, level);
             await session.SendAsync(new Game.JobExperiencesUpdateEvent([new(jobId, JobExperience.Next(level), level, JobExperience.Floor(level), total)]));
             if (up) await Managers.Achievements.AfterJobLevelAsync(session);
+            await SyncJobExperienceAsync(session, [(jobId, total)]);
+        }
+
+        /// <summary>
+        /// Propagates updated account-shared professions to every other live session (and attached
+        /// companion/hero sessions) on the same account and server.
+        /// </summary>
+        internal static async Task SyncJobExperienceAsync(GameSession source,
+            IReadOnlyList<(int JobId, long Experience)> updates, bool notifyLevelUp = true)
+        {
+            if (updates.Count == 0 || source.AccountId <= 0) return;
+            int serverId = source.ServerId > 0 ? source.ServerId : DatabaseManager.DefaultServerId;
+            var targets = new HashSet<GameSession>();
+            foreach (var candidate in SessionRegistry.All())
+            {
+                if (!candidate.IsInWorld || !candidate.HasCharacter) continue;
+                if (candidate.AccountId == source.AccountId && candidate.ServerId == serverId)
+                    targets.Add(candidate);
+                foreach (var companion in CompanionSessions.Of(candidate.CharacterId))
+                {
+                    if (companion.Session is GameSession hero
+                        && hero.AccountId == source.AccountId && hero.ServerId == serverId)
+                        targets.Add(hero);
+                }
+            }
+            targets.Remove(source);
+
+            foreach (var target in targets)
+            {
+                var changed = new List<Game.JobExperience>(updates.Count);
+                var leveledUp = new List<(int JobId, int Level)>();
+                foreach (var (jobId, experience) in updates)
+                {
+                    int before = target.State.JobLevel(jobId);
+                    if (target.State.JobExperienceOf(jobId) == experience) continue;
+                    target.State.Jobs[jobId] = new Managers.JobExperience.Progress
+                    {
+                        JobId = jobId,
+                        Experience = experience,
+                    };
+                    int level = Managers.JobExperience.LevelOf(experience);
+                    if (level > before) leveledUp.Add((jobId, level));
+                    changed.Add(new Game.JobExperience(jobId, Managers.JobExperience.Next(level), level,
+                        Managers.JobExperience.Floor(level), experience));
+                }
+                if (changed.Count == 0 || !target.IsInWorld || !target.HasTransport) continue;
+                try
+                {
+                    if (notifyLevelUp)
+                        foreach (var (jobId, level) in leveledUp)
+                            await SendLevelUpAsync(target, jobId, level);
+                    await target.SendAsync(new Game.JobExperiencesUpdateEvent(changed.ToArray()));
+                    if (leveledUp.Count > 0)
+                        await InventoryMessages.WeighAsync(target);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Jobs] Could not sync jobs to {target.State.CharacterName}: {ex.Message}");
+                }
+            }
         }
 
         /// <summary>
         /// An amount of experience earned working, with today's Almanax bonus and the server's
         /// JobExperienceBonusPercent applied. Shared by the single grant and by the per-craft batch calculation.
         /// </summary>
-        public static long WithJobBonus(int jobId, long amount)
+        public static long WithJobBonus(int jobId, long amount, long character = 0)
         {
             amount = Managers.Almanax.WithBonus(Managers.Almanax.BonusType.JobExperience, amount, Managers.Almanax.Where.AtWork(jobId));
-            return ServerSettings.WithBonus(amount, ServerSettings.Current.JobExperienceBonusPercent);
+            return ServerSettings.WithBonus(amount, ServerSettings.Current.JobExperienceBonusPercent + Managers.OsatopiaSeason.JobPercent(character));
         }
 
         /// <summary>isz: the job's new level and all of its skills, the way the tutorial's ring sends it.</summary>

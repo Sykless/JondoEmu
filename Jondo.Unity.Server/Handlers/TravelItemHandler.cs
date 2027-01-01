@@ -71,6 +71,8 @@ namespace Jondo.Unity.Server.Handlers
                                  e.DiceSide == 0 && e.Value == 0))
                 return travel;
             return effects.All(e => ReferenceEquals(e, travel) || Markers.Contains(e.EffectId)
+                || (template == 21488 && directTravel && travel.Value == 349 &&
+                    e.EffectId == RecoveryItemHandler.EnergyEffect && e.DiceNum == 1)
                 || (directTravel && GivesItselfBack(e, template, groupOf))) ? travel : null;
         }
 
@@ -138,7 +140,7 @@ namespace Jondo.Unity.Server.Handlers
             {
                 case RecallEffect:
                 {
-                    var (map, cell) = FightHandler.SavePointOf(me.CharacterId);
+                    var (map, cell) = FightHandler.SavePointOf(me.CharacterId, session.MapId);
                     await GoAsync(session, item.Uid, map, cell);
                     break;
                 }
@@ -152,7 +154,7 @@ namespace Jondo.Unity.Server.Handlers
                         await DungeonHandler.EnterByItemAsync(session, dungeon, item.Uid, cellId);
                     else
                         await GoAsync(session, item.Uid, mapId, cellId,
-                            consume: !effects.Any(e => GivesItselfBack(e, item.Template)));
+                            consume: !effects.Any(e => GivesItselfBack(e, item.Template)), usedItem: item.Template);
                     break;
                 case HouseEffect:
                     await HomeAsync(session, item, guildHouse: travel.Value == GuildHouse);
@@ -195,12 +197,22 @@ namespace Jondo.Unity.Server.Handlers
         /// after. Nothing is spent when the map change does not happen (a prisoner, a closed raid floor,
         /// a map the client does not have).
         /// </summary>
-        private static async Task GoAsync(GameSession session, long itemUid, long mapId, int cellId, bool consume = true)
+        private static async Task GoAsync(GameSession session, long itemUid, long mapId, int cellId, bool consume = true, int usedItem = 0)
         {
             long from = session.MapId;
             int landed = await TeleportHandler.ToMapAsync(session, mapId, cellId);
             if (landed < 0) return;
             if (consume) await ItemUseHandler.SpendOneAsync(session, itemUid);
+            // Ankama beer returns to the cafeteria and restores one energy on arrival.
+            if (consume && usedItem == 21488)
+            {
+                Energy.Set(session.CharacterId, Energy.Of(session.CharacterId) + 1);
+                await CharacteristicsMessages.Live.SendAsync(session);
+            }
+            // Quest keys with a map reference (e.g. the prison on the Atoll)
+            // go through this handler before ordinary quest items. Notify only
+            // once the destination has accepted the move.
+            if (usedItem > 0) await Quests.OnItemUsedAsync(session, usedItem);
             Console.WriteLine($"[Travel] {session.State.CharacterName}: {from} -> {mapId}, cell {landed}.");
         }
 
@@ -280,6 +292,12 @@ namespace Jondo.Unity.Server.Handlers
                 Console.WriteLine($"[Travel] Item {item.Template}: choice {choiceId} is not in the data.");
                 return;
             }
+            if (MercenaryRewards.IsChest(item.Template))
+            {
+                choice = MercenaryRewards.Offer(item.Template, item.Uid, item.Quantity, choice);
+                if (choice == null) return;
+                session.State.MercenaryOffer = choice;
+            }
             session.State.ItemChoice = (item.Uid, choice.Id);
             await session.SendAsync(ChoiceMessages.Offer(choice));
         }
@@ -294,10 +312,24 @@ namespace Jondo.Unity.Server.Handlers
             var pending = me.ItemChoice;
             if (pending == null) return;
 
-            var choice = TravelData.ChoiceOf(pending.Value.ChoiceId);
+            bool chest = pending.Value.ChoiceId is >= 99 and <= 109;
+            var choice = chest ? me.MercenaryOffer : TravelData.ChoiceOf(pending.Value.ChoiceId);
             if (choice == null || ChoiceMessages.Position(choice, answer) is not int place) return;
             me.ItemChoice = null;
             var option = choice.Options[place];
+            if (chest)
+            {
+                me.MercenaryOffer = null;
+                if (me.IsInFight || !me.EquipmentItems.TryGetValue(pending.Value.ItemUid, out var box) ||
+                    box.Template != pending.Value.ChoiceId + 34185 || box.Quantity <= 0 ||
+                    !MercenaryRewards.Resource(option, out int gid) || Forgemagic.TemplateOf(gid) == null) return;
+                using var scope = SessionContext.Push(session);
+                if (!await ItemUseHandler.SpendOneAsync(session, box.Uid)) return;
+                if (await WorkshopHandler.GiveAsync(session.Stream, gid, 1))
+                    await session.SendAsync(InfoMessages.ItemChange(InfoMessages.ItemGained, 1, gid));
+                else await WorkshopHandler.GiveAsync(session.Stream, box.Template, 1);
+                return;
+            }
             if (option.RewardType != TravelData.GoToMapReference) return;
 
             if (!me.EquipmentItems.TryGetValue(pending.Value.ItemUid, out var item) || item.Quantity <= 0) return;

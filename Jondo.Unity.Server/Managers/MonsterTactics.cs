@@ -27,7 +27,8 @@ namespace Jondo.Unity.Server.Managers
     ///   heal     the life it gives back to the most wounded of its side, if any is wounded
     ///   debuff   AP and MP taken from an enemy that still has them
     ///   buff     once a turn, and only when nothing better is at hand
-    ///   summon   once a turn, when a cell next to it is free
+    ///   summon   once a turn, when a cell next to it is free; a monster whose spell states more
+    ///            casts a turn repeats that one spell up to them
     ///
     /// divided by what it costs, and a little less for every cell it has to walk. The fight's
     /// own limits apply: per turn, per target, and the cooldown.
@@ -494,6 +495,49 @@ namespace Jondo.Unity.Server.Managers
         {
             // Scoped to the current PvE companion's plan. Monsters, PvP and Heroes use the normal weights.
             internal bool PartyBot { get; init; }
+            internal bool DungeonBot { get; init; }
+
+            // Only automated party members opt in. Rebuild on every live decision so a
+            // disarmed Bonbombe or a removed glyph immediately frees its cells.
+            internal Func<int, int>? EndRisk { get; init; }
+
+            internal Board WithBossMechanics(IEnumerable<Glifo> glyphs)
+            {
+                var bombs = Fighters.Where(f => f.IsAlive && f.MonsterId == 3725
+                    && !f.Buffs.TieneEstado(198)).Select(f => MapGeometry.CellToPoint(f.CellId)).ToArray();
+                HashSet<int>? lethal = null, protection = null;
+                foreach (var g in glyphs)
+                {
+                    if (g.Gastado || g.QuitadaAvisada) continue;
+                    // Kimbo's two parities and both Korriandre triggers.
+                    if (g.Hechizo is 1077 or 1078 or 2700 or 2701)
+                        (lethal ??= new()).UnionWith(g.Casillas);
+                    else if (g.Hechizo == 3487 && Round >= 2)
+                        (protection ??= new()).UnionWith(g.Casillas);
+                }
+                // The Disciple may lay the board immediately before our next turn.
+                // Kimbo passes state 29 (odd) or 30 (even) via 1076/1075.
+                var kimbo = Fighters.FirstOrDefault(f => f.IsAlive && f.MonsterId == 1045);
+                var disciple = kimbo == null ? null : Fighters.FirstOrDefault(f =>
+                    f.IsAlive && f.MonsterId == 1088 && f.TeamId == kimbo.TeamId);
+                int parity = kimbo == null || disciple == null ? -1 :
+                    kimbo.Buffs.TieneEstado(29) ? 1 : kimbo.Buffs.TieneEstado(30) ? 0 : -1;
+                if (bombs.Length == 0 && lethal == null && protection == null && parity < 0) return this;
+                int Risk(int cell)
+                {
+                    int risk = lethal?.Contains(cell) == true ? 100 : 0;
+                    if (parity >= 0 && MapGeometry.Distance(cell, disciple!.CellId) % 2 == parity) risk += 100;
+                    if (protection != null && !protection.Contains(cell)) risk++;
+                    // Nova (4689) is a cross of radius ten, including chained red bombs.
+                    var (x, y) = MapGeometry.CellToPoint(cell);
+                    foreach (var b in bombs)
+                        if ((x == b.X && Math.Abs(y - b.Y) <= 10) ||
+                            (y == b.Y && Math.Abs(x - b.X) <= 10)) risk += 10;
+                    return risk;
+                }
+                return this with { EndRisk = Risk };
+            }
+
 
             public Func<int, bool> Walkable { get; init; } = _ => true;
             public Func<int, int, bool> Sees { get; init; } = (_, _) => true;
@@ -840,7 +884,8 @@ namespace Jondo.Unity.Server.Managers
             var mirrored = MirroredFroms(board, monster, portalCells, enemies, reach);
 
             // One summon a turn, whichever spell brings it: a Feca with three of them spent a whole
-            // turn putting out barricades.
+            // turn putting out barricades. A monster repeats the one it cast when the spell states
+            // more than one a turn: Hyakune puts out his three eyes in the same turn (20041).
             bool summoned = spells.Any(s => s.Summons && monster.LanzadosEsteTurno.TryGetValue(s.Id, out int n) && n > 0);
 
             foreach (var spell in spells)
@@ -848,15 +893,17 @@ namespace Jondo.Unity.Server.Managers
                 if (spell.Cost < 0 || spell.Cost > monster.CurrentAP) continue;
                 // A javelin that hits and leaves its lance is a blow first: only the spells that
                 // do nothing but summon wait for the next turn.
-                if (spell.Summons && summoned && !spell.Offensive) continue;
+                monster.LanzadosEsteTurno.TryGetValue(spell.Id, out int thisTurn);
+                bool repeats = spell.Summons && spell.PerTurn > 1 && thisTurn > 0 && spell.Cost > 0
+                               && monster.MonsterId > 0 && !monster.IsBot;
+                if (spell.Summons && summoned && !spell.Offensive && !repeats) continue;
                 if (spell.Cost == 0 && spell.Utility <= 0 && !spell.Offensive) continue;
                 if (monster.Recarga.TryGetValue(spell.Id, out int wait) && wait > 0) continue;
-                monster.LanzadosEsteTurno.TryGetValue(spell.Id, out int thisTurn);
                 if (spell.PerTurn > 0 && thisTurn >= spell.PerTurn) continue;
                 // Support once a turn: a monster that buffs itself three times has wasted two.
                 // And anything free once a turn too, or a free spell is cast until the cap.
                 // A meal is neither: the Famished Doll eats two summons a turn (710).
-                if ((!spell.Offensive || spell.Cost == 0) && thisTurn > 0 && !(spell.EatsSummons && spell.PerTurn > 1)) continue;
+                if ((!spell.Offensive || spell.Cost == 0) && thisTurn > 0 && !repeats && !(spell.EatsSummons && spell.PerTurn > 1)) continue;
 
                 // Nearest cells first, and an aim weighed from the nearest cell it can be cast from:
                 // farther away it is worth the same and costs the walk -- unless where it is cast
@@ -1052,6 +1099,8 @@ namespace Jondo.Unity.Server.Managers
             // Where it can get to once the tackles of its way are paid: a monster held in melee
             // does not plan a retreat its MP will not cover.
             var reach = Reachable(board, monster);
+            if (!reach.ContainsKey(monster.CellId))
+                return reach.Values.OrderBy(path => path.Count).First();
             if (enemies.Count == 0 || reach.Count <= 1) return new List<int> { monster.CellId };
 
             int Nearest(int cell) => enemies.Min(e => MapGeometry.Distance(cell, e.CellId));
@@ -1119,7 +1168,10 @@ namespace Jondo.Unity.Server.Managers
                 // from two cells and are only beaten by reaching all five at once.
                 int standoff = MonsterStandoffs.For(monster.MonsterId);
                 int want = standoff > 0 ? standoff : attack!.ReachFor(monster);
+                // Keep a useful firing lane for the next turn rather than retreating to maximum range.
+                if (board.DungeonBot && standoff == 0) want = Math.Min(want, Math.Max(4, attack!.MinRange));
                 chosen = cells.OrderBy(kv => Math.Abs(Nearest(kv.Key) - want)
+                                             + (board.DungeonBot && !enemies.Any(e => board.Sees(kv.Key, e.CellId)) ? 3 : 0)
                                              + (Seen(kv.Key) ? HiddenWorth : 0) + (Stuck(kv.Key) ? StuckCost : 0))
                               .ThenByDescending(kv => Nearest(kv.Key))
                               .ThenBy(kv => kv.Value.Count).First();
@@ -1245,6 +1297,14 @@ namespace Jondo.Unity.Server.Managers
                     queue.Enqueue(next);
                 }
             }
+            // Restrict destinations after pathfinding. A dangerous end cell can still
+            // be crossed, and a trapped fighter retains the least exposed choices.
+            if (board.EndRisk is { } risk)
+            {
+                int best = routes.Keys.Min(risk);
+                foreach (int cell in routes.Keys.Where(c => risk(c) > best).ToArray())
+                    routes.Remove(cell);
+            }
             return routes;
         }
 
@@ -1260,7 +1320,7 @@ namespace Jondo.Unity.Server.Managers
         {
             var mirrored = new HashSet<(int From, int Entry)>();
             var network = board.Portals?.Invoke();
-            if (network == null || portalCells.Count < 2 || !CanUsePortals(monster)) return mirrored;
+            if (network == null || portalCells.Count < 2) return mirrored;
             long Occupant(int cell)
                 => board.Fighters.FirstOrDefault(f => f.IsAlive && !f.EstaCargado && f != monster && f.CellId == cell)?.Id ?? 0;
             foreach (int entryCell in portalCells)
@@ -1464,12 +1524,12 @@ namespace Jondo.Unity.Server.Managers
             // Aimed at the one of its side it names, the blow lands round him on the enemies only.
             if (namedAlly && spell.Damage > 0)
                 foreach (var hit in enemies.Where(e => Hit(spell, from, aim, e)))
-                    value += TargetWorth(spell, monster, hit, board.PartyBot);
+                    value += TargetWorth(spell, monster, hit, board.PartyBot, board.DungeonBot);
 
             if (spell.Damage > 0 && (onEnemy || spell.OnSelf))
             {
                 foreach (var hit in enemies.Where(e => Hit(spell, from, aim, e)))
-                    value += TargetWorth(spell, monster, hit, board.PartyBot) + StripWorth(spell, monster, hit);
+                    value += TargetWorth(spell, monster, hit, board.PartyBot, board.DungeonBot) + StripWorth(spell, monster, hit);
                 if (spell.HurtsAllies)
                     foreach (var own in allies.Where(a => Hit(spell, from, aim, a)))
                     {
@@ -1611,7 +1671,7 @@ namespace Jondo.Unity.Server.Managers
         private static double Worth(Spell spell, Fighter monster, Fighter enemy)
             => TargetWorth(spell, monster, enemy, false);
 
-        private static double TargetWorth(Spell spell, Fighter monster, Fighter enemy, bool partyBot)
+        private static double TargetWorth(Spell spell, Fighter monster, Fighter enemy, bool partyBot, bool dungeonBot = false)
         {
             // An opponent's summon must strike the Kolosso to trigger its vulnerability.
             if (monster.EsInvocado && monster.TeamId != enemy.TeamId && enemy.MonsterId == 2986
@@ -1619,7 +1679,7 @@ namespace Jondo.Unity.Server.Managers
                 return 150;
 
             return SpellStates.IsInvulnerable(enemy) || !spell.DamagesByMask(monster, enemy)
-                ? 0 : WorthOfBlow(Blow(spell, monster, enemy), enemy, partyBot);
+                ? 0 : WorthOfBlow(Blow(spell, monster, enemy), enemy, partyBot, dungeonBot);
         }
 
         // Both the beam search and revalidation use the current (possibly simulated) HP.
@@ -1632,10 +1692,13 @@ namespace Jondo.Unity.Server.Managers
             if (!board.PartyBot) return effective * (who.CurrentHP * 2 < who.MaxHP ? 1.5 : 1.0);
             if (who.EsInvocado) return effective * 0.55;
             double fraction = (double)who.CurrentHP / who.MaxHP;
+            // Save endangered allies first. At safe HP spend AP on the encounter instead.
+            if (board.DungeonBot)
+                return effective * (fraction <= 0.35 ? 7.0 : fraction <= 0.55 ? 3.8 : fraction <= 0.70 ? 1.6 : 0.40);
             return effective * (fraction <= 0.30 ? 4.5 : fraction <= 0.5 ? 2.6 : fraction <= 0.7 ? 1.45 : 0.85);
         }
 
-        private static double WorthOfBlow(double blow, Fighter enemy, bool partyBot = false)
+        private static double WorthOfBlow(double blow, Fighter enemy, bool partyBot, bool dungeonBot)
         {
             double worth = Math.Min(blow, enemy.CurrentHP);
             if (blow >= enemy.CurrentHP) worth += enemy.MaxHP * 0.5;
@@ -1645,6 +1708,7 @@ namespace Jondo.Unity.Server.Managers
                 // Removing a source of damage buys a whole party turn. If nobody can
                 // finish it now, focus fire instead of splitting damage evenly.
                 worth *= 1 + 0.65 * (1 - (double)enemy.CurrentHP / enemy.MaxHP);
+                if (dungeonBot) worth *= 1.25 + 0.35 * (1 - (double)enemy.CurrentHP / enemy.MaxHP);
                 if (blow >= enemy.CurrentHP) worth += Math.Min(enemy.MaxHP * 0.45, blow * 1.5);
             }
             if (enemy.EsInvocado) worth *= 0.6;
@@ -1659,14 +1723,15 @@ namespace Jondo.Unity.Server.Managers
         public static double Blow(Spell spell, Fighter caster, Fighter target)
             => Blow(spell.Damage, spell.Element, caster, target);
 
-        public static double Blow(double baseDamage, ElementType element, Fighter caster, Fighter target)
+        /// <param name="networkCombo">On an explosion set off with others, the combos of all of them, in percent.</param>
+        public static double Blow(double baseDamage, ElementType element, Fighter caster, Fighter target, int networkCombo = -1)
         {
             int characteristic = Math.Max(0, caster.GetStatForElement(element));
             double raw = baseDamage * (100 + characteristic + Math.Max(0, caster.Power)) / 100.0 + caster.FlatDamage;
             int resistance = Math.Clamp(target.CappedResistance(target.GetResPctForElement(element)), -100, 100);
             // And a bomb's combo, as the fight deals it (FightHandler, THE COMBO): from nothing at
-            // Combo I to +360% at XV -- the Tymador's Detonador is worth what the bomb has grown.
-            int combo = Combo.PercentOf(caster);
+            // Combo I to +360% at XV -- the Tymador's Detonador is worth what the bombs have grown.
+            int combo = networkCombo >= 0 ? networkCombo : Combo.PercentOf(caster);
             return Math.Max(0, raw * (100 - resistance) / 100.0 * (100 + combo) / 100.0);
         }
 
@@ -1794,10 +1859,26 @@ namespace Jondo.Unity.Server.Managers
                         if (board.Walkable(cell)) aims.Add(cell);
                 }
 
-                // The last ally to fall comes back on a free cell by the caster.
+                // The last ally to fall comes back on a free cell by the caster, or, when the spell
+                // does not reach that near, on the free ones in its range nearest the enemy: Cycle
+                // (2403) goes from 5 to 10 cells, and with the enemy next to him Grolloum had no
+                // cell to try and brought nobody back.
                 if (spell.Rows.Any(r => r.EffectId is Revives or RevivesToo))
+                {
                     foreach (int cell in MapGeometry.GetNeighbors(from))
                         if (board.Walkable(cell) && !board.Occupied(cell)) aims.Add(cell);
+                    if (spell.MinRange > 1)
+                    {
+                        int reach = spell.ReachFor(monster);
+                        foreach (int cell in Enumerable.Range(0, MapGeometry.MaxCells)
+                                     .Where(c => { int d = MapGeometry.Distance(from, c); return d >= spell.MinRange && d <= reach; })
+                                     .Where(c => board.Walkable(c) && !board.Occupied(c) && OnItsLines(spell, from, c))
+                                     .Where(c => !spell.NeedsLineOfSight || board.Sees(from, c))
+                                     .OrderBy(c => enemies.Select(e => MapGeometry.Distance(c, e.CellId)).DefaultIfEmpty(0).Min())
+                                     .Take(SummonCellsTried))
+                            aims.Add(cell);
+                    }
+                }
 
                 // A portal goes by the enemy, its way out, and by the caster, its way in.
                 if (spell.LaysPortals)
@@ -1960,6 +2041,8 @@ namespace Jondo.Unity.Server.Managers
             // rows do not. Emboscada marks the enemy (130) and its turrets' specials strike whoever
             // carries the mark: weighed without it, they struck nobody.
             var marked = new List<(Fighter Who, int State)>();
+            // The combos of the bomb network whose explosions are being weighed; -1 outside one.
+            int network = -1;
 
             void Rows(int spellId, IReadOnlyList<SpellEffect> rows, Fighter caster, int castFrom, int castAim,
                       double weight, int depth)
@@ -1977,11 +2060,8 @@ namespace Jondo.Unity.Server.Managers
 
                     if (id is KillsAndReplaces or KillsAndReplacesBySummon)
                     {
-                        // Most replacements transform a friendly summon. The Dark Hornbeam's
-                        // Invocation de Pousse (6383) explicitly needs an enemy summon (J).
-                        bool enemySummon = row.TargetMask == "J";
                         var replaced = ReachOf(board, row, caster, castFrom, castAim)
-                            .FirstOrDefault(w => w.EsInvocado && (w.TeamId != monster.TeamId) == enemySummon);
+                            .FirstOrDefault(w => CanReplace(caster, row, w));
                         if (replaced != null && !summoned && row.DiceNum > 0 && EffectEngine.CasterMeets(caster, row))
                         {
                             value += p * (SummonStanding(monster, caster, row) + 15 * (Nearest(castFrom) - Nearest(replaced.CellId)));
@@ -2100,6 +2180,14 @@ namespace Jondo.Unity.Server.Managers
                             blows.TryGetValue(who, out double had);
                             blows[who] = had + who.CurrentHP * p;
                         }
+
+                        // One of its own summons eaten on purpose: the row names it (F) and another
+                        // gives the caster something for it. Uwabami's 17207 swallows its bottle for
+                        // 100 % damage; weighed as nothing, it never did.
+                        if (reached.Any(w => w.TeamId == monster.TeamId && w != caster && w.EsInvocado
+                                             && NamedBy(row.TargetMask, w.MonsterId))
+                            && rows.Any(r => r.EffectId is 120 or 138 && r.DiceNum > 0 && r.TargetMask == "C"))
+                            value += OwnSummonEaten * p;
                         continue;
                     }
 
@@ -2126,7 +2214,8 @@ namespace Jondo.Unity.Server.Managers
                         var element = ElementOf(id, caster);
                         foreach (var who in reached)
                         {
-                            double blow = Shielded(caster, castFrom, who) ? 0 : Blow(dice, element, caster, who) * p;
+                            double blow = Shielded(caster, castFrom, who) ? 0
+                                : (network >= 0 ? Blow(dice, element, monster, who, network) : Blow(dice, element, caster, who)) * p;
                             if (who.TeamId != monster.TeamId)
                             {
                                 blows.TryGetValue(who, out double had);
@@ -2172,12 +2261,13 @@ namespace Jondo.Unity.Server.Managers
                     // The fixed heals of the other elements too (2998 to 3002), grown by their own
                     // characteristic: the Amargura de la Psicopompa heals in his best element (32950).
                     if (id == Jondo.Unity.World.Combat.EffectSupport.FireHeal || id == Jondo.Unity.World.Combat.EffectSupport.HealPercent
-                        || EffectEngine.IsFixedHeal(id))
+                        || id == Jondo.Unity.World.Combat.EffectSupport.FlatHeal || EffectEngine.IsFixedHeal(id))
                     {
                         foreach (var who in reached)
                         {
                             double amount = id == Jondo.Unity.World.Combat.EffectSupport.HealPercent
                                 ? who.MaxHP * Average(row) / 100.0
+                                : id == Jondo.Unity.World.Combat.EffectSupport.FlatHeal ? Average(row)
                                 : id == Jondo.Unity.World.Combat.EffectSupport.FireHeal
                                     ? Average(row) * (100 + Math.Max(0, caster.Intelligence)) / 100.0
                                     : Average(row) * (100 + Math.Max(0, EffectEngine.FixedHealPoints(row, caster, board.Round))) / 100.0;
@@ -2219,12 +2309,15 @@ namespace Jondo.Unity.Server.Managers
                         // cell and at its grade (EffectEngine, ActivarBomba) -- the Tymador's
                         // Detonador on a bomb by the enemy is the bomb's blow on him.
                         if (depth >= ValueDepth) continue;
-                        foreach (var bomb in BombChain(board.Fighters, reached))
+                        foreach (var (bomb, combo) in BombChain(board.Fighters, reached))
                         {
                             int explosion = Bombs.Explosion(bomb.MonsterId);
                             if (explosion == 0) continue;
+                            int before = network;
+                            network = combo;
                             Rows(explosion, SpellEffects.De(explosion, Math.Max(1, bomb.GradeIndex)), bomb, bomb.CellId, bomb.CellId,
                                  p, depth + 1);
+                            network = before;
                         }
                         continue;
                     }
@@ -2419,13 +2512,20 @@ namespace Jondo.Unity.Server.Managers
             Rows(spell.Id, spell.Rows, monster, from, aim, 1.0, 0);
 
             if (friendlyDamage != null && friendlyDamage.Any(pair => pair.Value >= pair.Key.CurrentHP)) return 0;
-            foreach (var (enemy, blow) in blows) value += WorthOfBlow(blow, enemy, board.PartyBot);
+            foreach (var (enemy, blow) in blows) value += WorthOfBlow(blow, enemy, board.PartyBot, board.DungeonBot);
             foreach (var (own, healed) in heals) value += HealWorth(board, own, healed);
             return value;
         }
 
         /// <summary>What the life a creature that hands blows back loses to them is worth, as a share of it.</summary>
         private const double EchoSelfCost = 0.3;
+
+        /// <summary>What a summon of its own eaten for what it gives is worth: more than a plain blow.</summary>
+        private const double OwnSummonEaten = 120;
+
+        /// <summary>Whether a row's mask names this very creature («F6378»).</summary>
+        private static bool NamedBy(string? mask, int monster)
+            => (mask ?? "").Split(',').Any(part => part.Trim() == "F" + monster);
 
         /// <summary>
         /// The base damage a spell has gained on its caster (293, «+#3 de daños básicos»): what Ira de
@@ -2639,22 +2739,20 @@ namespace Jondo.Unity.Server.Managers
         }
 
         /// <summary>
-        /// The bombs a detonation sets off: the ones it reaches, and every bomb walled to one of them,
-        /// and theirs -- «si una bomba está unida a otras por un muro y explota, hará explotar también
-        /// a las otras bombas del muro» (EffectEngine, ActivarBomba). Worked out before any goes off:
-        /// a bomb that has blown up holds no wall.
+        /// The bombs a detonation sets off -- the ones it reaches and the network of each
+        /// (<see cref="BombWalls.Network"/>) -- with the combos each one explodes with. Worked out
+        /// before any goes off: a bomb that has blown up holds no wall.
         /// </summary>
-        internal static List<Fighter> BombChain(IEnumerable<Fighter> everybody, IEnumerable<Fighter> reached)
+        internal static List<(Fighter Bomb, int Combo)> BombChain(IEnumerable<Fighter> everybody, IEnumerable<Fighter> reached)
         {
             var all = everybody.ToList();
-            var chain = new List<Fighter>();
-            var queue = new Queue<Fighter>(reached.Where(b => b.IsAlive));
-            while (queue.Count > 0)
+            var chain = new List<(Fighter Bomb, int Combo)>();
+            foreach (var bomb in reached.Where(b => b.IsAlive))
             {
-                var bomb = queue.Dequeue();
-                if (chain.Contains(bomb)) continue;
-                chain.Add(bomb);
-                foreach (var other in BombWalls.LasDelMismoMuro(all, bomb)) queue.Enqueue(other);
+                if (chain.Any(c => c.Bomb == bomb)) continue;
+                var network = BombWalls.Network(all, bomb);
+                int combo = Combo.PercentOfNetwork(network);
+                chain.AddRange(network.Select(one => (one, combo)));
             }
             return chain;
         }
@@ -2690,6 +2788,21 @@ namespace Jondo.Unity.Server.Managers
         /// <summary>The life from which a summon counts whole for standing on the board: a turret, a doll.</summary>
         private const double SturdySummonLife = 1500;
 
+        // Graine de Dremoan (2415) replaces a zombie on either side (A,E74,g).
+        // The player's summon bears state 74 after Pourrissement accéléré. The other
+        // route is a monster revived by Dremoan, which may have no summoner.
+        private static bool IsDremoanSeed(SpellEffect row)
+            => row.EffectId == KillsAndReplaces && row.DiceNum == 2971;
+
+        private static bool CanReplace(Fighter caster, SpellEffect row, Fighter target)
+        {
+            if (IsDremoanSeed(row))
+                return target != caster && target.Buffs.TieneEstado(74)
+                    && (target.EsInvocado || (target.IsMonster && target.TeamId == caster.TeamId));
+            // Most replacements target a friendly summon. The Dark Hornbeam needs an enemy summon (J).
+            return target.EsInvocado && (target.TeamId != caster.TeamId) == (row.TargetMask == "J");
+        }
+
         /// <summary>
         /// What a creature put down is worth for standing on the board -- blocking, taking blows,
         /// being there to cast its own --: a blow or two of the bot's, the more the longer it lasts.
@@ -2716,7 +2829,8 @@ namespace Jondo.Unity.Server.Managers
         /// (FightHandler.Projection): the portal on, a network behind it to go through, the caster
         /// one the portals let in; the vector from the caster to the portal laid from the way out,
         /// and «+#3% daños, +#1% de daños por casilla que separe entre 2 portales». Null when the
-        /// spell would land on the portal itself.
+        /// spell would land on the portal itself. Landing is -1 when nothing may be cast through:
+        /// the aim leads off the board, off its ground, or out of sight of the way out.
         /// </summary>
         internal static Projection? ThroughPortals(Board board, Spell spell, Fighter caster, int from, int aim)
         {
@@ -2724,14 +2838,16 @@ namespace Jondo.Unity.Server.Managers
             var network = board.Portals();
             if (network == null || network.Count < 2) return null;
             var entry = network.At(aim);
-            if (entry == null || !entry.Active || !CanUsePortals(caster)) return null;
+            if (entry == null || !entry.Active || !caster.IsAlive) return null;
             long Occupant(int cell)
                 => board.Fighters.FirstOrDefault(f => f.IsAlive && !f.EstaCargado && (f == caster ? from : f.CellId) == cell)?.Id ?? 0;
             var chain = network.Chain(entry, Occupant);
             if (chain.Count < 2) return null;
             int exit = chain[chain.Count - 1].Cell;
             int lands = PortalNetwork.Projection(from, entry.Cell, exit);
-            if (!MapGeometry.IsValid(lands)) return null;
+            if (!MapGeometry.IsValid(lands) || !board.Walkable(lands)
+                || spell.NeedsLineOfSight && lands != exit && !board.Sees(exit, lands))
+                return new Projection(-1, exit, 0);
             return new Projection(lands, exit, PortalNetwork.BonusPercent(chain));
         }
 
@@ -2752,6 +2868,7 @@ namespace Jondo.Unity.Server.Managers
             if (!spell.HasRows) return Value(spell, monster, target, aim, from, enemies, allies, board);
             if (ThroughPortals(board, spell, monster, from, aim) is { } through)
             {
+                if (through.Landing < 0) return 0;
                 board.ThroughPortal?.Invoke(true);
                 try
                 {

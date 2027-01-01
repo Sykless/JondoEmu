@@ -5,6 +5,7 @@
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <JondoClientMod>true</JondoClientMod>
     <!-- Where the Dofus client is. It used to carry the absolute path of one specific machine,
          so here it finds itself and can be passed from outside:
 
@@ -23,17 +24,19 @@
   <PropertyGroup>
     <JondoClientVersion Condition="'$(JondoClientVersion)' == '' And $(DofusClientDir.Contains('3.8.2.5'))">3.8.2.5</JondoClientVersion>
     <JondoClientVersion Condition="'$(JondoClientVersion)' == ''">3.6.10.11</JondoClientVersion>
-    <!-- The usual client's DLL stands beside the project; another's, in a folder of its own. -->
-    <StagedDllDir>$(MSBuildProjectDirectory)</StagedDllDir>
-    <StagedDllDir Condition="'$(JondoClientVersion)' != '3.6.10.11'">$(MSBuildProjectDirectory)\Clients\$(JondoClientVersion)</StagedDllDir>
+    <DefineConstants Condition="'$(JondoClientVersion)' == '3.8.2.5'">$(DefineConstants);JONDO_CLIENT_DECEMBER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Clients\*.cs" />
     <Compile Include="Clients\$(JondoClientVersion).cs" />
+    <!-- The Temporis editions are played with the 3.6 client; their files use names of its assemblies. -->
+    <Compile Remove="Osatopia*.cs;Mobedex.cs" Condition="'$(JondoClientVersion)' == '3.8.2.5'" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="..\Jondo.Unity.Core\ClientPorts.cs" Link="ClientPorts.cs" />
+    <Compile Include="..\Jondo.Unity.Core\LaunchPorts.cs" Link="LaunchPorts.cs" />
+    <Compile Include="..\Jondo.Unity.Core\NameLetters.cs" Link="NameLetters.cs" />
     <!-- The client's admin menu (see StaffConsole.InstallAdminMenuFile). -->
     <EmbeddedResource Include="Admin\menuadmin.fr.xml" LogicalName="menuadmin.fr.xml" WithCulture="false" />
     <EmbeddedResource Include="Admin\menuadmin.en.xml" LogicalName="menuadmin.en.xml" WithCulture="false" />
@@ -62,4 +65,7 @@
           OverwriteReadOnlyFiles="true" />
     <Message Text="[Deploy] JondoFix.dll en $(DofusClientDir)\Mods." Importance="high" />
   </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="AscensionSeed.png" LogicalName="Jondo.Ascension.png" />
+  </ItemGroup>
 </Project>

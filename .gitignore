@@ -10,6 +10,7 @@ runtimes/
 /host-artifacts/
 /mods/*/
 /mods/*.dll
+/mods/*.manifest.json
 .avalonia-build-tasks/
 *.pdb
 *.deps.json
@@ -33,6 +34,9 @@ runtimes/
 # What each server sets in its Settings window: its own, not the repository's.
 config/
 
+# The Temporis editions installed beside the classic world, each with its own accounts and characters.
+/temporis/
+
 # ─── Databases ──────────────────────────────────────────────────────────────
 # world.db is 240 MB: it is distributed compressed in datos/world.zip and the emulator extracts it on its own
 # the first time. auth.db it creates itself with its test account.
@@ -54,6 +58,7 @@ DofusClient/
 tools/
 *.py
 !AssetImport/catalogue.py
+!AssetImport/Osatopia/*.py
 !AssetImport/import-beta.py
 !AssetImport/november_assets.py
 !AssetImport/test_november_assets.py
@@ -61,6 +66,9 @@ tools/
 !Jondo.Unity.Protocol.Game.Wire/Import/import-game.py
 !Jondo.Unity.Protocol.Game.Wire/Import/retarget-remap.py
 !Jondo.Unity.Protocol.Game.Wire/Import/test_import.py
+!Jondo.Unity.Protocol.Game.Wire/Import/compare-profiles.py
+!Jondo.Unity.Protocol.Game.Wire/Import/test_compare_profiles.py
+!Jondo.Unity.Protocol.Game.Wire/Import/review-candidates.py
 !Jondo.Unity.Protocol.Game.Wire/Import/test_retarget.py
 __pycache__/
 

@@ -28,6 +28,16 @@ public sealed class TutorialFlowTests
         public GameFrame Decode(ReadOnlySpan<byte> packet) => Profile.Decode(packet);
     }
 
+    // The two that carry an NPC's quests -- his own record and the map's index -- say the same.
+    private static void AssertMarks(GameSession session, long map, bool marked)
+    {
+        var npc = Assert.Single(Npcs.OnMap(map));
+        var actor = Assert.Single(MapActorMessages.NpcShown(npc, map).Actors);
+        var who = Assert.IsType<RolePlayActorCaseNpcStaticInformation>(Assert.IsType<ActorInformationCaseRolePlayActor>(actor.ActorInformation!.ActorCase).Value.ActorCase).Value;
+        Assert.Equal(marked, who.Quests != null);
+        Assert.Equal(marked, QuestEngine.MarksSnapshot(session, map)!.MapInformation.Any(one => one.MapId == map));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -88,6 +98,10 @@ public sealed class TutorialFlowTests
             Assert.IsType<ObjectAveragePricesEvent>(Assert.Single(await Act(new ObjectAveragePricesRequest())));
             Assert.Empty(await Act(new QuestStepInformationRequest(2545)));
 
+            // The voice has the quest to give and no figure to mark: a mark sent for it ends up over the player.
+            AssertMarks(session, Island, marked: false);
+            Assert.Contains(2545, QuestEngine.OfferedRightNowBy(8002, Island));
+
             var greeting = await Act(new NpcGenericActionRequest(Npcs.Talk, Island, -20000));
             Assert.Contains(new NpcDialogCreationEvent(Island, -20000), greeting);
             var question = Assert.Single(greeting.OfType<NpcDialogQuestionEvent>());
@@ -103,6 +117,7 @@ public sealed class TutorialFlowTests
                 m => AssertStep([m], 3226));
             var detail = AssertStep(await Act(new QuestStepInformationRequest(2545)), 3226);
             Assert.True(Assert.Single(detail.Objectives, o => o.ObjectiveId == 19534).ObjectivePending);
+            AssertMarks(session, Island, marked: false);
 
             if (walk)
             {
@@ -129,6 +144,10 @@ public sealed class TutorialFlowTests
             int[] set = [10784, 10785, 10794, 10797, 10798, 10799, 10800, 10801];
             Assert.Equal(set.Skip(walk ? 1 : 0), exit.OfType<ObjectAddedEvent>().Select(e => e.Object.Item.Gid));
             Assert.All(set, gid => Assert.Equal(1, Equipment.HowMany(session, gid)));
+            // The weight with the items, not on the next connection.
+            var weight = Assert.Single(exit.OfType<InventoryWeightEvent>());
+            Assert.Equal(ConnectionProtocol.Carried(session.State), weight.InventoryWeight);
+            Assert.InRange(exit.IndexOf(weight), exit.FindLastIndex(m => m is ObjectAddedEvent), exit.FindIndex(m => m is MapCurrentEvent));
             Assert.False(NpcHandler.IsDialogueOpen);
             Assert.Equal(walk ? 1 : 0, exit.OfType<DialogLeaveEvent>().Count());
             Assert.Contains(new MapCurrentEvent(Destination), exit);
@@ -136,6 +155,7 @@ public sealed class TutorialFlowTests
             Assert.Equal(Destination, session.MapId);
             Assert.Equal(MapManager.GetNearestWalkableCell(Destination, 127), session.State.CellId);
             Assert.Contains(await Act(new MapInformationRequest(Destination)), e => e is MapComplementaryInformationEvent { MapId: Destination });
+            AssertMarks(session, Destination, marked: true);
             Assert.Empty(await Act(new GuideModQuitRequest()));
             Assert.Empty(await Act(new QuestStepInformationRequest(2545)));
             var reconnected = GameSession.SinSocket();

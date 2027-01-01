@@ -3,6 +3,7 @@
        its owner turns «NPC portraits» on in the Mods page (a loose DLL in mods/, off by default). -->
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
+    <JondoClientMod>true</JondoClientMod>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
@@ -30,6 +31,12 @@
   <!-- Stage the DLL for release packaging (it goes to the server's mods folder). -->
   <Target Name="StageClientDll" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="StageClientMod" AfterTargets="Build" Condition="'$(StageClientMod)' == 'true'">
+    <Copy SourceFiles="$(TargetPath);$(MSBuildProjectDirectory)\manifest.json"
+          DestinationFiles="$(MSBuildProjectDirectory)\..\..\mods\NpcPortraits.dll;$(MSBuildProjectDirectory)\..\..\mods\NpcPortraits.manifest.json"
+          SkipUnchangedFiles="true" />
   </Target>
 
   <!-- Copied into a client's Mods folder only when asked (-p:DeployMod=true), never by a plain build:

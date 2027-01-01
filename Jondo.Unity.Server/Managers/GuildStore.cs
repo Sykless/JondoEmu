@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Jondo.Unity.Server.Database;
 using Microsoft.Data.Sqlite;
 
 namespace Jondo.Unity.Server.Managers
@@ -337,7 +338,7 @@ namespace Jondo.Unity.Server.Managers
 
         internal static SqliteConnection Open()
         {
-            var conexion = new SqliteConnection(ConnectionStringOverride ?? DatabaseManager.WorldConnectionString);
+            var conexion = new SqliteConnection(ConnectionStringOverride ?? DatabaseManager.WorldConnectionString).WithNames();
             conexion.Open();
             EnsureTables(conexion);
             return conexion;
@@ -459,16 +460,19 @@ namespace Jondo.Unity.Server.Managers
             };
         }
 
-        /// <summary>A guild by its name, case-insensitive. Null if there is none like that.</summary>
+        /// <summary>
+        /// The guild that a name clashes with: whatever the case, and in letters of another alphabet that look the same.
+        /// Null if there is none like that.
+        /// </summary>
         public static Guild ByName(string name)
         {
             using var conexion = Open();
             var query = conexion.CreateCommand();
-            query.CommandText = @"
+            query.CommandText = $@"
                 SELECT Id, Name, Level, Experience, EmblemSymbol, EmblemSymbolColor,
                        EmblemBackground, EmblemSymbolRgb, FoundedUtc, GuildKamas
-                FROM Guilds WHERE Name = $n COLLATE NOCASE LIMIT 1;";
-            query.Parameters.AddWithValue("$n", name ?? "");
+                FROM Guilds WHERE {NameFunctions.Alike} ORDER BY name_fold(Name) <> name_fold($name) LIMIT 1;";
+            query.Parameters.AddWithValue("$name", name ?? "");
             using var lector = query.ExecuteReader();
             if (!lector.Read()) return null;
             return new Guild
@@ -1183,12 +1187,15 @@ namespace Jondo.Unity.Server.Managers
         /// that does it best. No client data says which of the two it is. The number of times it
         /// went in is recorded anyway, which is what is needed to change our mind without losing anything.
         /// </remarks>
-        public static long RecordRaidScore(long guildId, int raidId, long score, DateTimeOffset when, long durationMs = 0)
+        public static long RecordRaidScore(long guildId, int raidId, long score, DateTimeOffset when, long durationMs = 0,
+            IReadOnlyList<long> participants = null)
         {
             string week = WeekOf(when);
             using var conexion = Open();
+            using var tx = conexion.BeginTransaction();
 
             var query = conexion.CreateCommand();
+            query.Transaction = tx;
             query.CommandText = "SELECT Score FROM GuildRaidScores " +
                                 "WHERE GuildId = $g AND RaidId = $r AND Week = $w;";
             query.Parameters.AddWithValue("$g", guildId);
@@ -1213,8 +1220,23 @@ namespace Jondo.Unity.Server.Managers
             apunta.Parameters.AddWithValue("$s", score);
             apunta.Parameters.AddWithValue("$ms", when.ToUnixTimeMilliseconds());
             apunta.Parameters.AddWithValue("$d", durationMs);
+            apunta.Transaction = tx;
             apunta.ExecuteNonQuery();
-
+            // The score and the people who earned it must change together.
+            // An equal run does not replace the first run in GuildRaidScores.
+            if (better && participants != null)
+            {
+                using var roster = conexion.CreateCommand();
+                roster.Transaction = tx;
+                roster.CommandText = GuildRaidLadder.RosterSchema + @"
+                    INSERT OR REPLACE INTO RaidBestTeam36(GuildId,RaidId,Week,Members) VALUES($g,$r,$w,$m);";
+                roster.Parameters.AddWithValue("$g", guildId);
+                roster.Parameters.AddWithValue("$r", raidId);
+                roster.Parameters.AddWithValue("$w", week);
+                roster.Parameters.AddWithValue("$m", string.Join(",", participants.Distinct()));
+                roster.ExecuteNonQuery();
+            }
+            tx.Commit();
             return better ? score : best;
         }
 

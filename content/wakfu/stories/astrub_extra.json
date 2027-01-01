@@ -1,0 +1,53 @@
+{
+ "about": "Astrub Knight rescue and Donallangelo's kitchen. The hard challenge starts at the counter inside world 885.",
+ "welcomes": [
+  {
+   "world": 887,
+   "until": 0,
+   "deed": {
+    "when": "not IsAchievementActive(1721) and not IsAchievementComplete(1721) and not IsAchievementActive(1726) and not IsAchievementComplete(1726)",
+    "quests": [
+     1721
+    ]
+   }
+  }
+ ],
+ "touches": [
+  {
+   "element": 23619,
+   "world": 885,
+   "when": "",
+   "deed": {
+    "puzzle": { "kitchen": 1, "start": [-1,-5,0], "states": [[3049,1],[3130,1]], "crate": 3206, "crates": [[-4,-12,0]] }
+   }
+  },
+  {
+   "element": 23620,
+   "world": 885,
+   "when": "",
+   "deed": {
+    "puzzle": { "kitchen": 2, "start": [-1,-5,0], "states": [[3049,1],[3052,1]], "crate": 3206, "crates": [[-4,-12,0]] },
+    "won": { "goals": [4261] }
+   }
+  },
+  {
+   "element": 23583,
+   "when": "IsAchievementComplete(2170) and IsAchievementRunning(1726)",
+   "deed": {"goals": [3299], "scene": [1722,14273]}
+  },
+  {
+   "element": 23583,
+   "when": "IsAchievementComplete(2170) and IsAchievementRunning(1721)",
+   "deed": {
+    "goals": [
+     3292
+    ],
+    "scene": [1722,14273]
+   }
+  }
+ ],
+ "goals": {
+  "3292": {},
+  "4261": {}
+ }
+}

@@ -5,7 +5,7 @@ namespace Jondo.Unity.Server.Dofus2;
 
 /// <summary>
 /// What a 2.x character has earned: experience, kamas, the points still to spend and where the others went, and
-/// the level of each spell. Kept in world.db (Dofus2Progress), apart from the 3.x characters' own records; the
+/// the level of each spell. Kept in dofus2.db (Dofus2Progress), apart from the 3.x characters' own records; the
 /// level itself is the character's, in the shared characters table.
 /// </summary>
 internal sealed class Dofus2Progress
@@ -36,28 +36,18 @@ internal sealed class Dofus2Progress
     public int SpellLevel(int spellId) => SpellLevels.GetValueOrDefault(spellId, 1);
 
     private static readonly ConcurrentDictionary<long, Dofus2Progress> Cache = new();
-    private static readonly object Gate = new();
-    private static bool _tableReady;
+    private static readonly object Gate = Dofus2Ledger.Gate;
 
-    private static SqliteConnection Open()
-    {
-        var connection = new SqliteConnection(DatabaseManager.WorldConnectionString);
-        connection.Open();
-        if (!_tableReady)
-        {
-            using var create = connection.CreateCommand();
-            create.CommandText = "CREATE TABLE IF NOT EXISTS Dofus2Progress (" +
-                                 "CharacterId INTEGER PRIMARY KEY, Experience INTEGER NOT NULL DEFAULT 0, " +
-                                 "Kamas INTEGER NOT NULL DEFAULT 0, StatsPoints INTEGER NOT NULL DEFAULT 0, " +
-                                 "SpellsPoints INTEGER NOT NULL DEFAULT 0, Vitality INTEGER NOT NULL DEFAULT 0, " +
-                                 "Wisdom INTEGER NOT NULL DEFAULT 0, Strength INTEGER NOT NULL DEFAULT 0, " +
-                                 "Intelligence INTEGER NOT NULL DEFAULT 0, Chance INTEGER NOT NULL DEFAULT 0, " +
-                                 "Agility INTEGER NOT NULL DEFAULT 0, Spells TEXT NOT NULL DEFAULT '');";
-            create.ExecuteNonQuery();
-            _tableReady = true;
-        }
-        return connection;
-    }
+    private const string Tables =
+        "CREATE TABLE IF NOT EXISTS Dofus2Progress (" +
+        "CharacterId INTEGER PRIMARY KEY, Experience INTEGER NOT NULL DEFAULT 0, " +
+        "Kamas INTEGER NOT NULL DEFAULT 0, StatsPoints INTEGER NOT NULL DEFAULT 0, " +
+        "SpellsPoints INTEGER NOT NULL DEFAULT 0, Vitality INTEGER NOT NULL DEFAULT 0, " +
+        "Wisdom INTEGER NOT NULL DEFAULT 0, Strength INTEGER NOT NULL DEFAULT 0, " +
+        "Intelligence INTEGER NOT NULL DEFAULT 0, Chance INTEGER NOT NULL DEFAULT 0, " +
+        "Agility INTEGER NOT NULL DEFAULT 0, Spells TEXT NOT NULL DEFAULT '');";
+
+    private static SqliteConnection Open() => Dofus2Ledger.Open(Tables);
 
     /// <summary>
     /// A character's progress. A character with no row yet starts at its level's experience floor with the points

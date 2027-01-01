@@ -1,5 +1,26 @@
 # Build-time protocol targets
 
+December's creation model now preserves the optional draconic lineage (`llk.gfop`, tag 2).
+Native proof: `CharacterCreation.m_lineageId` passes through `dgb`/`dgg` offset 48,
+then `ers.hlt`/`gtw` calls `llk.ctlw` (RVA `0x87D7B0`). Raw tag 3 remains unprojected.
+The legacy and November profiles explicitly omit the new nullable semantic member.
+`AssetImport` also retains `breedlineages`: the dragon is a sub-entity on hook 15,
+index 0, bones 9894, with the selected lineage's skin and indexed color. Creation
+stores this choice in `CharacterLineages`; existing characters without a choice
+use the first catalogue lineage. December's `kwe` snapshot supplies the six lineages
+after character selection and before loading-complete. The native spell window's
+`lzi` request changes the persisted selection outside fights and refreshes the owner's
+appearance and map audience. Native consumers `eud.zsa`/`lxp` and `gl.ncy` confirm
+the snapshot's selected ID, experience, optional bonus and level; `ggx.bksn` confirms
+the selection request. Lineage experience is not yet tracked: these older saves
+receive level one and zero experience independently of character level.
+Level administration sends typed level-up and weight events.
+Dungeon ordering prefers explicitly authored post-boss content before name heuristics,
+so December indoor maps without corridor destinations cannot move Kardorim to room 4.
+The asset importer now includes lineage spells and recursive spell dependencies,
+while keeping only the base/variant pairs in the spell bar catalogue. See
+[the client playtest and remaining Bellaphone limitations](3.8.2.5-playtest.md).
+
 The default server build uses the Game `3.6.10.10` and Connection `3.6.10.11`
 profiles. To build against the `3.8.1.2` beta protocol, run:
 
@@ -23,7 +44,8 @@ such as beta's client-side zaap pricing.
 Incoming aliases identify different requests between builds. The beta server skips requests
 without a typed handler rather than routing their aliases to default-client handlers. The
 November profile has no binding for the tag-storage and configuration events,
-so the typed entry sequence omits them. The
+so the typed entry sequence omits them. The 3.8 clients keep the inventory's sorting boxes to themselves,
+as filters by item type in the character's options (`FilteredBoxInfo`), and ask the server nothing about them. The
 sub-entity binding point category is projected as an integer wire value;
 the named category stays unset until a target value table is reviewed.
 Both targets use the same typed SQLite rows for general shortcuts.
@@ -74,8 +96,12 @@ oneof case names. Run it with `--build 18-11-2026` to retarget August to Novembe
 exceptions for each transition and protocol. The importer validates manifest stage completion and SHA-256 before writing. The December Game report
 used for the initial import was `cd6e922510888caeca248cf0a9f15cfbb6335d6d4e2559668b759abe553f3d5b`; Connection is
 `eb8389ac34ed28e171b411a5a9b1ad450fe2828422219e24ea45600f2f44dda9`.
-December has 1030 typed Game message bindings plus four envelope roles, 112 Game enums, and 37 Connection
+December has 1057 typed Game message bindings plus four envelope roles, 117 Game enums, and 37 Connection
 messages and eight enums. Unprojected wire fields remain available for raw inspection.
+
+Two December bindings were added by hand after the import, from what the 3.8.2.5 client reads and draws:
+`FightMark.MarkDataId` (`gfwi`, the row of the client's marks data that draws every mark except the prison
+glyph) and `FightMarkedCell.Color` (`gfvs`). A new import has to keep them.
 
 ### Messages without a name yet: `raw.json`
 
@@ -104,6 +130,33 @@ them in, the fields. Where both named dictionaries already speak, theirs is the 
 
 Run `JONDO_REMAP_CHECKOUT=../remap python3 -m unittest discover Jondo.Unity.Protocol.Game.Wire/Import`
 to rebuild both profiles in a temporary directory and compare their Game and Connection bindings and schemas.
+
+### Guilds and halls
+
+[GuildDispatch](../Jondo.Unity.Server/Network/GuildDispatch.cs) owns 50 requests across the three
+profiles, including refusals. Each recipient encodes its own events. Hall selection reloads the room
+before notifying the guild. Theme changes send the refresh followed by staging only to members in
+rooms of the chosen hall. Rank rights, recruitment lists, mission preferences and all 16 journal cases
+are read from the canonical storage format independently of the selected codec.
+
+`GuildCardEvent` (`jie`) and `GuildWeeklyActivityUpdatedEvent` (`jex`) have no UID. Each member sees
+their own token count. The reroll requester receives `GuildMissionRerollResponse` (`jed`) with the
+original signed UID and old UUID. Other members receive a mission update before the balance event.
+Mission listener start/stop return empty, correlated responses. Application listening retains the
+captured roster refresh on true and silence on false. Application lists honor count and offset;
+the August receiver (`0x518ff10`) references the entries and total, with no usage witness for tags 1/2.
+
+Two local semantic corrections follow `jondo-11-08-2026` client code:
+
+- `GuildMembersUI.ToggleWarnWhenMemberIsOnline` (`0x60275b0`) forwards the checkbox value to
+  `ffr.beex` (`0x51713c0`): true sends `jha` (start), false `jhf` (stop).
+- The shop receiver (`0x5185ae0`) passes the list's integer to `GuildShopUi.OnGuildShopList`
+  (`0x6046c30`), which sets `m_lastActiveAccountCount`. `ActiveAccountCount` drives pricing;
+  `GuildKamasUpdatedEvent` carries the balance separately.
+
+`3.6.10.10` acknowledges boost purchases with a boolean `GuildShopBuyBoostEvent`. Modern profiles
+use `GuildShopBuyBoostResponse` with the boost ID and request UID. The current purchase checks produce
+success or error; restricted (with date) and missing-right cases are also bound.
 
 ### Parties
 
@@ -262,9 +315,14 @@ the others are left out. The DLL of the usual client stands beside the project, 
 `JondoFix/Clients/<client>/`. What only one client needs goes in its own file as well, such as the chat
 library's check in 3.6.10.11, which 3.8.2.5 no longer has.
 
-Version 3.8.2.5 is played without the mod, with the address of the emulator in the client's own settings. Only
+Version 3.8.2.5 can be played without the mod, with the address of the emulator in the client's own settings. Only
 the chat service (friends and the launcher's contacts) needs it: that connection is always TLS and the client
 checks the certificate against the machine's.
+
+Heroes and Headhunters are built for a client the same way, with `-p:JondoProtocolTarget=<version>`: Heroes has
+`HeroesMod.December.cs` for 3.8.2.5, and Headhunters names nothing scrambled, so its source serves both. Every client
+mod (`JondoClientMod` in its project) carries its client's number in the assembly metadata `JondoClient`, which
+`ClientModTarget` reads: the server and the launcher refuse a DLL of another client.
 
 ### In a release
 
@@ -278,6 +336,95 @@ the zip, and `manifest-experimental-<platform>.json` has the hash of every file.
 To offer another version, add its row to `GameVersion` and package it under its key in the workflow.
 
 ## Verification and publish
+
+### Comparing 3.6.10.11 with 3.8.2.5
+
+From the repository root:
+
+```sh
+python Jondo.Unity.Protocol.Game.Wire/Import/compare-profiles.py --output ../profile-comparison-3.6.10.11-3.8.2.5
+python Jondo.Unity.Protocol.Game.Wire/Import/test_compare_profiles.py
+```
+
+This compares the maintained Remap-derived profiles by stable semantic identity.
+It exports messages/envelopes, field tags/types/presence, oneof branches, enum values,
+unprojected fields and construction policies as JSON and TSV. Original Any identities
+are retained separately from flattened C# aliases. Input SHA-256 hashes make the report
+reproducible. It writes reports only; it does not retarget production bindings or
+route requests to handlers.
+
+The legacy Game reference is the canonical `3.6.10.10` profile shared by `3.6.10.11`.
+Before reporting, the tool checks every canonical message field's number, type and
+repetition against `datos/protocolo_3.6.10.11.proto`, plus the canonical enum tables.
+The historical raw `.10` dump contains getter-only `HasX` properties that shifted
+field associations; it is not used as a comparison source. The maintained schema
+also supplies optional presence absent from the raw `.11` extraction.
+
+Current reviewed coverage is 996 common Game message types plus four envelope roles,
+37 Connection message types and 103 enums across both protocols. Twelve old Game
+bindings have no corresponding maintained December binding; two Game bindings exist
+only in December. Missing bindings do not prove removal from the client. Raw schemas
+also contain many types with no reviewed semantic name in either profile.
+
+`Import/reviewed-type-identities.json` separately records reviewed type identities
+that cannot construct a stable request. It links legacy repricing `kch` to December
+`keb`, whose price, quantity and listing fields are unresolved. Such a row is marked
+`reviewed_type_only`; it must never enable a handler or synthesize missing fields.
+
+### Native review of the 97 initial structural candidates
+
+Six pairs now have maintained semantic models and bindings in both the canonical
+legacy profile and December. Native consumer bodies were checked in the Windows
+3.6.10.11 and 3.8.2.5 clients, including the field reads and named UI/inventory calls.
+
+| Stable type | 3.6.10.11 | 3.8.2.5 | Reviewed projection |
+|---|---|---|---|
+| `EquipmentViewContentEvent` | `iuf` | `iuw` | Inventory objects and kamas shown by `WatchEquipmentUI.UpdateDisplay` |
+| `InventoryObjectsModifiedEvent` | `iuy` | `iwt` | Objects enumerated into `Inventory.ModifyItem` |
+| `ContactRemovedEvent` | `kpi` | `krx` | Success and nullable account tag; outer field tags swap |
+| `GuildBulletinEvent` | `jjf` | `jkl` | First social notice, sanitized and cached as the guild bulletin |
+| `GuildHouseUpdateEvent` | `jjp` | `jky` | House used to update or append a guild house |
+| `GuildContributionResultEvent` | `jle` | `jmr` | Contributed kamas and remaining contributions; counter moves to tag 3 |
+
+These are Jondo semantic type names. The contribution's result enum and the
+bulletin's second notice remain raw-only. No value meanings are inferred from enum
+ordinals. `ReviewedCandidateMappingsTests` supplies independent payload bytes for
+both profiles, presence/oneof checks, and raw retention checks. The December publish
+filter includes these tests. No gameplay handler is added by a correspondence alone.
+
+`Import/reviewed-candidate-bindings.json` records the field bridges and native
+consumer evidence. `retarget-remap.py` reapplies these additions to December after
+the manifest-verified Remap import, using the maintained canonical bindings; it
+does not guess November aliases. Missing or conflicting anchors fail import.
+
+`Import/review-candidates.py` audits a frozen candidate report against the client
+indices and extraction metadata. All 97 initial candidates were checked; 91 still
+lack sufficient semantic evidence. Consumer-domain agreement is supporting context,
+not confirmation, and a divergence may reflect a changed service rather than a
+proven removal. The remaining candidates do not enter production bindings.
+
+### Live client checks on 2026-12-12
+
+The December guild journal's validation action was captured sending `jjc`, UID `-1`,
+with the exact edited bulletin text in field 1 (`fxop`). Its maintained legacy
+counterpart is `jik.ftnd`. `GuildBulletinSetRequest.Content` binds only that reviewed
+field; field 2 remains raw in both profiles. The explicit bridge is also kept in
+`reviewed-candidate-bindings.json`, in addition to the six original native reviews.
+`ReviewedCandidateMappingsTests` includes the independent captured request bytes.
+
+The server routes channel chat and commands through the semantic request, and emits
+typed chat, command notices and kamas updates. General chat is restricted to the
+speaker's map and fight and retains the contact blocking filter. `ChatRoutingTests`
+checks delivery and entry eligibility. The guild bulletin update uses the new
+request and event, retaining rank permissions and persisted author/time. It is also
+sent on login and on the general guild tab. Cosmetic preview and outfit selection
+requests now have typed routes; the other cosmetic actions still need migration.
+
+Unbound declarations are grouped separately by graph structure using reviewed types
+as anchors. Aliases and field numbers never establish identity. Even a unique
+structural candidate is marked unusable as a semantic binding until reviewed; empty
+messages with identical shapes remain ambiguous. Refresh reviewed source exports
+through `retarget-remap.py`, as described above, rather than importing these candidates.
 
 ```sh
 dotnet msbuild Jondo.Unity.Server/Jondo.Unity.Server.csproj \
@@ -355,6 +502,18 @@ carry an explicit zero FM power; grinder and commission additions omit it. Both 
 to direct rune requests with an empty `ExchangeObjectMoveAndSetReadyResponse` and the request UID
 (August `kdb`, beta `kgc`; see [field omission policy](populated-unmapped-fields.md#direct-smithmagic-rune-response)).
 Beta also omits the unbound storage-tags refresh.
+
+Beta's draconic runes have their own fuse request (`koz`), which carries the choice made in the
+client's window: power, offence (source element) or defence (source and target elements). The server
+rewrites the lines and adds effect 4180, which closes the item to every later rune. At a commission
+the rune is only proposed: the customer gets `kpa` (draconic) or `kor` (transcendence) with a proposal
+ID and answers with `kox`; `kot` closes the question on either side. A proposal is dropped as soon as
+the item or the rune leaves the table. Beta also waits for an `ExchangeObjectMoveResponse` (`kfk`)
+before it fills a slot it has just freed. The other profiles do not carry any of these messages, and
+`SendIfCarriedAsync` skips the answer there.
+
+A choice window can ask for several choices at once (`AllowsSeveral`): 3 in `kum.gdfx` for
+beta and `ktf.gbro` for November. August has no such member.
 
 ### Interaction bindings and remaining producers
 

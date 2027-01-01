@@ -54,15 +54,69 @@ public interface IPartyWorld
     Task SendPartyAsync(ICharacterSession session, int partyId);
 }
 
+/// <summary>How a group whose heroes stay where they are goes in and out of a map.</summary>
+public enum GroupPlace
+{
+    /// <summary>Open ground: whoever stays, stays.</summary>
+    Open,
+    /// <summary>A dungeon's room and the like: those beside their master pass its doors with him, in, on and out.</summary>
+    Together,
+    /// <summary>A haven bag or a house's inside: they wait outside, and nobody is left in it.</summary>
+    Private,
+}
+
 public interface IMovementWorld
 {
+    GroupPlace PlaceOf(long mapId) => GroupPlace.Open;
+    /// <summary>Where a character comes out of the private place he is in; his own position anywhere else.</summary>
+    CharacterPosition WayOut(ICharacterSession character) => character.Position;
     IReadOnlyCollection<int>? WalkableCells(long mapId);
     int CellDistance(int from, int to);
     IReadOnlyList<int> FindPath(int from, int to, HashSet<int> walkable);
     Task DrawFollowerAsync(ICharacterSession master, ICharacterSession follower);
     Task RemoveActorAsync(long mapId, long characterId);
-    Task WalkFollowerAsync(ICharacterSession master, long characterId, IReadOnlyList<int> path);
+    /// <summary>
+    /// The cell a follower steps on next: where it really is, when it is still walking to its position. A path from anywhere
+    /// else would put it there at once.
+    /// </summary>
+    int FollowerCell(ICharacterSession follower);
+    /// <summary>How long a follower still takes to get to its position.</summary>
+    TimeSpan FollowerArrivesIn(ICharacterSession follower);
+    /// <summary>
+    /// Has a follower go along a path and gives it the last cell of it for its position. It sets off from the first one when it
+    /// gets there, if it is walking; a path of one cell stops it there. It does not wait for the follower.
+    /// </summary>
+    Task WalkFollowerAsync(ICharacterSession master, ICharacterSession follower, IReadOnlyList<int> path);
     void DiscoverZaap(long characterId, long mapId);
     Task UpdateAchievementsAsync(ICharacterSession master, ICharacterSession follower);
 }
+
+/// <summary>
+/// Gathering by a character with no client of his own. The host keeps the rules every player gathers by:
+/// the resource's reservation, the job's level, the reach, the duration, and what it all gives.
+/// </summary>
+public interface IHarvestWorld
+{
+    /// <summary>
+    /// The resource of this element of the controller's map, or null when it cannot be gathered now by a
+    /// plain harvest: taken, not a resource, or an element a quest or a scripted fight answers first.
+    /// </summary>
+    HarvestSpot? FindHarvest(ICharacterSession controller, int elementId);
+
+    /// <summary>Whether the character's own job level is enough.</summary>
+    bool CanHarvest(ICharacterSession follower, HarvestSpot spot);
+
+    bool InReach(HarvestSpot spot, int cell);
+
+    /// <summary>
+    /// The follower gathers from where he stands, start to end. Takes the controller's turn itself, at the start
+    /// and at the end, so it must not be called with that turn held. His controller's client sees the gesture;
+    /// the items, the experience and the quests are the follower's alone. A resource's protector attacks the controller.
+    /// </summary>
+    Task<HarvestResult> HarvestAsync(ICharacterSession controller, ICharacterSession follower, int elementId, CancellationToken stop);
+}
+
+public readonly record struct HarvestSpot(long MapId, int ElementId, int CellId);
+
+public enum HarvestResult { Harvested, Unavailable, Cancelled }
 

@@ -1,5 +1,8 @@
 namespace Jondo.Unity.Launcher;
 
+/// <summary>Where Ankama's CDN keeps a client: the game, the branch of its releases, and the build of the version.</summary>
+public sealed record CdnSource(string Game, string Release, string? Build = null);
+
 /// <summary>
 /// A version of the game the emulator is built for: the protocol its server speaks, the clients that speak it and
 /// what the launcher does with them.
@@ -11,9 +14,12 @@ namespace Jondo.Unity.Launcher;
 public sealed record GameVersion(string Key, string Protocol, IReadOnlyList<string> Clients, bool UsesClientMods)
 {
     /// <summary>The version everything is written and played on.</summary>
-    public static GameVersion Stable { get; } = new("stable", "3.6.10.10", ["3.6.10.11", "3.6.10.10"], UsesClientMods: true);
+    public static GameVersion Stable { get; } = new("stable", "3.6.10.10", ["3.6.10.11", "3.6.10.10"], UsesClientMods: true)
+    {
+        ZaapsFromAnywhere = true,
+    };
 
-    /// <summary>The newer client, still being tried. Its client is pointed at the emulator by its own settings, with no mods.</summary>
+    /// <summary>The newer client, still being tried. Its client is pointed at the emulator by its own settings, and its mods come in its own folder.</summary>
     public static GameVersion Experimental { get; } = new("experimental", "3.8.2.5", ["3.8.2.5"], UsesClientMods: false)
     {
         FreeTravel = true,
@@ -38,6 +44,30 @@ public sealed record GameVersion(string Key, string Protocol, IReadOnlyList<stri
         ReleasedIn = "August 2012",
     };
 
+    /// <summary>
+    /// Wakfu, another game of the same world: its client is Java, and every server answers it on a port of its own,
+    /// with the accounts of the emulator and characters apart.
+    /// </summary>
+    public static GameVersion Wakfu { get; } = new("wakfu", "Wakfu 1.94.3", ["1.94.3"], UsesClientMods: false)
+    {
+        IsWakfu = true,
+        Cdn = new CdnSource("wakfu", "main", "1.94.3.5490.345"),
+        FolderPrefix = "Cliente Wakfu ",
+    };
+
+    /// <summary>The file a Wakfu client's folder is known by: its settings.</summary>
+    public const string WakfuContent = "config.properties";
+
+    public bool IsWakfu { get; init; }
+
+    /// <summary>Any server plays it, on ports of its own: it neither needs one of its own nor closes the one open.</summary>
+    public bool PlayedByAnyServer => IsFlash || IsWakfu;
+
+    public CdnSource Cdn { get; init; } = new("dofus", "dofus3");
+
+    /// <summary>What the folder of a downloaded client is called, before its number.</summary>
+    public string FolderPrefix { get; init; } = "Cliente ";
+
     /// <summary>The file a Flash client's folder is known by: the game itself, which AIR runs.</summary>
     public const string FlashContent = "DofusInvoker.swf";
 
@@ -58,13 +88,13 @@ public sealed record GameVersion(string Key, string Protocol, IReadOnlyList<stri
     public bool FreeTravel { get; init; }
 
     /// <summary>
-    /// A known zaap may be travelled to with no teleporter open: the 3.8.2.5 autopilot and world map send the
+    /// A known zaap may be travelled to with no teleporter open: the 3.6 map menu and the 3.8.2.5 autopilot send the
     /// TeleportRequest straight away, with the Unknown5 teleporter type as its source.
     /// </summary>
     public bool ZaapsFromAnywhere { get; init; }
 
     /// <summary>The ones the launcher offers, the usual one first.</summary>
-    public static IReadOnlyList<GameVersion> Offered { get; } = [Stable, Experimental, Flash];
+    public static IReadOnlyList<GameVersion> Offered { get; } = [Stable, Experimental, Flash, Wakfu];
 
     /// <summary>The one this build speaks.</summary>
     public static GameVersion Compiled =>
@@ -78,6 +108,9 @@ public sealed record GameVersion(string Key, string Protocol, IReadOnlyList<stri
 
     /// <summary>The client to download for it, the newest it supports.</summary>
     public string Client => Clients[0];
+
+    /// <summary>The folder of its own that its server has inside the emulator's: «Experimental 3.8.2.5».</summary>
+    public string Folder => char.ToUpperInvariant(Key[0]) + Key[1..] + " " + Client;
 
     /// <summary>The key of the launcher's preferences that says where its client is: each version has its own.</summary>
     public string ClientPreference => this == Stable ? "cliente" : "cliente-" + Client;

@@ -58,7 +58,8 @@ public sealed class MatchmakingTests : IDisposable
         Assert.Null(state.BanSeconds);
         Assert.Equal(DungeonManager.All.Values.Where(d => d.AutoGroup && d.FirstRoom != 0).Select(d => d.Id).Order(),
             state.Dungeons.Select(d => d.DungeonId));
-        Assert.All(state.Dungeons, d => Assert.Equal(0, d.AnomalyPercentage));
+        Assert.All(state.Dungeons, d => Assert.Equal(
+            AnomalyHandler.ZoneBonusAt(DungeonManager.Get(d.DungeonId).FirstRoom), d.AnomalyPercentage));
         Assert.Contains(state.Dungeons, d => d.DungeonId == 141);
         await player.Send(new DungeonMatchmakingSearchRequest(new DungeonMatchmakingSearchRequestCaseNone()));
         Assert.Equal(Refusal.InvalidRequest, Refused(player));
@@ -343,9 +344,24 @@ public sealed class MatchmakingTests : IDisposable
     }
 
     [Theory]
+    [InlineData(30, 50, true)]
+    [InlineData(30, 51, false)]
+    public void Random_search_keeps_the_twenty_level_band(int level, int optimal, bool eligible)
+    {
+        var dungeon = new DungeonManager.Dungeon { MinLevel = 10, OptimalLevel = optimal };
+        Assert.Equal(eligible, MatchmakingHandler.FitsGroupLevel(dungeon, level, randomSearch: true));
+    }
+
+    [Theory]
     [InlineData(10, 10, 20, true)]
     [InlineData(20, 10, 30, true)]
+#if JONDO_MODERN_PROTOCOL
     [InlineData(30, 10, 50, true)]
+#else
+    [InlineData(30, 10, 40, true)]
+    [InlineData(30, 10, 41, false)]
+    [InlineData(30, 10, 50, false)]
+#endif
     [InlineData(20, 10, 200, false)]
     [InlineData(30, 10, 200, false)]
     [InlineData(100, 10, 200, false)]
